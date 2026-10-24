@@ -7048,6 +7048,8 @@ This is an automated message and does not require a response.`
     );
 
     return {
+      read: false,
+      
       messageId: createMessageId(options.fromName),
 
       from: options.fromEmail, //|| emailAddress(fromName),

@@ -1257,7 +1257,6 @@ function drawWin(win) { // draw a window
                     )
 
                     // draw inbox subject lines
-                    ctx.fillStyle = "#b5b2b2";
                     ctx.font = `${buttonSize * 0.6}px courier`;
                     ctx.textAlign = "left";
                     ctx.textBaseline = "middle";
@@ -1273,6 +1272,11 @@ function drawWin(win) { // draw a window
                             //console.log(max, whichBox.length)
                             let m = JSON.parse(whichBox[i]);
                             let str = m.from + " - " + m.subject;
+                            if (m.read) {
+                                ctx.fillStyle = "#818080";
+                            } else {
+                                ctx.fillStyle = "#d2d2d5";
+                            }
                             ctx.fillText(
                                 str,
                                 win.x1 + (gap/6), 
@@ -1299,6 +1303,23 @@ function drawWin(win) { // draw a window
                         //console.log("here ", win.mailSelected)
                         let m = (win.showSent) ? win.sentMailSelected : win.mailSelected; 
                         if (m != "undefined" && m != null) {
+                            if (!m.read) {
+                                m.read = true;
+                                for (let i = 0; i < whichBox.length; i++) {
+                                    if (JSON.parse(whichBox[i]).messageId == m.messageId) {
+                                        console.log("before ", whichBox[i]);
+                                        whichBox[i] = JSON.stringify(m);
+                                        console.log("after ", whichBox[i]);
+                                    }
+                                }
+                                let arr1 = win.fs.list(`C:\\Email\\${win.user}\\Inbox`, 0, false);
+                                let arr = arr1.split("\n");
+                                arr.shift();
+                                if (arr[0] !== "(empty)") {
+                                    win.fs.writeFile(`C:\\Email\\${win.user}\\Inbox\\${m.messageId}`, JSON.stringify(m), 0);
+                                    win.fs.save();
+                                }
+                            } 
                             str = "From: " + m.from + "\n" +
                                 "To: " + m.to + "\n" +
                                 "Date: " + m.timestamp + "\n" +

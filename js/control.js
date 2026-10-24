@@ -551,7 +551,6 @@ function doMouseDown(e) {
                             mouseY >= c.y1 + ((buttonSize * 0.75) * i)
                         ) {
                             if (c.showSent) {
-                                console.log("FFFFFFFFFF", c.sentMailSelected, i + off)
                                 c.sentMailSelected = JSON.parse(c.sent[i + off]);
                                 
                                 //console.log("c.sentMailSelected ", c.sentMailSelected)
