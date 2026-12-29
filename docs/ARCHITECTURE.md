@@ -44,7 +44,9 @@ The source relies heavily on shared global variables and functions. Script order
 
 | System | Main files | Responsibility |
 |---|---|---|
-| Bootstrap and world state | `js/main.js` | Global state, initialization, data loading, world generation, save/load, animation frame |
+| Bootstrap and world state | `js/main.js` | Global runtime state, initialization, data loading, world generation and animation frame |
+| World persistence orchestration | `js/persistence/worldPersistence.js` | World/player snapshot save and restore, brute-force checkpoint persistence, background-save diagnostics |
+| IndexedDB and filesystem storage | `js/computer/filesystemDB.js` | Shared IndexedDB transaction boundary (`H2KIndexedDB`), array-storage facade and per-node filesystem model/persistence |
 | Rendering | `js/draw.js`, `js/animate.js`, `js/util.js` | Canvas drawing, windows, text, map and visual effects |
 | Input and interaction | `js/control.js` | Mouse, keyboard, wheel, window focus, terminal and UI actions |
 | User/player model | `js/users.js` | Player state, account/session data, settings and mini-game state |
