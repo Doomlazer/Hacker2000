@@ -216,8 +216,8 @@ function showDevelopmentTestCredentials() {
     }
     cast[0].setText(
         "DEVELOPMENT QA MODE - TEMPORARY TEST ACCOUNTS\n" +
-        "Local computer: qa-local / H2K-local-2000\n" +
-        "Remote computer (node 3): qa-remote / H2K-remote-2000\n" +
+        "Local: qa-local / H2K-local-2000 @ " + nodes[0].ip_address + "\n" +
+        "Remote: qa-remote / H2K-remote-2000 @ " + nodes[3].ip_address + "\n" +
         "These accounts are temporary and will be removed before release."
     );
 }
