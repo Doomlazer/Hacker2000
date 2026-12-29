@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-test("local and remote file commands persist creation, contents, and deletion", async ({ page }) => {
+test("world, filesystem, and email persistence survive reloads", async ({ page }) => {
     const testStartedAt = Date.now();
     const progress = message => {
         const elapsed = ((Date.now() - testStartedAt) / 1000).toFixed(1);
@@ -38,6 +38,11 @@ test("local and remote file commands persist creation, contents, and deletion", 
         commandScriptPresent: Array.from(document.scripts).some(script => script.src.endsWith("/js/computer/computerCommands.js"))
     }));
     console.log("H2K browser diagnostics:", JSON.stringify({ diagnostics, pageErrors, consoleErrors, failedRequests }));
+
+    progress("Capturing player, map, and nuclear state before reload");
+    const worldStateBefore = await page.evaluate(
+        () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
+    );
 
     progress("Checking player email provider mailbox data");
     const emailBefore = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
@@ -102,6 +107,12 @@ test("local and remote file commands persist creation, contents, and deletion", 
     progress("Reloading game to verify saved file contents");
     await page.reload();
     await waitForGameReady("First reload");
+
+    progress("Verifying player, map, and nuclear state after reload");
+    const worldStateAfter = await page.evaluate(
+        () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
+    );
+    expect(worldStateAfter).toEqual(worldStateBefore);
 
     progress("Verifying local and remote file contents after reload");
     expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(0, path), localPath)).toBe(localContent);

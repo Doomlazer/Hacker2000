@@ -1,35 +1,16 @@
-## Latest M1 persistence status — 2026-12-28 (supersedes pending run #47 notes below)
+## Current M1 persistence status — 2026-12-29
 
 - **Branch:** `maintenance/m1-test-harness`
-- **Verified commit:** `c4e2c97500c9067f735e5d0966300df32bf4a73f`
-- **Latest run:** [GitHub Actions #47](https://github.com/Doomlazer/Hacker2000/actions/runs/52449206402) — **success** on the self-hosted Windows runner.
-- **Passed:** QA local/remote authentication; terminal `TOUCH` and `WRITE` on nodes 0 and 3; first reload with both files and contents verified; terminal `DEL` on both; second reload with both files confirmed absent; final unexpected-page-error assertion.
-- **Test integrity:** Both reloads are retained. The only filtered browser error is the exact known headless-Chromium `WebGL unavailable` message; other page errors remain failures.
-- **M1 status:** Local and remote file creation, content persistence, deletion and deletion persistence are now covered by a green end-to-end run. M1 is not fully closed: email mutation persistence and detectable failed/incomplete-save behavior remain to be verified.
-- **Next:** Continue those remaining persistence checks within the already approved M1 scope. Preserve DB schema/version and existing behavior. Keep the temporary QA accounts, credentials, test mode, bridge and test scaffolding removal gate before release or player-registration work.
+- **Base commit before this iteration:** `d7955013fc17aff492eb59e884e7beead2c7d620`.
+- **Latest passing automated run:** [Actions #48](https://github.com/Doomlazer/Hacker2000/actions/runs/52450385569), tested code commit `57d26e7f0e2584e60599ec659cc528d86305a0a8`, passed on self-hosted runner `win11-arm-h2k`.
+- **Already verified:** local/remote QA authentication; terminal TOUCH/WRITE/DEL on nodes 0 and 3; file content survives the first reload and deletion survives the second; player email provider password/inbox/sent data; synthetic inbox message creation, reload persistence, deletion and deletion persistence; injected IndexedDB open failure is reported and the save queue recovers.
+- **New source-audit finding:** `saveAllArrays()` wrote `DNSServers` to the `DNSKeys` key and then overwrote that same key with the actual DNS key object, while load expected a separate `DNSServers` key. The narrow correction writes to the intended key and preserves the built-in defaults when resuming older saves without that key. A regression assertion is being added.
+- **Broader state paths:** `gUsers[0]` stores the player object; `map` stores the map feature array; `nukes` stores nuclear-event objects; `gUsers[1]` stores the game-clock origin. The next automated run compares a read-only player/map/nuke snapshot across reload. An empty nuke list only verifies preservation of the empty state; it does not prove persistence of an active nuclear event.
+- **Manual verification still required:** fresh-world startup and ordinary saved-world resume in a normal browser profile. Use the checklist in `docs/DEVELOPMENT_LOG.md`; do not delete an existing valued save to perform the clean-start test. The agent cannot truthfully claim this user-browser check has been performed.
+- **Preserve:** existing IndexedDB database name/version/stores/record format; both full reloads in Playwright; normal player-visible behavior. No nuclear launch should be triggered solely to create test data.
+- **QA cleanup gate:** temporary accounts/credentials, `?testMode=1`, `window.__H2K_TEST__`, Playwright QA tooling and temporary docs must be removed before release or player-registration implementation.
 
-## M1 persistence test status — 2026-12-28
-
-- **Branch:** `maintenance/m1-test-harness`
-- **Latest code correction:** `c4ccce0d043b5928693202d9db807530ea318ae7` — final page-error filter now reads `error.message`, matching the object shape recorded by the listener.
-- **Latest documentation update:** `5651d2856599602827c7fa569abf0f4b8aaf82b9`.
-- **Prior run:** [Actions #42](https://github.com/Doomlazer/Hacker2000/actions/runs/52448477912). It completed all filesystem operations and persistence checks: local/remote TOUCH and WRITE; file contents after first reload; DEL on both; absence after second reload. It failed only at the final page-error assertion because that assertion compared error objects to a string.
-- **Current verification:** New full run triggered by the error-filter correction. Await its actual conclusion before calling the workflow passed.
-- **Next:** Inspect the new run logs, verify both reloads and all assertions, then record its URL, runner, duration, and result in this handoff and DEVELOPMENT_LOG.md.
-- **Keep unchanged:** Do not remove either reload or weaken persistence assertions. Do not change runtime behavior as part of this test assertion fix.
-- **QA cleanup gate:** Temporary accounts, credentials, test mode, bridge, and test scaffolding must be removed before release or before player-registration work.
-
-## Current M1 test status (updated after Actions run #42)
-
-- **Branch:** `maintenance/m1-test-harness`
-- **Latest documentation commit:** `c0266692d3fda0260b00a623997918b82b0d2503`.
-- **Latest test:** [Actions run #42](https://github.com/Doomlazer/Hacker2000/actions/runs/52448477912), tested code commit `208f82d384c5842ec44018ad08f9eb458690eced`, on the self-hosted Windows runner.
-- **Persistence checks completed successfully in run #42:** Local node 0 and remote node 3 authentication; terminal TOUCH and WRITE; both files and contents verified after the first page reload; terminal DEL on both nodes; both files verified absent after the second page reload. Initial readiness was about 65.9 seconds; first reload readiness at 77.8 seconds elapsed; second reload readiness at 85.3 seconds elapsed. Both reloads remain part of the test.
-- **Why workflow is still red:** Final unexpected-page-error assertion at `tests/e2e/authentication.spec.js:113` compares error objects to the string `"WebGL unavailable"`. The listener now stores `{message, stack}` objects, so the known WebGL error from each of the three page loads is incorrectly classified as unexpected. Logs show no other page errors or console errors.
-- **Assessment:** The persistence assertions themselves completed successfully, including persistence and removal across reloads. Overall test run is not yet green. Do not call the whole workflow passed until the stale error filter is fixed and a full clean run passes.
-- **Next action:** After approval, update the final filter to compare `error.message` against the exact expected WebGL error, preserve failures for all other errors, and rerun the unchanged full Playwright flow.
-- **Temporary QA accounts/bridge/test scaffolding:** Still subject to the documented removal gate before release or player-registration implementation.
-
+---
 
 # LLM / Developer Handoff
 

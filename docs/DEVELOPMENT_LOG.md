@@ -111,3 +111,24 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Diagnostics:** no unexpected page or console errors. The exact known `WebGL unavailable` headless-Chromium error remains the only filtered page error. Node emitted a `punycode` deprecation warning; it did not fail the test.
 - **M1 status:** the agreed automated acceptance paths for filesystem creation/write/deletion persistence, email-provider filesystem persistence, authentication persistence, and detectable filesystem save failure/recovery now pass in this regression. This does not prove all possible world-state save paths or every email UI operation. Continue a manual fresh-world/resume smoke check before declaring the whole persistence milestone closed.
 - **Next:** review the persistence implementation for any remaining untested failure paths, then perform the agreed manual fresh-world/resume smoke check. Keep test credentials and QA bridge behind the documented removal gate before release/player registration.
+
+
+## 2026-12-29 — M1 broader world-state audit and DNS persistence correction
+
+- **Branch/base:** `maintenance/m1-test-harness`, starting at `d7955013fc17aff492eb59e884e7beead2c7d620`.
+- **Audit:** Traced `saveAllArrays()` and `loadAllArrays()`, plus the player model, map and nuclear-event structures.
+- **Finding/fix:** The save routine wrote the `DNSServers` array to the `DNSKeys` record and immediately overwrote that record with the actual `DNSKeys` object. Load expected a separate `DNSServers` record. Corrected the save key and made load retain the built-in DNS defaults when an older save has no `DNSServers` record. This does not change the IndexedDB schema or record formats.
+- **Regression coverage added:** QA-only read-only snapshot of selected player fields, map feature count/first feature geometry type, and serialized nuclear-event fields; Playwright compares the snapshot before and after its existing first reload. The test does not launch a nuclear event; an empty list only verifies empty-state preservation.
+- **Other persistence paths confirmed in source:** player object in `gUsers[0]`; map in `map`; nuclear events in `nukes`; game-clock origin in `gUsers[1]`. Source presence alone is not runtime verification.
+- **Manual smoke checklist (still pending user execution):**
+  1. Use a separate browser profile or a browser with no existing Hacker2000 IndexedDB data. Do not clear a valued save.
+  2. Open the game over HTTP and wait for the initial world generation and player terminal to finish. Record browser/OS and any console errors.
+  3. Confirm the starting player identity, home terminal, map and ordinary navigation are present; use normal map controls to change the selected country or visible map layers if those controls are available.
+  4. Make one ordinary harmless in-game change that triggers the normal save path (for example, a harmless terminal command), then reload the page.
+  5. Confirm the same player/world resumes, the map renders, and the selected player/map state remains as expected. Confirm the terminal and a known filesystem still work.
+  6. Reload once more and confirm the same state remains stable.
+  7. Do not trigger a nuclear launch just to test persistence. If a saved test world naturally contains a nuclear event, compare its event state before/after reload; otherwise record active-event persistence as not exercised.
+- **Verification status at commit preparation:** Prior automated run #48 remains green for its covered scope. The newly added DNS and world-state assertions require a fresh Actions run. The manual clean-start/resume check remains pending.
+- **Next:** Inspect the new Actions run, then ask the owner to perform the manual checklist in a separate browser profile. Do not close M1 until both automated results and the required manual check are recorded.
+- **QA cleanup gate:** Retain temporary QA tooling only on this maintenance branch; remove it before release or player-registration implementation.
+

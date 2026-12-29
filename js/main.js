@@ -299,6 +299,35 @@ function installDevelopmentTestBridge() {
             }
             return !!folder.files[filename];
         },
+        getWorldStatePersistenceProbe() {
+            return {
+                player: {
+                    name: player.name,
+                    uName: player.uName,
+                    cash: player.cash,
+                    crypto: player.crypto,
+                    cMoney: player.cMoney,
+                    compromisedComputers: [...(player.compromisedComputers || [])],
+                    selCountry: player.selCountry,
+                    drawCities: player.drawCities,
+                    drawNodes: player.drawNodes,
+                    drawNodeStack: player.drawNodeStack,
+                    connectTo: player.connectTo
+                },
+                map: {
+                    featureCount: Array.isArray(map) ? map.length : null,
+                    firstFeatureId: map[0]?.id ?? null,
+                    firstFeatureGeometryType: map[0]?.geometry?.type ?? null
+                },
+                nukes: (nukes || []).map(nuke => ({
+                    launchTime: nuke.launchTime,
+                    city0: nuke.city0?.country || nuke.city0?.name || null,
+                    city1: nuke.city1?.country || nuke.city1?.name || null,
+                    gotResponse: nuke.gotResponse,
+                    responseThreshold: nuke.responseThreshold
+                }))
+            };
+        },
         getPlayerEmailProbe() {
             const email = locations[0]?.email;
             if (!email) throw new Error("Player email address is not initialized.");
@@ -592,7 +621,7 @@ async function saveAllArrays() {
     await ArrayStorage.save("nodes", nodesToSave);
 
     await ArrayStorage.save("emailProviders", emailProviders);
-    await ArrayStorage.save("DNSKeys", DNSServers);
+    await ArrayStorage.save("DNSServers", DNSServers);
     await ArrayStorage.save("DNSKeys", DNSKeys);
     gUsers[1] = {
         realStartTime: gameTimer.realStartTime,
@@ -637,7 +666,8 @@ async function loadAllArrays() {
     //console.log("emailProviders loaded", emailProviders)
     drawFSProgress(++done, total);
 
-    DNSServers = await ArrayStorage.load("DNSServers");
+    const savedDNSServers = await ArrayStorage.load("DNSServers");
+    if (Array.isArray(savedDNSServers)) DNSServers = savedDNSServers;
     DNSKeys = await ArrayStorage.load("DNSKeys");
     //console.log("DNSKeys loaded", DNSKeys)
     drawFSProgress(++done, total);
