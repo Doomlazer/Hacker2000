@@ -28,6 +28,18 @@ async function commandHandler(win, mal = false) {
 
         bin = bin.split("\n");
         bin = bin.slice(1);
+        const commandName = command[0].toLowerCase();
+
+        // Add the two new SSH utilities lazily to existing saved worlds. Older
+        // filesystems are returned unchanged by createFS(), so creation-time
+        // installation alone would leave these commands unavailable in saves.
+        if (["ssh-keygen", "ssh-copy-id"].includes(commandName) && !bin.includes(commandName)) {
+            const commandFS = mal ? nodes[0].fileSystem : win.node.fileSystem;
+            commandFS.createFile("C:\\System\\bin\\" + commandName, 0, 0, "H2K system utility", 0);
+            bin.push(commandName);
+            handleBackgroundPersistence(commandFS.save(), "SSH utility compatibility install");
+        }
+
         //console.log("bin: " + bin)
 
         // for the commands, first check the node's bin folder 
@@ -126,6 +138,12 @@ async function commandHandler(win, mal = false) {
                 case 'ssh':
                     // ssh [ip_address] or ssh [user@ip_address]
                     sshCommand(win, command);
+                    break;
+                case 'ssh-keygen':
+                    sshKeygenCommand(win);
+                    break;
+                case 'ssh-copy-id':
+                    sshCopyIdCommand(win, command);
                     break;
                 case 'hangup':
                     // end a DIAL'd call
@@ -289,15 +307,19 @@ Mal90 Operations Manual
 
         MAP ZOOM - Set the map zoom level with MAP ZOOM [level].
 
-        MAP RESET - Re-center the map and set its zoom scale to 4.
+        MAP RESET - Re-center the map and restore its default zoom scale of 5.
 
         REMOTE CONNECTIONS
 
         DNSLOOKUP [domain] - Translate domain to IP address using the configurted DNS server.
         
-        SSH - Secure Shell tunnel. SSH [IP] or SSH [USERNAME@IP]. Mal90 caches remote authintications and SSH [IP] will autouthenitcate with the first account cached for the device, eleminating the need to enter a password after the first authentication. Press Tab to auto complete the IP addresses of all cached authenitcations.
+        SSH - Secure Shell tunnel. Use SSH [IP] or SSH [USERNAME@IP]. SSH [IP] first reuses a previously authenticated account with cached credentials when available; otherwise it requests a username/password. System logs record whether authentication used a password or cached credentials. Cached credentials are not SSH keys.
 
-        MAL [COMMAND] - Mal90's terminal shell provides MAL to execute commands locally while connected over SSH. Example: MAL FULLSCREEN
+        SSH-KEYGEN - Generate a simulated SSH public/private key pair for the current account in its .ssh directory.
+
+        SSH-COPY-ID [USERNAME@IP] - Authenticate with the target account's password and install your public key in its authorized_keys file. Later SSH logins can use public-key authentication.
+
+        SU [username] - Switch to another account on the current computer. Defaults to root. Root may switch without a password; other users must enter the target account's password. Filesystem permissions follow the active account.\n\n        MAL [COMMAND] - Mal90's terminal shell provides MAL to execute commands locally while connected over SSH. Example: MAL FULLSCREEN
 
         DIAL [PHONENUMBER] - Call a phone number in the simulation. A phone number is required.
 
@@ -306,9 +328,9 @@ Mal90 Operations Manual
 
         HACKING & CRACKING
 
-        SCAN - Samples 100 existing simulated nodes. Undiscovered, non-nuked nodes in the selected map country are marked discovered and added to SCAN QUEUE. This does not establish network connections.
+        SCAN - Scans up to 100 undiscovered, non-nuked hosts in the selected country and reports simulated open services. Hosts are added to SCAN QUEUE; repeat SCAN to continue. No network connections are made.
 
-        SCAN REG - Displays registration information for matching nodes in SCAN QUEUE. Current behavior overwrites the terminal output for each match, so only the last matching record remains visible.
+        SCAN REG - Displays registration details for all hosts currently in SCAN QUEUE.
         
         BRUTE [USERNAME]@[IP] - Attempt to brute force crack the user account by cycling through the built-in 10k word password table (TNKS2 D4taL00v3r). Cracked accounts are automatically added 2 the cached SSH authentications so that SSH [IP] will now auto authenicate with the previously cracked credentials. If a match isn't found after trying all 10k passwords it cycles them again, but adding the cycle count number to the end of the password.
         
@@ -377,23 +399,16 @@ function fullscreenCommand(win) {
 function exitCommand(win) {
     win.setText("Goodbye..."); // never displayed
     if (player.nodeStack.length > 1) {
-        let stack = player.nodeStack;
-        let node = nodes[stack[stack.length-1]];
-
-        // foget logged in user on system
+        const stack = player.nodeStack;
+        const node = nodes[stack[stack.length - 1]];
         node.lastAuthAccount = -1;
         logSSHDisconnect(win);
 
-        // remove from stack
         stack.pop();
-        attachNode(win, nodes[stack.length-1]);
+        restorePreviousAuthSession();
+        attachNode(win, nodes[stack.length - 1]);
         win.setProxyText();
-
-        // set authenticated user from the computer returned to by exiting
-        node = nodes[stack[stack.length-1]];
-        node.authAccountIndex = node.lastAuthAccount;
     } else {
-        // exiting from player's computer
         win.toOpen = false;
         win.delete = true;
     }
@@ -446,49 +461,51 @@ function clearCommand(win) {
 }
 
 function suCommand(win, command) {
-    // make uid admin: su [account id]
-    // To Do:
-    // not really used, might need testing/removal
-    let user = player.uid;
-    if (command[1] > 0) {
-        user = command[1];
+    const node = nodes[player.nodeStack[player.nodeStack.length - 1]];
+    if (!node || !Array.isArray(node.accounts)) {
+        win.setText("su: account database unavailable");
+        return;
     }
-    // delet user: su -r [account id]
-    if (command[1] && command[1].toLowerCase() == "-r") {
-        user == command[2];
-        if (user >= locations.length) {
-            win.text = `Invalid user, ${user} does not exist`;
-        } else if (win.admins.includes(user)) {
-            const s = win.admins.splice(1, user);
-            win.admins = s;
-            win.text = win.text = `Deleted user ${locations[user].homeowner} from admins group. \n`;
-        } else {
-            win.text = `Error: ${user} does not exist in admins group`;
-        }
-    } else {
-        if (user >= locations.length) {
-            win.text = `Invalid user ${user} of only ${locations.length} known users`;
-        } else if (win.admins.includes(user)) {
-            win.text = win.text = `Error: ${locations[user].homeowner} is already in the admins group. \n`;
-        } else {
-            win.text = `${locations[user].homeowner} has been added to the super users group. \n`;
-            win.text += " \n ";
-            win.admins.push(user);
-            for (let i = 0; i < win.admins.length; i++) {
-                win.text += locations[win.admins[i]].homeowner + " (" + win.admins[i] + ")";
-                if (i < win.admins.length -1 && win.admins.length > 1) {
-                    win.text +=  ", \n";
-                }
-            }
-        }
+    if (command.length > 2) {
+        win.setText("Usage: su [username]");
+        return;
     }
 
-    win.setText(win.text);
+    const username = command.length === 1 ? "root" : command[1];
+    const targetIndex = node.accounts.findIndex(
+        account => account.user === username
+    );
+    if (targetIndex === -1) {
+        win.setText("su: user '" + username + "' does not exist");
+        return;
+    }
+
+    const currentIndex = player.authAccountIndex;
+    const targetAccount = node.accounts[targetIndex];
+    if (targetIndex === currentIndex) {
+        win.setText("Already running as " + targetAccount.user);
+        return;
+    }
+
+    if (currentIndex === 0) {
+        const previousAccount = node.accounts[currentIndex];
+        setCurrentAuthAccount(targetIndex);
+        logSUSwitch(node, previousAccount, targetAccount);
+        win.setText("Switched to " + targetAccount.user);
+        return;
+    }
+
+    if (!Number.isInteger(currentIndex) || currentIndex < 0) {
+        win.setText("su: authenticate to this computer first");
+        return;
+    }
+
+    player.pendingAuth = { kind: "su", accountIndex: targetIndex };
+    player.askedForName = false;
+    player.askedForPwd = true;
+    win.authTries = 0;
+    win.setText("Password for " + targetAccount.user + ":");
 }
-
-
-
-
 
 function setParamCommand(win, command) {
     // probably needs improvement 

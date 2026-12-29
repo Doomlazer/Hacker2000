@@ -432,10 +432,25 @@ function installDevelopmentTestBridge() {
             // Node 0 is the local computer; remote QA nodes use the real SSH
             // and username/password command path.
             if (nodeId === 0) {
-                player.nodeStack = [0];
-                player.authAccountIndex = 1;
-                player.askedForName = false;
-                player.askedForPwd = false;
+                const alreadyLocal = player.nodeStack.length === 1 && player.nodeStack[0] === 0;
+                if (!alreadyLocal) {
+                    player.nodeStack = [0];
+                    const localAccountIndex = Number.isInteger(node.authAccountIndex) && node.authAccountIndex >= 0
+                        ? node.authAccountIndex
+                        : 1;
+                    player.authAccountIndex = localAccountIndex;
+                    player.authAccountStack = [localAccountIndex];
+                    player.pendingAuth = null;
+                    player.askedForName = false;
+                    player.askedForPwd = false;
+                } else if (!Number.isInteger(node.authAccountIndex) || node.authAccountIndex < 0) {
+                    const localAccountIndex = Number.isInteger(player.authAccountIndex) && player.authAccountIndex >= 0
+                        ? player.authAccountIndex
+                        : 1;
+                    player.authAccountIndex = localAccountIndex;
+                    player.authAccountStack = [localAccountIndex];
+                }
+                node.authAccountIndex = player.authAccountIndex;
                 attachNode(win, node);
             } else {
                 win.inputStr = "ssh " + node.ip_address;
@@ -768,7 +783,7 @@ function installDevelopmentTestBridge() {
 
             return { rejected: true, errorMessage: observedMessage, recovered };
         },
-        authenticate(nodeId) {
+        authenticate(nodeId, username = null) {
             const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
                 .find(account => account.nodeId === nodeId);
             if (!accountConfig) throw new Error(`No QA account configured for node ${nodeId}`);
@@ -777,17 +792,21 @@ function installDevelopmentTestBridge() {
             const node = nodes[nodeId];
             if (!win || !node) throw new Error("Game terminal or QA node is not ready.");
 
-            win.inputStr = `ssh ${node.ip_address}`;
+            win.inputStr = `ssh ${username ? username + "@" : ""}${node.ip_address}`;
             commandHandler(win);
-            win.inputStr = accountConfig.username;
-            commandHandler(win);
-            win.inputStr = accountConfig.password;
-            commandHandler(win);
+            if (player.askedForName) {
+                win.inputStr = accountConfig.username;
+                commandHandler(win);
+            }
+            if (player.askedForPwd) {
+                win.inputStr = accountConfig.password;
+                commandHandler(win);
+            }
 
             const authenticated =
                 !player.askedForName &&
                 !player.askedForPwd &&
-                node.compromisedAccounts.includes(1);
+                (node.compromisedAccounts.includes(1) || node.lastAuthAccount === 1);
             const accountIndex = node.lastAuthAccount;
             const compromisedAccounts = [...node.compromisedAccounts];
 

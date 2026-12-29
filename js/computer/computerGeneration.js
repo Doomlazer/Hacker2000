@@ -266,7 +266,7 @@ async function createFS(n) {
     );
 
     // Basic file-management commands are available on standard computers.
-    for (const commandName of ["touch", "write", "del"]) {
+    for (const commandName of ["touch", "write", "del", "ssh-keygen", "ssh-copy-id"]) {
         fs.createFile(
             "C:\\System\\bin\\" + commandName,
             0,

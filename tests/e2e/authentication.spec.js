@@ -319,10 +319,11 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     const authenticationProbe = await page.evaluate(() => {
         const originals = { player, nodes, attachNode, logSSHDisconnect };
         const messages = [];
+        const authLogEntries = [];
         let savedDirectory = null;
         try {
             const remoteFilesystem = {
-                appendFile() {},
+                appendFile(path, message) { authLogEntries.push(message); },
                 changeDirectory(path) { savedDirectory = path; }
             };
             const remoteNode = {
@@ -380,7 +381,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             const successfulLogin = !player.askedForPwd &&
                 remoteNode.compromisedAccounts.includes(0) &&
                 player.compromisedComputers.includes(remoteNode.ip_address) &&
-                remoteNode.lastAuthAccount === 0 && savedDirectory === "\\";
+                remoteNode.lastAuthAccount === 0 && savedDirectory === "\\" &&
+                authLogEntries.some(entry => entry.includes("using password"));
             return { usernameDisconnect, passwordDisconnect, successfulLogin };
         } finally {
             player = originals.player;
@@ -400,6 +402,153 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(localLogin.authenticated).toBe(true);
     expect(localLogin.accountIndex).toBe(1);
 
+    progress("Checking Unix-like SU account switching and filesystem identity");
+    const suProbe = await page.evaluate(async () => {
+        if (player.nodeStack.length !== 1) throw new Error("SU test requires the local computer session.");
+        const terminal = cast[0];
+        setCurrentAuthAccount(0);
+        const runLocalCommand = async commandText => {
+            const previousLineCount = terminal.displayLines.length;
+            terminal.inputStr = commandText;
+            await commandHandler(terminal);
+            await nodes[0].fileSystem._savePromise;
+            return { output: terminal.displayLines.slice(previousLineCount).join("\n") };
+        };
+        const targetUsername = nodes[0].accounts[1].user;
+        const userSwitch = await runLocalCommand("SU " + targetUsername);
+        const userIndex = player.authAccountIndex;
+        const configFile = nodes[0].fileSystem.getItem("C:\\config.cfg");
+        const userCannotWriteRootFile = !nodes[0].fileSystem.hasPermission(configFile, userIndex, "write");
+
+        const rootPrompt = await runLocalCommand("SU root");
+        await runLocalCommand("incorrect-password");
+        await runLocalCommand("incorrect-password");
+        const failedSwitch = await runLocalCommand("incorrect-password");
+        const remainedUnprivileged = player.authAccountIndex === 1 && player.nodeStack.length === 1;
+
+        await runLocalCommand("SU root");
+        const rootPassword = nodes[0].accounts[0].pwd;
+        const rootSwitch = await runLocalCommand(rootPassword);
+        return {
+            userSwitch: userSwitch.output,
+            userIndex,
+            userCannotWriteRootFile,
+            rootPrompt: rootPrompt.output,
+            failedSwitch: failedSwitch.output,
+            remainedUnprivileged,
+            rootSwitch: rootSwitch.output,
+            finalAccountIndex: player.authAccountIndex,
+            rootCanWriteRootFile: nodes[0].fileSystem.hasPermission(configFile, player.authAccountIndex, "write"),
+            nodeStack: player.nodeStack.slice()
+        };
+    });
+    expect(suProbe.userSwitch).toContain("Switched to " + (await page.evaluate(() => nodes[0].accounts[1].user)));
+    expect(suProbe.userIndex).toBe(1);
+    expect(suProbe.userCannotWriteRootFile).toBe(true);
+    expect(suProbe.rootPrompt).toContain("Password for root");
+    expect(suProbe.failedSwitch).toContain("su: Authentication failure");
+    expect(suProbe.remainedUnprivileged).toBe(true);
+    expect(suProbe.rootSwitch).toContain("Switched to root");
+    expect(suProbe.finalAccountIndex).toBe(0);
+    expect(suProbe.rootCanWriteRootFile).toBe(true);
+    expect(suProbe.nodeStack).toEqual([0]);
+
+    progress("Checking simulated SSH key generation, installation, and public-key login");
+    const sshKeyProbe = await page.evaluate(async () => {
+        const win = cast[0];
+        const remote = nodes[3];
+        const localPrivatePath = "C:\\Users\\root\\.ssh\\id_rsa";
+        const localPublicPath = "C:\\Users\\root\\.ssh\\id_rsa.pub";
+        const targetUsername = remote.accounts[1].user;
+        const targetPassword = remote.accounts[1].pwd;
+        const commandFS = nodes[0].fileSystem;
+        const removedLegacyKeygenBinary = commandFS.deleteFile("C:\\System\\bin\\ssh-keygen", 0);
+        const removedLegacyCopyIdBinary = commandFS.deleteFile("C:\\System\\bin\\ssh-copy-id", 0);
+        const run = async commandText => {
+            const previousLineCount = win.displayLines.length;
+            win.inputStr = commandText;
+            await commandHandler(win);
+            const activeNode = nodes[player.nodeStack[player.nodeStack.length - 1]];
+            if (activeNode?.fileSystem?._savePromise) await activeNode.fileSystem._savePromise;
+            return win.displayLines.slice(previousLineCount).join("\\n");
+        };
+        const keygenOutput = await run("SSH-KEYGEN");
+        const keygenBinaryMigrated = commandFS.exists("C:\\System\\bin\\ssh-keygen");
+        const privateContent = nodes[0].fileSystem.readFile(localPrivatePath, 0);
+        const publicContent = nodes[0].fileSystem.readFile(localPublicPath, 0);
+        const privateFileExists = nodes[0].fileSystem.exists(localPrivatePath);
+        const publicFileExists = nodes[0].fileSystem.exists(localPublicPath);
+        const privateKeyFile = nodes[0].fileSystem.getItem(localPrivatePath);
+        const publicKeyFile = nodes[0].fileSystem.getItem(localPublicPath);
+        const sshDirectory = nodes[0].fileSystem.getItem("C:\\Users\\root\\.ssh");
+        const privateKeyReadableByOtherUser = nodes[0].fileSystem.hasPermission(privateKeyFile, 1, "read");
+        const sshDirectoryTraversableByOtherUser = nodes[0].fileSystem.hasPermission(sshDirectory, 1, "execute");
+        const publicKeyReadableByOtherUser = nodes[0].fileSystem.hasPermission(publicKeyFile, 1, "read");
+        if (privateContent === "File not found") return { keygenOutput, privateContent, publicContent, privateFileExists, publicFileExists, directoryExists: nodes[0].fileSystem.exists("C:\\Users\\root\\.ssh"), binaryExists: nodes[0].fileSystem.exists("C:\\System\\bin\\ssh-keygen"), accountIndex: player.authAccountIndex, currentUser: nodes[0].accounts[player.authAccountIndex]?.user };
+        const pair = JSON.parse(privateContent);
+        const copyPrompt = await run("SSH-COPY-ID " + targetUsername + "@" + remote.ip_address);
+        const copyIdBinaryMigrated = commandFS.exists("C:\\System\\bin\\ssh-copy-id");
+        const copyPrompted = player.askedForPwd;
+        const copyOutput = await run(targetPassword);
+        const authorizedPath = "C:\\Users\\" + targetUsername + "\\.ssh\\authorized_keys";
+        const authorizedContent = remote.fileSystem.readFile(authorizedPath, 0);
+        const authorizedFile = remote.fileSystem.getItem(authorizedPath);
+        const authorizedKeyReadableByOtherUser = remote.fileSystem.hasPermission(authorizedFile, 2, "read");
+        await run("EXIT");
+        const keyLoginOutput = await run("SSH " + targetUsername + "@" + remote.ip_address);
+        const keyLogin = {
+            accountIndex: player.authAccountIndex,
+            stack: player.nodeStack.slice(),
+            logContainsPublicKey: remote.fileSystem.readFile(remote.logFile, 0).includes("using publickey")
+        };
+        await run("EXIT");
+        return {
+            keygenOutput,
+            removedLegacyKeygenBinary,
+            removedLegacyCopyIdBinary,
+            keygenBinaryMigrated,
+            copyIdBinaryMigrated,
+            privateFileCreated: privateContent !== "File not found",
+            privateFileExists,
+            publicFileExists,
+            privateKeyReadableByOtherUser,
+            sshDirectoryTraversableByOtherUser,
+            publicKeyReadableByOtherUser,
+            publicFileMatchesPrivate: publicContent.trim() === pair.publicLine,
+            copyPrompt,
+            copyPrompted,
+            copyOutput,
+            authorizedKeyInstalled: authorizedContent.includes(pair.publicLine),
+            authorizedKeyReadableByOtherUser,
+            fingerprint: pair.fingerprint,
+            targetUsername,
+            keyLoginOutput,
+            keyLogin,
+            finalStack: player.nodeStack.slice()
+        };
+    });
+    expect(sshKeyProbe.removedLegacyKeygenBinary).toBe(true);
+    expect(sshKeyProbe.removedLegacyCopyIdBinary).toBe(true);
+    expect(sshKeyProbe.keygenBinaryMigrated).toBe(true);
+    expect(sshKeyProbe.copyIdBinaryMigrated).toBe(true);
+    expect(sshKeyProbe.keygenOutput).toContain("Your identification has been saved");
+    expect(sshKeyProbe.privateFileCreated).toBe(true);
+    expect(sshKeyProbe.privateFileExists).toBe(true);
+    expect(sshKeyProbe.publicFileExists).toBe(true);
+    expect(sshKeyProbe.privateKeyReadableByOtherUser).toBe(false);
+    expect(sshKeyProbe.sshDirectoryTraversableByOtherUser).toBe(false);
+    expect(sshKeyProbe.publicKeyReadableByOtherUser).toBe(true);
+    expect(sshKeyProbe.publicFileMatchesPrivate).toBe(true);
+    expect(sshKeyProbe.copyPrompt.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("Enter password to install the SSH public key");
+    expect(sshKeyProbe.copyPrompted).toBe(true);
+    expect(sshKeyProbe.copyOutput.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("Number of key(s) added: 1");
+    expect(sshKeyProbe.authorizedKeyInstalled).toBe(true);
+    expect(sshKeyProbe.authorizedKeyReadableByOtherUser).toBe(false);
+    expect(sshKeyProbe.keyLoginOutput.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("authenticated using SSH public key");
+    expect(sshKeyProbe.keyLogin.accountIndex).toBe(1);
+    expect(sshKeyProbe.keyLogin.stack).toEqual([0, 3]);
+    expect(sshKeyProbe.keyLogin.logContainsPublicKey).toBe(true);
+    expect(sshKeyProbe.finalStack).toEqual([0]);
     progress("Authenticating to remote computer");
     const remoteLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(3));
     expect(remoteLogin.authenticated).toBe(true);
@@ -460,7 +609,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(await page.evaluate(() => mapScale)).toBe(7);
     await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAP RESET"));
     expect(await page.evaluate(() => ({ scale: mapScale, x: mapXOff, y: mapYOff }))).toEqual({
-        scale: 4,
+        scale: 5,
         x: mapInitial.width / 2,
         y: mapInitial.height / 2
     });
@@ -475,60 +624,51 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const match = Array.from(candidatesByCountry.entries()).find(([, indexes]) => indexes.length >= 2);
         if (!match) throw new Error("No country has two undiscovered scan targets with registration data.");
         const originalCountry = player.selCountry;
+        const originalQueue = player.lastScanIP;
+        const originalDiscovered = nodes.map(node => node.discovered);
         player.selCountry = match[0];
+        player.lastScanIP = [];
         const [firstIndex, secondIndex] = match[1];
+        // Isolate two targets so this test exercises the scanner without relying
+        // on random sampling or the total number of nodes in a country.
+        nodes.forEach(node => { node.discovered = true; });
+        nodes[firstIndex].discovered = false;
+        nodes[secondIndex].discovered = false;
         return {
             originalCountry,
+            originalQueue,
+            originalDiscovered,
             first: { index: firstIndex, ip: nodes[firstIndex].ip_address, street: nodes[firstIndex].street },
-            second: { index: secondIndex, ip: nodes[secondIndex].ip_address }
+            second: { index: secondIndex, ip: nodes[secondIndex].ip_address, street: nodes[secondIndex].street }
         };
     });
-    const scanTarget = scanCountry.first;
-    const scanResult = await page.evaluate(async targetIndex => {
-        const originalRandom = Math.random;
-        Math.random = () => (targetIndex + 0.25) / nodes.length;
-        try {
-            return await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
-        } finally {
-            Math.random = originalRandom;
-        }
-    }, scanTarget.index);
-    expect(scanResult.output).toContain(scanTarget.ip);
+    const scanResult = await page.evaluate(() =>
+        window.__H2K_TEST__.runTerminalCommand(0, "SCAN")
+    );
+    expect(scanResult.output).toContain(scanCountry.first.ip);
+    expect(scanResult.output).toContain(scanCountry.second.ip);
+    expect(scanResult.output).toContain("22/tcp ssh");
     expect(scanResult.output).toContain("Scan Complete");
     const registration = await page.evaluate(() =>
         window.__H2K_TEST__.runTerminalCommand(0, "SCAN REG")
     );
-    expect(registration.output).toContain(scanTarget.ip);
-    expect(registration.output).toContain(scanTarget.street);
+    expect(registration.output).toContain(scanCountry.first.ip);
+    expect(registration.output).toContain(scanCountry.first.street);
+    expect(registration.output).toContain(scanCountry.second.ip);
+    expect(registration.output).toContain(scanCountry.second.street);
 
-    progress("Checking repeat SCAN does not rediscover or requeue a known node");
-    const repeatScanTarget = scanCountry.second;
-    const repeatScanProbe = await page.evaluate(async target => {
-        const originalRandom = Math.random;
-        const originalQueue = player.lastScanIP;
-        player.lastScanIP = [];
-        Math.random = () => (target.index + 0.25) / nodes.length;
-        try {
-            const first = await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
-            const firstQueueLength = player.lastScanIP.length;
-            const second = await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
-            return {
-                firstFound: first.output.includes(target.ip),
-                secondFound: second.output.includes(target.ip),
-                firstQueueLength,
-                finalQueueLength: player.lastScanIP.length
-            };
-        } finally {
-            Math.random = originalRandom;
-            player.lastScanIP = originalQueue;
-        }
-    }, repeatScanTarget);
-    expect(repeatScanProbe.firstFound).toBe(true);
-    expect(repeatScanProbe.firstQueueLength).toBe(1);
-    expect(repeatScanProbe.secondFound).toBe(false);
-    expect(repeatScanProbe.finalQueueLength).toBe(1);
-    await page.evaluate(originalCountry => { player.selCountry = originalCountry; }, scanCountry.originalCountry);
-
+    progress("Checking repeat SCAN does not rediscover or requeue known hosts");
+    const repeatScanProbe = await page.evaluate(async () => {
+        const result = await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
+        return { output: result.output, queueLength: player.lastScanIP.length };
+    });
+    expect(repeatScanProbe.output).toContain("No new hosts found");
+    expect(repeatScanProbe.queueLength).toBe(2);
+    await page.evaluate(state => {
+        player.selCountry = state.originalCountry;
+        player.lastScanIP = state.originalQueue;
+        nodes.forEach((node, index) => { node.discovered = state.originalDiscovered[index]; });
+    }, scanCountry);
     // Exercise the extracted classic-script handlers with isolated collaborators;
     // restore all touched globals in the probe's finally block.
     progress("Checking extracted SSH and telephone command handlers");
@@ -541,6 +681,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             tryAuthName: player.tryAuthName,
             uName: player.uName,
             authAccountIndex: player.authAccountIndex,
+            authAccountStack: player.authAccountStack,
+            pendingAuth: player.pendingAuth,
             askedForName: player.askedForName,
             askedForPwd: player.askedForPwd,
             phoneMessage: player.phoneMessage,
@@ -550,12 +692,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             node: terminal.node,
             spawnProxyWin,
             logSSH,
+            logSSHAuthentication,
             attachNode,
             setAudioSource,
             playDTMF,
             getRandInt
         };
-        const calls = { proxy: 0, log: 0, attach: 0, audio: null, dtmf: null, console: [] };
+        const calls = { proxy: 0, log: 0, authLog: [], attach: 0, audio: null, dtmf: null, console: [] };
         try {
             const target = {
                 id: 1,
@@ -571,6 +714,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             console.log = (...args) => { calls.console.push(args); };
             spawnProxyWin = () => { calls.proxy++; player.proxyWindow.push({}); };
             logSSH = () => { calls.log++; };
+            logSSHAuthentication = (...args) => { calls.authLog.push(args[3]); };
             attachNode = (win, node) => { calls.attach++; win.node = node; };
             terminal.setText = value => { terminal.text = value; };
             terminal.setProxyText = () => {};
@@ -589,6 +733,9 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             // generated credentials to the browser console.
             target.compromisedAccounts = [];
             player.nodeStack = [0];
+            player.authAccountStack = [0];
+            player.authAccountIndex = 0;
+            player.pendingAuth = null;
             player.askedForName = false;
             player.askedForPwd = false;
             sshCommand(terminal, ["ssh", "cached-user@" + target.ip_address]);
@@ -612,7 +759,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                 phoneMessage: player.phoneMessage,
                 dtmf: calls.dtmf
             };
-            return { ssh, explicitUser, hangup, dial };
+            return { ssh, explicitUser, hangup, dial, authLog: calls.authLog };
         } finally {
             nodes = originals.nodes;
             player.nodeStack = originals.nodeStack;
@@ -620,6 +767,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.tryAuthName = originals.tryAuthName;
             player.uName = originals.uName;
             player.authAccountIndex = originals.authAccountIndex;
+            player.authAccountStack = originals.authAccountStack;
+            player.pendingAuth = originals.pendingAuth;
             player.askedForName = originals.askedForName;
             player.askedForPwd = originals.askedForPwd;
             player.phoneMessage = originals.phoneMessage;
@@ -629,6 +778,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             terminal.node = originals.node;
             spawnProxyWin = originals.spawnProxyWin;
             logSSH = originals.logSSH;
+            logSSHAuthentication = originals.logSSHAuthentication;
             attachNode = originals.attachNode;
             setAudioSource = originals.setAudioSource;
             playDTMF = originals.playDTMF;
@@ -641,6 +791,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(networkCommandProbe.ssh.attached).toBe(1);
     expect(networkCommandProbe.ssh.authenticatedAccount).toBe(1);
     expect(networkCommandProbe.ssh.output).toContain("Welcome, cached-user");
+    expect(networkCommandProbe.authLog).toEqual(["cached credentials"]);
     expect(networkCommandProbe.explicitUser).toEqual({
         askedForName: false,
         askedForPwd: true,
@@ -668,9 +819,12 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             tryAuthName: player.tryAuthName,
             uName: player.uName,
             authAccountIndex: player.authAccountIndex,
+            authAccountStack: player.authAccountStack,
+            pendingAuth: player.pendingAuth,
             attachNode,
             spawnProxyWin,
             logSSH,
+            logSSHAuthentication,
             logSSHDisconnect,
             setText: terminal.setText,
             setProxyText: terminal.setProxyText,
@@ -691,11 +845,14 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.uName = "qa-user";
             player.tryAuthName = "";
             player.authAccountIndex = 1;
+            player.authAccountStack = [1];
+            player.pendingAuth = null;
             terminal.node = nodes[0];
             terminal.setText = value => { terminal.text = value; };
             terminal.setProxyText = () => {};
             spawnProxyWin = () => { player.proxyWindow.push({}); };
             logSSH = () => {};
+            logSSHAuthentication = () => {};
             attachNode = (win, node) => {
                 attached.push(node.id);
                 win.node = node;
@@ -741,9 +898,12 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.tryAuthName = originals.tryAuthName;
             player.uName = originals.uName;
             player.authAccountIndex = originals.authAccountIndex;
+            player.authAccountStack = originals.authAccountStack;
+            player.pendingAuth = originals.pendingAuth;
             attachNode = originals.attachNode;
             spawnProxyWin = originals.spawnProxyWin;
             logSSH = originals.logSSH;
+            logSSHAuthentication = originals.logSSHAuthentication;
             logSSHDisconnect = originals.logSSHDisconnect;
             terminal.setText = originals.setText;
             terminal.setProxyText = originals.setProxyText;
@@ -1139,12 +1299,20 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         emailProbe.path
     )).toBe(true);
 
-    progress("Rechecking remote authentication after reload");
+    progress("Rechecking public-key authentication after reload");
+    const publicKeyLogCountBeforeReloadLogin = await page.evaluate(() =>
+        nodes[3].fileSystem.readFile(nodes[3].logFile, 0).split("using publickey").length - 1
+    );
     const remoteLoginAfterReload = await page.evaluate(
-        () => window.__H2K_TEST__.authenticate(3)
+        username => window.__H2K_TEST__.authenticate(3, username),
+        credentials.remote.username
+    );
+    const publicKeyLogCountAfterReloadLogin = await page.evaluate(() =>
+        nodes[3].fileSystem.readFile(nodes[3].logFile, 0).split("using publickey").length - 1
     );
     expect(remoteLoginAfterReload.authenticated).toBe(true);
     expect(remoteLoginAfterReload.accountIndex).toBe(1);
+    expect(publicKeyLogCountAfterReloadLogin).toBe(publicKeyLogCountBeforeReloadLogin + 1);
 
     progress("Verifying remote filesystem writes and reads through authenticated SSH after reload");
     const remoteUpdatedContent = "H2K remote filesystem was modified after reload over SSH.";

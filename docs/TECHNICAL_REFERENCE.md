@@ -60,18 +60,20 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `MAP NODE` | Toggle discovered-node markers |
 | `MAP POP [threshold]` | Set city population filter |
 | `MAP ZOOM [level]` | Set map zoom |
-| `MAP RESET` | Re-center map, set `mapScale` to 4, and reset map-render progress counters; does not reset city/node visibility or the population threshold |
+| `MAP RESET` | Re-center map, set `mapScale` to 5, and reset map-render progress counters; does not reset city/node visibility or the population threshold |
 | `DNSLOOKUP [domain]` | Resolve a domain using simulated DNS |
 | `SSH [IP]` / `SSH [USER@IP]` | Connect to simulated remote computer |
+| `SSH-KEYGEN` | Generate a virtual filesystem-backed simulated key pair for the active account |
+| `SSH-COPY-ID [USER@IP]` | Password-authenticate to the target account and install the public key in its `authorized_keys` file |
 | `MAL [COMMAND]` | Run a command locally while connected remotely |
 | `DIAL [number]` | Place a simulated phone call |
 | `HANGUP` | End simulated phone call |
-| `SCAN` | Sample 100 existing node records; mark undiscovered, non-nuked nodes in the selected country as discovered and add their IPs to the scan queue; does not connect to hosts |
-| `SCAN REG` | Iterate queued IPs and call `regCommand()` for each match; terminal output is overwritten on each match, leaving only the last matching record visible |
+| `SCAN` | Deterministically scan up to 100 undiscovered, non-nuked hosts in the selected country; report simulated SSH, DNS and mail services from existing node metadata; queue results for later lookup; does not connect to hosts |
+| `SCAN REG` | Display registration records for all queued hosts in one result; hosts without location records are reported as unavailable |
 | `BRUTE [USER]@[IP]` | Attempt simulated password cracking |
 | `BRUTE SCAN` | Run brute attempts against scan queue |
 | `BRUTE QUIT` | Stop brute operation |
-| `SU [account id]` | Experimental terminal-window admin-list mutation only; does not alter account or filesystem permissions |
+| `SU [username]` | Switch effective account for the current computer session; defaults to root, root can switch without a password, other users authenticate as the target account; filesystem commands use the active account index |
 | `MAIL` | Open email client |
 | `DECK` / `DECK LOCK` / `DECK QUIT` | Solitaire controls |
 | `MS [size]` / `MS QUIT` | Minesweeper controls |
@@ -81,7 +83,7 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 
 The in-game manual is the player-facing command guide. This table is a source-level index, not a guarantee that every command works identically on every simulated node.
 
-SSH connections can be chained through intermediate computers. The player's node stack represents the route; each `EXIT` unwinds one hop and returns to the preceding computer. This behavior is covered by the chained SSH / hop-by-hop EXIT regression in `tests/e2e/authentication.spec.js`.
+SSH connections can be chained through intermediate computers. The player's node stack represents the route; each `EXIT` unwinds one hop and restores the preceding hop's effective account. Authentication state is tracked per hop in `player.authAccountStack`; legacy saves without this field are reconstructed from node session state. Successful SSH log entries identify `password`, `cached credentials`, or `publickey` authentication. The simulated key workflow stores the private identity under the source account's `C:\\Users\\<user>\\.ssh` directory and the public identity in the target account's `authorized_keys`. `h2k-sim-rsa` is a game-level key identity/fingerprint format, not production cryptography; no real network connections or cryptographic SSH handshake are performed. Chained SSH / hop-by-hop EXIT behavior is covered by `tests/e2e/authentication.spec.js`.
 
 ## Startup progress semantics
 
@@ -134,7 +136,7 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 - The test-only `window.__H2K_TEST__` bridge exists only when test mode is explicitly enabled and drives the normal SSH/command-handler login path.
 - **Release cleanup requirement:** remove test-mode account injection, the test bridge, credentials, Playwright scaffolding and QA documentation before release or before implementing player registration. These accounts are temporary and must never become normal game content.
 - The Playwright E2E suite runs on headed Microsoft Edge (`H2K_BROWSER_CHANNEL=msedge`, `H2K_HEADLESS=0`) on self-hosted `win11-arm-h2k`, Windows x64. PR #37 head `8d0c84ec2c4b18efed38e416d5c1544992e3d054` passed in Actions runs [#388](https://github.com/Doomlazer/Hacker2000/actions/runs/52601281577) and [#389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577); merged main revision `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d` passed in [run #390](https://github.com/Doomlazer/Hacker2000/actions/runs/52601717765). The later progress-label change in PR #41, tested head `659e3f9dc39c6fe08b8355a13a77b832376938fc`, passed PR run [#394](https://github.com/Doomlazer/Hacker2000/actions/runs/52606376838) and merged-main run [#395](https://github.com/Doomlazer/Hacker2000/actions/runs/52606665772) on the same headed-Edge runner. The authentication/reload test covers saved-world restore, 10,000 filesystem attachments, sparse records, player/world state, terminal transcript, brute-force resume, email/filesystem persistence, remote filesystem reads after reconnect, save-failure recovery and DELETEALL. It enforces a 3,000 ms upper bound for the 10,000-filesystem restore on this dedicated runner. `startup-performance.spec.js` remains a separate fresh-world diagnostic and is excluded from `npm run test:e2e`; it must not be used as a saved-world reload benchmark.
-- Subsequent accuracy-audit changes also passed full E2E: PR #42 command-help corrections in [run #398](https://github.com/Doomlazer/Hacker2000/actions/runs/52608465053) and merged main [#399](https://github.com/Doomlazer/Hacker2000/actions/runs/52608657116); PR #43 explicit SSH username/account-index and no-credential-console-log regression in [#402](https://github.com/Doomlazer/Hacker2000/actions/runs/52608850939) and merged main [#403](https://github.com/Doomlazer/Hacker2000/actions/runs/52609085919); PR #44 MAP RESET/command-listing help corrections in [#407](https://github.com/Doomlazer/Hacker2000/actions/runs/52609453831) and merged main [#408](https://github.com/Doomlazer/Hacker2000/actions/runs/52609669737). PR #43 specifically asserts that `SSH USER@IP` selects the matching account object/index before the password prompt and emits no credential console log.
+- Subsequent accuracy-audit changes also passed full E2E: PR #42 command-help corrections in [run #398](https://github.com/Doomlazer/Hacker2000/actions/runs/52608465053) and merged main [#399](https://github.com/Doomlazer/Hacker2000/actions/runs/52608657116); PR #43 explicit SSH username/account-index and no-credential-console-log regression in [#402](https://github.com/Doomlazer/Hacker2000/actions/runs/52608850939) and merged main [#403](https://github.com/Doomlazer/Hacker2000/actions/runs/52609085919); PR #44 MAP RESET/command-listing help corrections in [#407](https://github.com/Doomlazer/Hacker2000/actions/runs/52609453831) and merged main [#408](https://github.com/Doomlazer/Hacker2000/actions/runs/52609669737). PR #43 specifically asserts that `SSH USER@IP` selects the matching account object/index before the password prompt and emits no credential console log. Owner-authorized follow-up PR #45: Actions [run #415](https://github.com/Doomlazer/Hacker2000/actions/runs/52612134167) verified MAP RESET scale 5 and deterministic SCAN; [run #462](https://github.com/Doomlazer/Hacker2000/actions/runs/52618071717) verified SU/per-hop identity and the simulated SSH key workflow; final exact-username public-key matching and full-suite regression passed in [run #466](https://github.com/Doomlazer/Hacker2000/actions/runs/52619294411) on code/test commit `92e275bedb37075539417f51821279bfc9b976f8`.
 
 
 ### M1 atomic-save boundary

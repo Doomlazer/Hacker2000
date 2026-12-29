@@ -44,12 +44,14 @@ Command availability can depend on which virtual computer you are using and whic
 | `MAP NODE` | Toggles discovered-node markers |
 | `MAP POP [threshold]` | Filters city markers by population |
 | `MAP ZOOM [level]` | Changes map zoom |
-| `MAP RESET` | Re-centers the map and sets its zoom scale to 4; it does not reset city/node visibility or the population filter |
-| `SCAN` | Scans for simulated nodes in the selected country |
-| `SCAN REG` | Displays registration details for matching queued nodes; current output is overwritten per match, so only the last matching record remains visible |
+| `MAP RESET` | Re-centers the map and sets its default zoom scale to 5; it does not reset city/node visibility or the population filter |
+| `SCAN` | Scans up to 100 undiscovered hosts in the selected country, reports simulated open services, and queues results. Repeat to continue. |
+| `SCAN REG` | Displays registration details for all queued scan results |
 | `DNSLOOKUP [domain]` | Looks up a domain using simulated DNS |
-| `SSH [IP]` | Connects to a simulated computer |
-| `SSH [USER@IP]` | Attempts a connection using a specified account |
+| `SSH [IP]` | Connects to a simulated computer; reuses a cached successful account when available, otherwise prompts for login |
+| `SSH [USER@IP]` | Attempts a connection using a specified account; uses an installed public key when authorized, otherwise prompts for a password |
+| `SSH-KEYGEN` | Generate a simulated public/private key pair for the current account |
+| `SSH-COPY-ID [USER@IP]` | Install the current account's public key on a remote account after password authentication |
 | `ULIST` | Lists accounts on the current computer |
 | `REG` | Displays registration information |
 
@@ -69,7 +71,7 @@ After connecting to a simulated computer, use these commands to explore and mana
 
 These commands use the current account's filesystem permissions. Successful file changes are saved.
 
-SSH sessions can be chained through intermediate computers. Each `EXIT` disconnects only the most recent hop, returning you to the previous computer in the chain.
+SSH sessions can be chained through intermediate computers. Each `EXIT` disconnects only the most recent hop, returning you to the previous computer in the chain. Successful SSH logins are recorded on the source and destination computers with the authentication method (`password`, `cached credentials`, or `publickey`). The key-pair commands simulate SSH key authentication inside the game; they do not create real cryptographic keys or contact real computers.
 
 ## Hacking commands
 
@@ -78,7 +80,7 @@ SSH sessions can be chained through intermediate computers. Each `EXIT` disconne
 | `BRUTE [USER]@[IP]` | Starts a simulated password-cracking attempt |
 | `BRUTE SCAN` | Runs attempts against queued scan results |
 | `BRUTE QUIT` | Stops a brute-force operation |
-| `SU [account id]` | Experimental: changes an in-memory admin list on the current terminal window; it does not grant account or filesystem privileges |
+| `SU [username]` | Switches the current session to another account; defaults to root. Non-root users must provide the target account's password. Filesystem permissions follow the active account. |
 | `MAL [COMMAND]` | Runs a command in the player's local computer context while connected remotely |
 
 These are fictional game mechanics and do not perform attacks against real systems.

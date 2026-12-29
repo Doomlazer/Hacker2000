@@ -2,8 +2,6 @@ function logSSH(win) {
     let stack = player.nodeStack;
     let destNode = nodes[stack[stack.length-1]];
     let prevNode = nodes[stack[stack.length-2]];
-    console.log(destNode)
-    console.log(prevNode)
     let destIP = destNode.ip_address;
     let prevIP = prevNode.ip_address;
 
@@ -49,4 +47,35 @@ function logFailedAuth(win, node, user) {
     let str = `${gameTimer.formatted()} - Failed authenitcation from ${ip} for account ${user}\n`
     node.fileSystem.appendFile(node.logFile, str);
     handleBackgroundPersistence(node.fileSystem.save(), "Failed authentication log save");
+}
+
+function logSSHAuthentication(win, node, account, method) {
+    const stack = player.nodeStack;
+    const sourceNode = nodes[stack[stack.length - 2]];
+    const timestamp = gameTimer.formatted();
+    const message = timestamp + " - ssh authentication accepted for account " +
+        account.user + " using " + method + "\n";
+
+    node.fileSystem.appendFile(node.logFile, message, 0);
+    if (sourceNode && sourceNode.fileSystem) {
+        sourceNode.fileSystem.appendFile(sourceNode.logFile, message, 0);
+        if (typeof sourceNode.fileSystem.save === "function") {
+            handleBackgroundPersistence(sourceNode.fileSystem.save(), "SSH authentication source log save");
+        }
+    }
+    if (typeof node.fileSystem.save === "function") {
+        handleBackgroundPersistence(node.fileSystem.save(), "SSH authentication destination log save");
+    }
+}
+
+function logSUSwitch(node, previousAccount, nextAccount) {
+    const previousUser = previousAccount ? previousAccount.user : "unknown";
+    const nextUser = nextAccount ? nextAccount.user : "unknown";
+    const message = gameTimer.formatted() + " - su: " + previousUser +
+        " switched to " + nextUser + "\n";
+
+    node.fileSystem.appendFile(node.logFile, message, 0);
+    if (typeof node.fileSystem.save === "function") {
+        handleBackgroundPersistence(node.fileSystem.save(), "SU session switch log save");
+    }
 }

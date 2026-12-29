@@ -852,7 +852,7 @@ class FileSystem {
         ) {
 
             const part =
-                [i];
+                parts[i];
 
 
             if (

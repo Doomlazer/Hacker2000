@@ -11,7 +11,9 @@ class User {
         this.workAddress;
         this.tryAuthName;
         this.tryAuthPwd;
-        this.authAccountIndex = 0; // current user starts a zero/admin
+        this.authAccountIndex = 0; // Effective account index on the active computer.
+        this.authAccountStack = [0]; // Effective account index for each SSH hop.
+        this.pendingAuth = null; // Pending SSH or SU password challenge.
         this.askedForName = false;
         this.askedForPwd = false;
         this.windowHover = false;

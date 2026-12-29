@@ -164,3 +164,42 @@
 - **Changes:** MAP RESET help/manual and confirmation now say it re-centers the map and sets zoom scale to 4; documentation clarifies it does not reset visibility/population settings. Embedded HELP now directs players to `LS C:\\System\\bin` rather than the nonexistent `BIN` command.
 - **Verification:** PR push Actions [run #407](https://github.com/Doomlazer/Hacker2000/actions/runs/52609453831) passed on source commit `5f65948b813806575ed9af66c87031bed55e347c`. Post-merge main [run #408](https://github.com/Doomlazer/Hacker2000/actions/runs/52609669737) passed on merge commit `ea1aa2ad317cc7de2440e953e8f5a445becd60c6`.
 - **Scope:** help/confirmation wording and documentation only; map scale and visibility behavior were not changed.
+
+## 2026-12-29 — MAP RESET default zoom alignment (owner-approved)
+
+- **AUTOMATED-VERIFIED:** owner indicated scale 5 is the intended reset value, matching fresh-world startup. `MAP RESET` now restores scale 5 rather than 4; command output and in-game help are updated accordingly. Verified in Actions run #415.
+- Updated the existing map-control E2E expectation from 4 to 5. This is a focused visual-state correction; it does not change map centering, marker visibility, population threshold or persistence.
+- Included in draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45); run #415 passed the updated map-control regression.
+
+
+## 2026-12-29 — SCAN behavior modernization (owner-authorized)
+
+- **AUTOMATED-VERIFIED:** replaced the random 100-node sample across the entire world with deterministic batches of up to 100 undiscovered, non-nuked hosts in the selected country. Each result reports simulated SSH and, where existing node metadata supports it, DNS/mail services. Hosts are marked discovered and queued; repeated scans continue with remaining hosts.
+- `SCAN REG` now aggregates all queued registration records into one terminal result rather than repeatedly overwriting the output. Missing location records are reported as unavailable.
+- Updated the in-game manual, Player Reference and Technical Reference. Reworked the existing E2E coverage to isolate two targets and assert service output, multi-record registration, and repeat-scan behavior without stubbing randomness.
+- This is fictional-world simulation only; it does not perform network requests or establish SSH connections.
+- Included in draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45); verified by Actions run #415 and the later full-suite run #462.
+
+
+## 2026-12-29 — SCAN and MAP RESET verification
+
+- **VERIFIED:** updated browser regression suite passed in GitHub Actions [run #415](https://github.com/Doomlazer/Hacker2000/actions/runs/52612134167), commit `9d4e93f00104fe04a09e427c381b76c698020d23`. The test covers the scale-5 MAP RESET behavior, deterministic SCAN discovery, service output, multi-record SCAN REG results and repeat-scan behavior.
+- The run includes the SCAN source and E2E test commits. Subsequent commits on this branch through the current documentation refresh change documentation only.
+- **Limit:** this verifies the implemented behavior in the automated browser suite; it is not a manual visual review.
+
+
+## 2026-12-29 — Unix-like SU and per-hop SSH session identity (owner-authorized)
+
+- **AUTOMATED-VERIFIED:** replaced `SU`'s terminal-window `admins` list mutation with `SU [username]` (default `root`). Root may switch without a password; non-root users must authenticate against the target account. Failed SU password challenges do not disconnect the SSH session or change the active identity. The active account index is the existing filesystem permission identity.
+- Added `player.authAccountStack` and helpers to keep effective account identity aligned with the SSH hop stack. Successful SSH authentication sets the active account; `EXIT` and failed-login disconnects restore the preceding hop's identity. Legacy saves without the new stack are reconstructed from current node/account state.
+- SSH success logs now identify `password` versus `cached credentials`; SU switches are logged. Removed full-node `console.log` calls from SSH connection logging.
+- Added E2E coverage for root-to-user switching, non-root password challenge/failure/success, filesystem permission identity, per-hop account restoration, and auth-method log output. Verified in Actions runs #433 and #462.
+
+
+## 2026-12-29 — SSH public-key simulation (owner-requested evaluation)
+
+- **IMPLEMENTED; full workflow AUTOMATED-VERIFIED in run #462; exact-username refinement is pending run #465:** added `SSH-KEYGEN` and `SSH-COPY-ID USER@IP`. Key generation writes a private identity and public identity into the current account's virtual `.ssh` directory; copy-id prompts for the target account password and installs the public identity in its virtual `authorized_keys` file.
+- Subsequent `SSH USER@IP` checks the source account's key against that exact target account's authorized keys before falling back to password authentication. Without an explicit username, SSH uses the local account name as its default remote username; the separate cached-credential behavior for unqualified SSH remains intact. Successful logs distinguish `publickey`, `password` and `cached credentials`.
+- This is deliberately a lightweight game simulation: `h2k-sim-rsa` tokens/fingerprints model key identity but do not implement RSA cryptography or a real SSH protocol. Private/public artifacts persist through the existing virtual filesystem/IndexedDB path; no save schema change or external network connection was added.
+- Added E2E coverage for key generation, password-authenticated key installation, subsequent explicit-user public-key login, authentication-method logging, owner-only private-key permissions, legacy-save command migration, and key authentication after reload. The full workflow passed in [Actions run #462](https://github.com/Doomlazer/Hacker2000/actions/runs/52618071717). A follow-up ensures keys only authenticate the requested remote username (without an explicit username, the local account name is used as the SSH default); final full-suite verification passed in [Actions run #466](https://github.com/Doomlazer/Hacker2000/actions/runs/52619294411). Run #465 was a test-harness scoping error, corrected before #466.
+- No save schema change, real cryptography, or external network connection was added.

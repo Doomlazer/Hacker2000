@@ -12,7 +12,7 @@ function mapCommand(win, command) {
         \tmap cities
         reset to defaults:
         \tmap center
-        \tmap reset (re-center; set zoom scale to 4)
+        \tmap reset (re-center; restore default zoom scale 5)
         \tmap zoom
         change cities display population threshold:
         \tmap pop [threshold]`;
@@ -62,16 +62,16 @@ function mapCommand(win, command) {
         mapInc = 1;
         win.setText("Map centered");
     } else if (command[1].toLowerCase() == "reset") {
-        // Re-center and set the map zoom scale to 4.
+        // Re-center and restore the default map zoom scale to 5.
         mapXOff = getWidth()/2;
         mapYOff = getHeight()/2;
-        mapScale = 4;
+        mapScale = 5;
         mapSteps = 0;
         mapCitiesSteps = 0;
         mapNodeSteps = 0;
         mapNodeStackSteps = 0;
         mapInc = 1;
-        win.setText("Map re-centered; zoom scale set to 4");
+        win.setText("Map re-centered; default zoom scale restored to 5");
     } else if (command[1].toLowerCase() == "zoom") {
         if (parseInt(command[2]) > 0) {
             mapScale = parseInt(command[2]);
@@ -106,45 +106,74 @@ function mapCommand(win, command) {
     }
 }
 
-function scanCommand(win, command) {
-    // To Do: rework scanning feature
-    if (command.length == 1) {
-        // default country scan
-        win.textDisplayChar = 0;
-        win.text = `Scanning ${player.selCountry}: \n`;
-        // only scans 100 random nodes at a time 
-        // and hopes one is in the selected country
-        for (let i = 0; i < 100; i++) {
-            const r = getRandInt(nodes.length);
-            const n = nodes[r];
-            if (n.country == player.selCountry && !n.discovered && !n.nuked) {
-                n.discovered = true;
-                win.text += `Found...${n.ip_address}\n`;
-                win.setText(win.text);
-                player.lastScanIP.push(n.ip_address);
-                //mapCitiesSteps = 0;
-                mapNodeSteps = 0; //nodes.length - 1;
-                //updateMap = true;
+function getSimulatedScanServices(node) {
+    const services = ["22/tcp ssh"];
 
-            }
+    if (Array.isArray(DNSServers) && DNSServers.includes(node.ip_address)) {
+        services.push("53/tcp domain");
+    }
+
+    if (node.type === "eMail Server") {
+        services.push("25/tcp smtp", "110/tcp pop3", "143/tcp imap");
+    }
+
+    return services;
+}
+
+function scanCommand(win, command) {
+    if (command.length === 1) {
+        if (!Array.isArray(player.lastScanIP)) player.lastScanIP = [];
+        const queue = player.lastScanIP;
+        const queued = new Set(queue);
+        const candidates = nodes.filter(node => node && node.country === player.selCountry &&
+            !node.nuked && !node.discovered && !queued.has(node.ip_address));
+        const results = candidates.slice(0, 100);
+
+        win.textDisplayChar = 0;
+        win.text = "Scanning " + player.selCountry + " — up to 100 undiscovered hosts...\n";
+
+        for (const node of results) {
+            node.discovered = true;
+            player.lastScanIP.push(node.ip_address);
+            win.text += node.ip_address + "  " + getSimulatedScanServices(node).join(", ") + "\n";
         }
-        win.text += "Scan Complete"
+
+        if (results.length === 0) {
+            win.text += "No new hosts found. All eligible hosts in this scan area are already discovered.\n";
+        } else if (candidates.length > results.length) {
+            win.text += "\n" + results.length + " hosts found. Additional hosts remain; run SCAN again to continue.\n";
+        } else {
+            win.text += "\n" + results.length + " hosts found.\n";
+        }
+
+        win.text += "Scan Complete";
+        mapNodeSteps = 0;
         win.setText(win.text);
-    } else if (command[1].toLowerCase() == "reg") {
-        let c = 0;
-        for (let i = 0; i < player.lastScanIP.length; i++) {
-            let s = player.lastScanIP[i];
-            for (let j = 0; j < nodes.length; j++) {
-                if (s == nodes[j].ip_address) {
-                    console.log(nodes.ip_address);
-                    c ++;
-                    regCommand(win, j);
-                }
+    } else if (command[1].toLowerCase() === "reg") {
+        const queued = new Set(Array.isArray(player.lastScanIP) ? player.lastScanIP : []);
+        const records = [];
+
+        for (let i = 0; i < nodes.length; i++) {
+            const node = nodes[i];
+            if (!node || !queued.has(node.ip_address)) continue;
+
+            const location = locations[i];
+            if (!location) {
+                records.push(node.ip_address + "\nRegistration: unavailable\n");
+                continue;
             }
+
+            records.push(location.homeowner + ",\n" +
+                node.street + ",\n" +
+                node.city + " " + node.country + " " + node.postal_code + ",\n" +
+                node.telephone + ",\n" + node.ip_address + "\n");
         }
-        if (c == 0) {
-            win.setText("Nothing in SCAN QUEUE")
-        }
+
+        win.setText(records.length
+            ? "SCAN REG — " + records.length + " queued host(s):\n\n" + records.join("\n")
+            : "Nothing in SCAN QUEUE");
+    } else {
+        win.setText("USAGE: SCAN | SCAN REG");
     }
 }
 
