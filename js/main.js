@@ -297,8 +297,7 @@ function installDevelopmentTestBridge() {
                 const terminal = cast[0];
                 terminal.inputStr = "help";
                 commandHandler(terminal);
-                await Promise.resolve();
-                await Promise.resolve();
+                await new Promise(resolve => setTimeout(resolve, 0));
             } finally {
                 ArrayStorage.openDatabase = originalOpenDatabase;
             }
