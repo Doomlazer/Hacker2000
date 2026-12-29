@@ -62,10 +62,26 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     await waitForGameReady("Initial startup");
     await reportStartupDiagnostics("initial startup");
 
-    progress("Checking intro dismissal and empty terminal Enter behavior");
+    progress("Checking that intro dismissal consumes keyboard and mouse input");
     const introInputProbe = await page.evaluate(() => {
         const terminal = cast[0];
+        const originalInput = terminal.inputStr;
         const outputBefore = terminal.displayLines.join("\n");
+
+        player.intro = true;
+        terminal.inputStr = "";
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        const enterDismissedIntro = !player.intro;
+        const enterDidNotExecuteCommand =
+            terminal.inputStr === "" &&
+            terminal.displayLines.join("\n") === outputBefore;
+
+        player.intro = true;
+        terminal.inputStr = "before";
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+        const ordinaryKeyDismissedIntro = !player.intro;
+        const ordinaryKeyWasNotTyped = terminal.inputStr === "before";
+
         player.intro = true;
         doMouseDown({
             preventDefault() {},
@@ -75,15 +91,21 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             detail: 1
         });
         const clickWasConsumed = !player.intro && !mouseDown;
-        terminal.inputStr = "";
-        terminal.keyHandler({ key: "Enter" });
+
+        terminal.inputStr = originalInput;
         return {
-            clickWasConsumed,
-            emptyEnterWasIgnored: terminal.displayLines.join("\n") === outputBefore
+            enterDismissedIntro,
+            enterDidNotExecuteCommand,
+            ordinaryKeyDismissedIntro,
+            ordinaryKeyWasNotTyped,
+            clickWasConsumed
         };
     });
+    expect(introInputProbe.enterDismissedIntro).toBe(true);
+    expect(introInputProbe.enterDidNotExecuteCommand).toBe(true);
+    expect(introInputProbe.ordinaryKeyDismissedIntro).toBe(true);
+    expect(introInputProbe.ordinaryKeyWasNotTyped).toBe(true);
     expect(introInputProbe.clickWasConsumed).toBe(true);
-    expect(introInputProbe.emptyEnterWasIgnored).toBe(true);
 
     const diagnostics = await page.evaluate(() => ({
         commandHandlerType: typeof window.commandHandler,
