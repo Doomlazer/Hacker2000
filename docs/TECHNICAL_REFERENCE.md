@@ -111,3 +111,13 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 - Verify which commands are installed on each generated node and whether availability differs by account.
 - Document the full filesystem class API after a focused source review.
 - Validate the in-game manual against actual command behavior after runtime tests.
+
+
+## Development QA and browser tests
+
+- Playwright is used for browser-level regression checks; see [tests/README.md](../tests/README.md).
+- Run with `npm install`, `npx playwright install chromium`, then `npm run test:e2e`.
+- Add `?testMode=1` to a fresh game URL to create temporary QA accounts on node 0 and node 3. Credentials are displayed in the game terminal and documented in the test README.
+- The test-only `window.__H2K_TEST__` bridge exists only when test mode is explicitly enabled and drives the normal SSH/command-handler login path.
+- **Release cleanup requirement:** remove test-mode account injection, the test bridge, credentials, Playwright scaffolding and QA documentation before release or before implementing player registration. These accounts are temporary and must never become normal game content.
+- Browser tests have been added but have not yet been run against a real browser in this implementation session. Treat them as unverified until a local run is recorded.
