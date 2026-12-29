@@ -232,7 +232,7 @@ Mal90 Operations Manual
         
         COMMANDS
 
-        The commands installed on a computer can typically be found in the C:\\System\\bin folder. Type BIN to list its contents. Commands must be installed in this folder to be run. Valid programs outside this folder will not be executed.
+        The commands installed on a computer can typically be found in the C:\\System\\bin folder. Use LS C:\\System\\bin to list its contents. Commands must be installed in this folder to be run. Valid programs outside this folder will not be executed.
 
         
         NAVIGATING THE FILESYSTEM AND BASIC FEATURES
