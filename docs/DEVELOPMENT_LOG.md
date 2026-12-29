@@ -578,3 +578,12 @@ Historical entries remain chronological, but when a later investigation corrects
 - Covers fresh-world startup, reload/resume, terminal input, read-only primary network/filesystem loop, direct `MAIL`, brute-window behavior and basic desktop interactions.
 - Explicitly excludes manual filesystem create/write/delete persistence retests and destructive `DELETEALL` in the user's normal browser profile.
 - **Status:** checklist prepared; no owner-run ordinary-browser results are claimed. See the roadmap for the next step.
+
+
+## 2026-12-29 — Begin persistence-boundary restructuring
+
+- **Branch / PR:** `refactor/shared-indexeddb-access`, [PR #5 — Centralize IndexedDB transaction handling](https://github.com/Doomlazer/Hacker2000/pull/5).
+- **Change:** introduced `H2KIndexedDB` as the shared owner of database opening, existing-store creation, transaction lifecycle and connection closure. `ArrayStorage` and `FileSystem` now route their reads/writes/deletes through the shared transaction helper.
+- **Compatibility:** preserved the existing `ArrayStorage.openDatabase()` and `FileSystem.openDatabase()` injection points for automated failure tests. Database name/version (`VirtualFileSystemDB`, v2), object stores, record keys and stored value formats are unchanged. No gameplay/UI/command changes intended.
+- **Status:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. Do not mark this refactor verified until the Playwright regression passes on `win11-arm-h2k`.
+- **Owner direction:** routine human smoke tests are optional periodic QA, not a development gate. Continue future-proofing through incremental, automated-tested restructuring.
