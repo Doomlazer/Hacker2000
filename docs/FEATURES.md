@@ -92,15 +92,22 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Key/value array storage | Implemented (source) | `ArrayStorage` |
 | Per-node filesystem persistence | Implemented (source) | `FileSystem.save/load` |
 | Save/load of world and player state | Implemented (source) | `saveAllArrays()`, `loadAllArrays()` |
-| Persistence reliability | Known limitation | README explicitly calls persistence a work in progress and documents database reset workaround |
+| Persistence reliability | Automated regression verified; manual validation pending | M1 Playwright regression #52464050008 covers filesystem/world-state reloads, atomic world-array rollback, and representative failure reporting/recovery. Owner-run normal-browser fresh-world/resume checks remain outstanding; the README's historical warning and destructive reset workaround still need review. |
 | Migration/backup/import/export | Not established | No supported user-facing workflow confirmed by this audit |
 
 ## Important audit findings
 
-1. **Source-only audit:** No browser launch or end-to-end test was run. Treat all feature statuses as source presence until manually tested.
+1. **Initial audit scope:** The original inventory was source-only. Subsequent M1 browser regression coverage is recorded below; not every feature in this inventory has been manually tested.
 2. **Dormant browser prototype:** Browser files exist but the script tags and test instantiation are commented out.
 3. **Dormant WebGL path:** A WebGL renderer object is created, but the active frame loop currently uses Canvas drawing; WebGL frame calls are commented.
 4. **Legacy/stale script includes:** `index.html` contains script tags with `type="tex.javascript"` pointing at JSON files. Runtime data is separately loaded with `fetch()`; the tags appear unnecessary and include `data/countries.json`, which was not present in the enumerated `data/` directory.
 5. **Persistence warning:** The README documents a recovery path that deletes all local game data. Treat this as destructive troubleshooting, not normal operation.
 6. **In-game manual known bugs:** Window priority and tab completion are explicitly called out as imperfect.
 7. **Documentation drift:** README and in-game help both describe features, but neither is a complete, source-verified technical specification. This documentation set is intended to close that gap.
+
+
+## M1 automated verification update
+
+- Actions run [#52464050008](https://github.com/Doomlazer/Hacker2000/actions/runs/52464050008) passed on the self-hosted `win11-arm-h2k` runner.
+- Verified automation includes authentication, terminal file create/write/delete, filesystem and email-provider persistence across real reloads, world/player/map/DNS/game-clock/nuclear-state snapshots, atomic world-array batch rollback, representative save-failure reporting/recovery, keyboard-only intro dismissal, active brute-job restoration/continuation, and terminal transcript restoration before the welcome-back line.
+- This is automated regression evidence, not full manual validation of every listed feature. Owner-run fresh-world/resume and ordinary UI interaction checks remain pending.
