@@ -71,7 +71,7 @@ After connecting to a simulated computer, use these commands to explore and mana
 
 These commands use the current account's filesystem permissions. Successful file changes are saved.
 
-SSH sessions can be chained through intermediate computers. Each `EXIT` disconnects only the most recent hop, returning you to the previous computer in the chain.
+SSH sessions can be chained through intermediate computers. Each `EXIT` disconnects only the most recent hop, returning you to the previous computer in the chain. Successful SSH logins are recorded on the source and destination computers with the authentication method (`password`, `cached credentials`, or `publickey`). The key-pair commands simulate SSH key authentication inside the game; they do not create real cryptographic keys or contact real computers.
 
 ## Hacking commands
 
