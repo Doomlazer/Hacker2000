@@ -25,7 +25,7 @@ The game presents the player with a fictional computer terminal and a simulated 
 4. **A lived-in retro world.** Generated users, email accounts/messages, phone calls, BBS/text content, sound effects and period music support the setting.
 5. **A multitasking desktop feel.** The game uses movable/animated windows and includes utilities and diversions such as an audio player, clock, solitaire and Minesweeper.
 
-These are observations of the current source, not a complete approved design specification. The intended long-term narrative, progression, win conditions and economy have not yet been established by the checked-in documentation.
+These are observations of the current source, not a complete description of the approved design direction. The owner-established goals below distinguish accepted future behavior from systems that are actually implemented today.
 
 ## Safety and simulation boundary
 
@@ -54,16 +54,52 @@ See [FEATURES.md](FEATURES.md) for evidence-based status and [ROADMAP.md](ROADMA
 - The world data is seeded from JSON datasets and transformed/connected during initialization.
 - The game clock begins from a fictional date of 2000-07-05.
 - In-game terminal commands generally save game arrays after execution.
+- SSH connections can be chained through intermediate computers; EXIT unwinds one hop at a time.
 - The game is intended to be playable in a modern browser; compatibility targets have not been formally documented.
+
+## Owner-established design direction
+
+The following are accepted project goals, not claims that the corresponding systems are already implemented. Keep implementation status in [FEATURES.md](FEATURES.md), and do not turn these goals into unreviewed gameplay or architecture changes.
+
+### World scale and computer simulation
+
+- The intended world contains approximately **10,000 unique simulated computers** connected through the fictional network.
+- The long-term direction is to procedurally generate most computer filesystems **on demand**, persist each computer's state in IndexedDB, and restore that state across sessions.
+- Computing realism is preferred where practical. Simulate actual behavior when it is affordable; approximate expensive or excessively detailed behavior where necessary.
+- Future computer diversity should include routers, mainframes, home PCs, fictional hobby/kit computers and potentially BBS locations. Their capabilities and filesystem models should reflect their roles.
+- **Current implementation gap:** fresh-world initialization currently generates and persists all **9,986 location-backed filesystems** in batches of 50. Saved-world resume restores filesystem objects for all 10,000 node records. This is eager initialization/restoration, not the intended on-demand filesystem lifecycle. The on-demand architecture remains future work and requires its own design/implementation plan.
+
+### Missions and narrative
+
+- The mission system is intended to use pseudo-email as its primary quest-giver/delivery mechanism.
+- Procedural side missions should have personality and variety; authored, scripted story-event missions form the main narrative through-line.
+- The main narrative is a hybrid: major events and milestones are authored, while player decisions can change how events unfold and produce persistent consequences.
+- A period-appropriate instant-messaging system has been considered as a possible later communication feature; it is not a committed current implementation requirement.
+
+### Player choice, morality and consequences
+
+- Players should have freedom to choose harmful/self-serving or white-hat/helpful approaches. Missions should span a morality spectrum rather than enforcing a binary good/evil path.
+- The game should track morality across several dimensions, not as one universal score. Those dimensions may influence main-story branches and consequences.
+- Simulated connection and activity logs should provide a basis for potential law-enforcement tracing of crimes. Log grooming after a threshold is an accepted storage-control approach for now.
+- Whether law-enforcement activity advances while the player is offline remains undecided. If offline time passage is later enabled, resume must simulate elapsed work rather than merely changing timestamps.
+
+### Visual, network and scope boundaries
+
+- Preserve the established retro visual style, favoring retro/vector presentation where practical. Visual redesigns remain owner-directed.
+- SSH sessions may be chained through intermediate computers; EXIT must unwind one hop at a time.
+- Simulated SSH and DIAL remain fictional/local. Existing AUDIO streaming is the approved external-network feature; do not add other external connectivity or services without explicit owner authorization.
+- A future server/client relationship for multiplayer may remain a long-term possibility, but multiplayer and additional networking are not current scope.
+- Cryptography and decryptable documents are deferred future gameplay, not part of the M1 foundation work. DNS compromise/redirection is also deferred; do not add either mechanic without a separate design discussion.
+- The nuclear simulation exists in the current source, but initiating a nuclear war or similarly world-ending action should normally result in game over. Catastrophic actions are not the intended core gameplay focus.
 
 ## Open design questions — do not assume answers
 
-- What is the intended core progression loop and ultimate player objective?
-- Is the game primarily a sandbox, a narrative campaign, a mission-based game, or a blend?
-- What should cash, crypto and other player/economy fields do? They exist in the Player model, but their complete gameplay role is not established by this audit.
-- What is the intended scope of email, phone, browser and social-engineering gameplay?
-- Is the nuclear simulation a core game system, a world-event sandbox, or an experimental side system?
-- Which planned systems are committed design goals versus abandoned experiments?
+- What exact mission pacing, progression structure and ultimate player objective should connect procedural side missions to authored story events?
+- What roles should cash, crypto and other player/economy fields have? They exist in the Player model, but the full economy loop is not established.
+- Which specific phone, browser and social-engineering interactions belong in the intended gameplay loop?
+- Should period-appropriate instant messaging be added alongside pseudo-email, and if so, what role should it serve?
+- What exact device capabilities and fidelity boundaries should apply to each future computer type?
+- Should law-enforcement simulation advance while the player is offline? This remains explicitly undecided.
 
 Resolve these with the project owner and record decisions here.
 

@@ -31,7 +31,7 @@ For local development, the game should be served over HTTP rather than opened as
 | `DATE` | Displays the current game date/time |
 | `CLOCK` | Opens the clock window |
 | `FULLSCREEN` | Toggles fullscreen |
-| `EXIT` | Closes the current remote connection |
+| `EXIT` | Disconnects the most recent SSH hop |
 
 Command availability can depend on which virtual computer you are using and which command files are installed there.
 
@@ -55,7 +55,21 @@ Command availability can depend on which virtual computer you are using and whic
 
 ## Files and accounts
 
-After connecting to a simulated computer, use `PWD`, `LS`, `CD` and `READ` to explore its virtual filesystem. Access depends on the account and permissions available in that simulated system.
+After connecting to a simulated computer, use these commands to explore and manage its virtual filesystem:
+
+| Command | What it does |
+|---|---|
+| `PWD` | Shows the current directory |
+| `LS [path]` | Lists files and folders |
+| `CD [path]` | Changes directory |
+| `READ [path]` | Opens a text file in a reader |
+| `TOUCH [path]` | Creates an empty file without overwriting an existing file or folder |
+| `WRITE [path] [text]` | Replaces the contents of an existing file; text may contain spaces |
+| `DEL [path]` | Deletes a file; directories cannot be deleted with this command |
+
+These commands use the current account's filesystem permissions. Successful file changes are saved.
+
+SSH sessions can be chained through intermediate computers. Each `EXIT` disconnects only the most recent hop, returning you to the previous computer in the chain.
 
 ## Hacking commands
 

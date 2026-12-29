@@ -47,6 +47,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Node/IP generation and simulated network | Implemented (source) | `loadNodes()`, `generateIPs()` |
 | DNS lookup | Implemented (source) | `DNSLOOKUP` command and DNS data |
 | SSH remote connections | Implemented (source) | `sshCommand()`, node stack and authentication |
+| Chained SSH sessions / hop-by-hop EXIT | Implemented and automated-VERIFIED | E2E regression checks chained SSH and one-hop-at-a-time EXIT unwinding in `tests/e2e/authentication.spec.js` |
 | Cached remote credentials | Implemented (source) | Successful auth stored in compromised account/device state |
 | SCAN and SCAN REG | Implemented (source) | `scanCommand()`; registration queue |
 | BRUTE and BRUTE SCAN | Implemented (source) | `brutecCommand()`, brute window and password dataset |
@@ -69,6 +70,8 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | BBS/text artifacts | Implemented as data | `data/text/` contains text content; full in-game discovery path needs runtime validation |
 | Generated user identities | Implemented (source) | `User`, `Player`, user/account creation |
 | Procedural filesystem content | Implemented (source) | `createFS()` and filesystem helpers |
+| On-demand filesystem generation | Planned design goal; not implemented | Current fresh-world path eagerly generates and persists all 9,986 location-backed filesystems in batches of 50; saved-world resume restores filesystem objects for all 10,000 node records |
+| Device-specific computer simulation | Planned design direction; not established in current implementation | Future types include routers, mainframes, home PCs, fictional hobby/kit PCs and possibly BBS locations |
 
 ## Side activities and world simulation
 
@@ -77,12 +80,16 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Solitaire / DECK | Implemented (source) | `js/cards.js`, `DECK` commands |
 | Minesweeper / MS | Implemented (source) | `js/mineSweeper.js`, `MS` commands |
 | Audio player and playlist | Implemented (source) | `js/audio.js`, `AUDIO` command |
-| External audio streaming | Implemented (source) | Real URL playback; only explicitly documented real network activity |
+| External audio streaming | Implemented (source); existing approved external-network feature | Default playlist uses Archive.org; the AUDIO command also accepts player-supplied URLs. Do not add other external connectivity or services without explicit authorization |
 | DTMF tone generation | Implemented (source) | Web Audio oscillators in `playTone()` |
 | Clock window | Implemented (source) | `CLOCK` command and `GameTimer` |
 | Nuclear launch/world simulation | Implemented (source) | `js/nukes.js`, `NUKE` command and map visualization |
 | Economy (cash/crypto) | Partial / uncertain | Player fields exist; full loop and persistence semantics need review |
-| Campaign, missions, win/lose states | Not established | No documented campaign contract identified in this audit |
+| Mission and narrative system | Accepted design direction; not implemented | Pseudo-email quest delivery; personality-rich procedural side missions; authored main-story events with player choices changing unfolding events and persistent consequences |
+| Multi-dimensional morality | Accepted design direction; not implemented | Track several dimensions rather than a single good/evil score; may influence main-story branches |
+| Law-enforcement tracing | Planned design direction; not established as gameplay | Simulated connection/activity logs should support potential tracing; threshold log grooming is accepted. Offline time advancement remains undecided |
+| Period-appropriate instant messaging | Exploratory / deferred | Considered as a possible later communication feature alongside pseudo-email; not a current commitment |
+| Campaign progression / win conditions | Partially specified design direction | Hybrid authored main-story events plus procedural side missions are accepted; exact pacing, progression structure and ultimate objective remain open |
 
 ## Persistence and data
 
@@ -94,6 +101,9 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Save/load of world and player state | Implemented (source) | `saveAllArrays()`, `loadAllArrays()` |
 | Persistence reliability | M1 acceptance paths automated-VERIFIED | Actions #233 covers filesystem/world-state reloads, email-provider data, exact brute-job checkpoint restoration, terminal transcript ordering, direct mailbox access, atomic world-array rollback, and representative failure reporting/recovery. PR #37 adds batched saved-world filesystem restore and a headed-Edge performance guard. Owner reports local reload is now almost instant. This is not universal durability or full manual UI verification. |
 | Migration/backup/import/export | Not established | No supported user-facing workflow confirmed by this audit |
+| Future multiplayer / server-client architecture | Deferred possibility; not current scope | Keep the possibility open, but no multiplayer or new networking is authorized or implemented |
+| Cryptography / decryptable documents | Deferred future gameplay | Not part of M1; do not implement without separate design approval |
+| DNS compromise / redirection | Deferred future gameplay | Distributed DNS and redirection mechanics require separate design approval |
 
 ## Important audit findings
 
@@ -104,6 +114,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 5. **Persistence reset:** `DELETEALL` and deleting `VirtualFileSystemDB` erase the local game save. These are destructive full-reset operations, not routine troubleshooting.
 6. **In-game manual known bugs:** Window priority and tab completion are explicitly called out as imperfect.
 7. **Documentation drift:** README and in-game help both describe features, but neither is a complete, source-verified technical specification. This documentation set is intended to close that gap.
+8. **Design/implementation gap:** the accepted goal is on-demand filesystem generation, but current fresh-world initialization creates all 9,986 location-backed filesystems up front and saved-world resume restores all 10,000 node filesystem objects. Treat lazy generation as planned architecture work, not a current capability.
 
 
 ## M1 automated verification update

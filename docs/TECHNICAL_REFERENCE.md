@@ -81,6 +81,8 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 
 The in-game manual is the player-facing command guide. This table is a source-level index, not a guarantee that every command works identically on every simulated node.
 
+SSH connections can be chained through intermediate computers. The player's node stack represents the route; each `EXIT` unwinds one hop and returns to the preceding computer. This behavior is covered by the chained SSH / hop-by-hop EXIT regression in `tests/e2e/authentication.spec.js`.
+
 ## Startup progress semantics
 
 - `drawFSProgress(current, total, num)` is a shared display helper, not a single workload counter. Its case-0 label currently reads “Loading game data” for both fresh-world filesystem generation and saved-world resume.
@@ -111,7 +113,7 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 
 - Use a local HTTP server for development so relative `fetch()` requests for JSON work consistently.
 - Current app uses classic script tags and globals; maintain script order unless deliberately refactoring the bootstrap.
-- There is no package.json or documented compile/build command in the audited root.
+- `package.json` exists but is intentionally minimal: it defines the Playwright `test:e2e` script and its development dependency. There is no application compile/build script or bundling pipeline.
 - `jsconfig.json` contains editor/compiler options, but `checkJs` is false.
 - The source uses browser APIs including Canvas, IndexedDB, Web Audio, speech synthesis, Fetch, and fullscreen APIs.
 
