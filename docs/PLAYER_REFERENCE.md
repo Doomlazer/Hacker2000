@@ -89,7 +89,7 @@ These are fictional game mechanics and do not perform attacks against real syste
 
 ## Saving and troubleshooting
 
-The game uses browser IndexedDB for local game state. The README currently describes persistence as work in progress. Clearing browser site data can erase the local save.
+The game saves local state in your browser using IndexedDB. Automated browser tests cover the agreed persistence paths, including restoring saved filesystems and world state after a reload. Clearing browser site data can erase the local save.
 
 **Warning:** `DELETEALL` is a destructive debug/reset command that deletes the local `VirtualFileSystemDB` database. Do not use it unless you intend to erase the saved game.
 
@@ -97,8 +97,8 @@ The game uses browser IndexedDB for local game state. The README currently descr
 
 - Window focus/priority can be unreliable.
 - Terminal tab completion is incomplete.
-- Persistence is a work in progress.
-- Email has had recent reliability work and needs regression testing.
+- Persistence has automated regression coverage for the agreed M1 paths; this does not guarantee protection against browser storage loss or corruption.
+- Email-provider mailbox persistence has automated regression coverage. Broader manual testing of every email UI interaction has not been established.
 - Some experimental systems visible in the source are not active in the current game.
 
 ## How this reference is maintained
