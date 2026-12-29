@@ -62,6 +62,29 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     await waitForGameReady("Initial startup");
     await reportStartupDiagnostics("initial startup");
 
+    progress("Checking intro dismissal and empty terminal Enter behavior");
+    const introInputProbe = await page.evaluate(() => {
+        const terminal = cast[0];
+        const outputBefore = terminal.displayLines.join("\n");
+        player.intro = true;
+        doMouseDown({
+            preventDefault() {},
+            button: 0,
+            x: 0,
+            y: 0,
+            detail: 1
+        });
+        const clickWasConsumed = !player.intro && !mouseDown;
+        terminal.inputStr = "";
+        terminal.keyHandler({ key: "Enter" });
+        return {
+            clickWasConsumed,
+            emptyEnterWasIgnored: terminal.displayLines.join("\n") === outputBefore
+        };
+    });
+    expect(introInputProbe.clickWasConsumed).toBe(true);
+    expect(introInputProbe.emptyEnterWasIgnored).toBe(true);
+
     const diagnostics = await page.evaluate(() => ({
         commandHandlerType: typeof window.commandHandler,
         scripts: Array.from(document.scripts, script => ({ src: script.src, type: script.type })),
