@@ -234,16 +234,6 @@ The owner explicitly deferred human repetition of filesystem persistence tests; 
 Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal browser context. Use a private/incognito context for clean-world startup so an existing save is not disturbed. The checklist explicitly excludes manual filesystem create/write/delete retests and destructive `DELETEALL` use in the normal profile.
 
 
-### Player mail window runtime extraction — VERIFIED and MERGED
+### Player mail window runtime extraction (in progress)
 
-- PR #15 merged at `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`.
-- Actions [#52494203488](https://github.com/Doomlazer/Hacker2000/actions/runs/52494203488) passed on `win11-arm-h2k`.
-- Mail filesystem attachment, mailbox loading and window construction now live in `js/computer/mailWindow.js`; classic-script globals and call sites are preserved.
-
-
-### Filesystem command ownership extraction — VERIFIED and MERGED
-
-- PR [#16](https://github.com/Doomlazer/Hacker2000/pull/16) merged at `d9b4b4b919f38eeaf428a7d990aa189943b1d03e`.
-- Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935) passed on self-hosted `win11-arm-h2k`.
-- Shared file-target resolution and TOUCH, WRITE, DEL, READ, CD, LS and PWD handlers live in `js/computer/filesystemCommands.js`; existing globals and dispatch are preserved.
-- Playwright coverage includes directory navigation and invalid path/file cases, alongside existing filesystem persistence and save-failure tests.
+- [ ] Extract `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` from `computerUtils.js` into `js/computer/mailWindow.js`, preserving global names and mailbox behavior. Branch: `refactor/extract-mail-window-runtime`. Application changes are implemented but not yet regression-verified or merged; run the browser regression before merge.
