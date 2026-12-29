@@ -183,3 +183,8 @@ The generation cluster in `js/computer/computerGeneration.js` was already extrac
 A later review should focus on the actual orchestration boundary in `js/world/worldInitialization.js`: dataset loading, node preparation, batched filesystem generation/persistence, DNS setup, and email population. Any proposed change must preserve the current sequence, random-number consumption, the 9,986-location versus 10,000-node distinction, existing IndexedDB records and filesystem formats. The existing Playwright fresh-world scenario already asserts representative generated node/account/filesystem, provider/DNS, mailbox and special-node invariants; extend that scenario rather than adding another expensive fresh-world boot unless a specific test gap justifies it.
 
 **Status:** the generation module extraction is verified and historical. The world-initialization review is a separate source-audit task; no new refactor is implied by this note.
+
+
+## Inert dataset markup cleanup — verified
+
+PR [#27](https://github.com/Doomlazer/Hacker2000/pull/27) removed four obsolete `<script type="tex.javascript">` tags that pointed at JSON datasets. Fresh-world dataset loading already uses explicit `h2kFetchJson()` calls, so the inert tags were not part of the runtime data path. The browser workflow runner selector was corrected to `[self-hosted, Windows, X64]`, matching the registered `win11-arm-h2k` labels. **AUTOMATED-VERIFIED / MERGED:** full Playwright regression passed on the self-hosted runner in Actions [#332](https://github.com/Doomlazer/Hacker2000/actions/runs/52577369096); squash merge `32cc968b2b582c1ed28426e2ac41a182afb7a0cb`. No runtime data-loading, gameplay, visual or persistence behavior was changed.
