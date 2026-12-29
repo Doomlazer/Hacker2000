@@ -28,7 +28,7 @@ The owner has redirected post-M1 work toward major foundation restructuring and 
 - [x] **World persistence orchestration extraction — VERIFIED and merged (PR #7).** Save/load snapshots, brute-force checkpoints and background-save diagnostics moved from `main.js` to `js/persistence/worldPersistence.js`; classic-script integration and public function names are preserved. Actions [#256](https://github.com/Doomlazer/Hacker2000/actions/runs/52486223570) passed on `win11-arm-h2k`.
 - [x] **Shared IndexedDB transaction boundary — VERIFIED and merged (PR #5).** `H2KIndexedDB` owns database opening, existing-store setup, transaction completion/error/abort handling and connection closure for both `ArrayStorage` and `FileSystem`. Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) passed on `win11-arm-h2k`. The v2 database schema and stored record formats are unchanged.
 
-**Latest batch — AUTOMATED-VERIFIED and MERGED (PR #10):** the virtual-computer generation boundary moved from `js/computer/computerUtils.js` into `js/computer/computerGeneration.js`. The six generation functions retain their global names and current algorithms. The existing Playwright scenario checks generated account/node metadata, standard filesystem layout and commands, provider/DNS host mapping, DNS filesystems, mailbox folder/password consistency and the special Mal90 computer. No additional fresh-world boot was added. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) passed on self-hosted `win11-arm-h2k` for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. PR #10 merged to `main` at `02c8a4e999a33659a85fc13055170516733382ed`.
+**Previous batch — AUTOMATED-VERIFIED and MERGED (PR #10):** the virtual-computer generation boundary moved from `js/computer/computerUtils.js` into `js/computer/computerGeneration.js`. The six generation functions retain their global names and current algorithms. The existing Playwright scenario checks generated account/node metadata, standard filesystem layout and commands, provider/DNS host mapping, DNS filesystems, mailbox folder/password consistency and the special Mal90 computer. No additional fresh-world boot was added. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) passed on self-hosted `win11-arm-h2k` for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. PR #10 merged to `main` at `02c8a4e999a33659a85fc13055170516733382ed`.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -232,3 +232,10 @@ The owner explicitly deferred human repetition of filesystem persistence tests; 
 ## Next manual checkpoint
 
 Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal browser context. Use a private/incognito context for clean-world startup so an existing save is not disturbed. The checklist explicitly excludes manual filesystem create/write/delete retests and destructive `DELETEALL` use in the normal profile.
+
+
+## 2026-12-29 — Computer window-factory extraction
+
+- [ ] **IMPLEMENTED — awaiting automated verification and merge:** moved the reader, card, audio, proxy, mail, brute-force, clock and Minesweeper window constructors, plus mail-window filesystem setup helpers, from `computerUtils.js` into `computerWindowFactories.js`.
+- Existing global function names and classic-script integration are preserved. `computerUtils.js` retains node attachment, live brute-force execution, log maintenance and window-priority behavior.
+- Existing Playwright persistence/authentication regression directly invokes `spawnBruteWin()`; the full browser suite is the acceptance gate for this extraction.
