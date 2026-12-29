@@ -283,3 +283,9 @@ No implementation or verification is claimed. Detailed schema, transaction, migr
 **Status: SOURCE-AUDITED; no code changes.** Confirmed that `readFile()` returns a string synchronously, and file create/write/append/delete/folder-delete methods mutate the in-memory tree synchronously. IndexedDB persistence is a separate caller responsibility. Audited call sites include terminal TOUCH/WRITE/DEL, SSH and SU logs, brute-force logs, SSH keypair and authorized_keys changes, log grooming, email read-state files, mail Inbox deletion, and saved-world command compatibility installs.
 
 This means replacing the filesystem snapshot writer alone is insufficient: the shared-content integration must coordinate all existing mutation/save paths, preserve synchronous in-memory behavior, and account for multi-file/multi-node operations. Some mutation sites do not have an adjacent save call, so implementation needs a full caller-flow audit rather than a simple mechanical substitution. No runtime or save-format changes were made.
+
+## 2026-12-29 — isolated multi-store IndexedDB transaction primitive
+
+**Status: IMPLEMENTED — UNVERIFIED.** Added H2KIndexedDB.withTransactionStores() on branch feat/indexeddb-multi-store-transaction. It creates one IndexedDB transaction over a validated, unique list of stores and supplies a name-keyed object-store map. The original single-store helper is unchanged to preserve existing callers and failure-injection behavior.
+
+Added tests/e2e/indexeddb-transactions.spec.js to verify two-store commit, explicit abort after writes (neither store should retain the aborted values), and duplicate-store validation. The test has not yet run in a browser. No production caller, schema, DB version, record format or filesystem save path was changed. Cross-instance save ordering and shared-content migration remain out of scope.
