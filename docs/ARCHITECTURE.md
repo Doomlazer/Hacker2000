@@ -47,7 +47,9 @@ The source relies heavily on shared global variables and functions. Script order
 
 | System | Main files | Responsibility |
 |---|---|---|
-| Runtime entry and frame loop | `js/main.js` | Global runtime state, event-listener setup, saved/fresh-world startup decision, and animation frame |\n| World initialization | `js/world/worldInitialization.js` | Dataset loading, node/world preparation, filesystem generation, map/DNS setup, email population and startup diagnostics |\n| Development QA harness | `js/testing/developmentTestHarness.js` | Temporary QA account setup, credentials display and browser regression bridge; test-only, pending pre-release removal |
+| Runtime entry and frame loop | `js/main.js` | Global runtime state, event-listener setup, saved/fresh-world startup decision, and animation frame |
+| World initialization | `js/world/worldInitialization.js` | Dataset loading, node/world preparation, filesystem generation, map/DNS setup, email population and startup diagnostics |
+| Development QA harness | `js/testing/developmentTestHarness.js` | Temporary QA account setup, credentials display and browser regression bridge; test-only, pending pre-release removal |
 | World persistence orchestration | `js/persistence/worldPersistence.js` | World/player snapshot save and restore, brute-force checkpoint persistence, background-save diagnostics |
 | IndexedDB and filesystem storage | `js/computer/filesystemDB.js` | Shared IndexedDB transaction boundary (`H2KIndexedDB`), array-storage facade and per-node filesystem model/persistence |
 | Rendering | `js/draw.js`, `js/animate.js`, `js/util.js` | Canvas drawing, windows, text, map and visual effects |
