@@ -14,11 +14,12 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - Keep fresh-world generation and saved-world resume distinct; their totals are not interchangeable.
 
 
-### Fresh-world progress label — OPEN
+### Fresh-world progress label — CLOSED / MERGED
 
-- The fresh-world generation progress label should say **“Creating game world”** rather than “Loading game data”.
-- The current label helper is shared with saved-world resume. Implement a path-specific label so fresh-world creation is described accurately while saved-world resume retains loading wording.
-- Keep this as a small, separate UI-text change; do not alter progress totals or generation behavior as part of the label correction.
+- **PR:** [#41](https://github.com/Doomlazer/Hacker2000/pull/41), squash merge `0884c8e55610626188d440db92af6357d2a6a1c8`.
+- Fresh-world filesystem generation now displays **“Creating game world”**; saved-world resume retains **“Loading game data”**.
+- Browser regression captures canvas progress text and asserts both startup paths display the correct label. PR Actions run [#394](https://github.com/Doomlazer/Hacker2000/actions/runs/52606376838) passed.
+- Progress totals and generation behavior were not changed.
 
 ### On-demand filesystem lifecycle — accepted future goal
 
