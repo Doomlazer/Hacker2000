@@ -137,3 +137,10 @@ Actions #220 compared fresh-world startup in bundled Chromium headless/headed an
 ### CI browser selection — VERIFIED (Actions #222)
 
 The regular Playwright regression suite now runs in installed Microsoft Edge via `H2K_BROWSER_CHANNEL: msedge`. **VERIFIED:** Actions #222 ran on `win11-arm-h2k`; logs confirm the Edge channel and the full suite passed (1 test, 35.0 s). This changes only the CI test browser, not the browser used by players. Chromium remains available for deliberate comparison. Note: the workflow still installs Playwright Chromium; removing that install is a separate cleanup and has not been done.
+
+
+## M1 persistence verification clarification and follow-up — 2026-12-28
+
+- **Automated filesystem persistence: VERIFIED.** Actions #222 passed local/remote file creation, writing, deletion and reload checks, plus email-provider filesystem/message persistence and save-failure/atomicity probes. The owner has deferred manual repetition of those file-persistence tests. This is automated verification only, not human verification or a guarantee against all browser/device/storage failure modes.
+- **Brute-force progress:** a manual reload test reported that the window returned but search progress restarted. The prior automated check verified window restoration/advancement but did not assert the exact checkpoint; it was insufficient. A separate `bruteJobs` checkpoint record and exact-index/loop-count regression are **IMPLEMENTED — UNVERIFIED** pending CI.
+- **Mail access:** `MAIL` is being changed to open the player's assigned mailbox directly without provider/account/password entry. Existing UI and message storage are retained; overhaul remains deferred. Implementation and normal-command regression are **IMPLEMENTED — UNVERIFIED** pending CI.
