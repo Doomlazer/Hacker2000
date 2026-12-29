@@ -111,3 +111,11 @@
 - **Confirmed mismatch:** the Player Reference directed players to the in-game manual for NUKE syntax, but the embedded manual does not document NUKE. The current handler also does not define a documented argument syntax. The player guide now identifies it as experimental and notes the manual omission; the technical and feature inventories record the documentation gap.
 - The source implements the nuclear simulation, but owner-established design direction is that world-ending actions should normally cause game over and are not the intended core gameplay focus. No runtime or gameplay changes were made.
 - The wider command/help audit remains open for additional mismatches and coverage gaps.
+
+## Broader project accuracy review — network and experimental command pass (2026-12-29)
+
+- **Status:** **IN PROGRESS — source audit; documentation only.**
+- Source search found the active startup JSON fetches use relative same-origin paths and the AUDIO feature streams remote URLs. The dormant `js/browser/Browser.js` prototype contains XMLHttpRequest support for HTTP(S) resources, but its script includes are commented out in `index.html`; it is not integrated into active startup.
+- Game Bible, Feature Inventory and Technical Reference now distinguish active AUDIO streaming from the dormant browser prototype. Reactivating the browser would expand external-network behavior and requires explicit owner authorization.
+- `SETParam` is an experimental property setter, absent from the in-game manual, with source comments indicating it needs improvement. The Technical Reference now labels it experimental rather than implying a stable supported parameter list.
+- No runtime or gameplay changes were made.
