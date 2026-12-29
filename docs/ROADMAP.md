@@ -21,6 +21,9 @@ This roadmap separates repository-confirmed limitations from proposed work. The 
 
 ## Foundation restructuring — active direction
 
+- [x] Add explicit fatal-startup diagnostics to both fresh-world initialization and saved-world resume paths; fresh-world failure injection and saved-world reload regression pass in the full browser suite. Resume-specific injected-failure coverage remains a possible follow-up, not a verified test in this batch.
+
+
 The owner has redirected post-M1 work toward major foundation restructuring and future-proofing. Use incremental, behavior-preserving changes backed by the automated browser regression; do not make owner-run smoke tests a gate for routine work. The assistant owns routine engineering delivery, including merging completed and validated refactors within agreed scope.
 
 - [ ] Reduce persistence/global-state/script-order coupling in measured slices; avoid a broad rewrite.
