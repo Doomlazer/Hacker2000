@@ -743,3 +743,11 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Regression coverage:** direct job creation, successful crack and compromise cache/log effects, SCAN queue dispatch, QUIT behavior, plus existing nuked-target isolation and checkpoint save/reload probes.
 - **Verification:** **AUTOMATED-VERIFIED.** Pull-request Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687) passed the full Playwright browser regression against final PR head `4dba4c5457097616b767a75dbaf366b2ce2f3520`; the Playwright job and all steps completed successfully.
 - **Scope:** no intended gameplay, UI, password-table, persistence-schema or authentication-policy change.
+
+## 2026-12-29 — Computer-generation boundary audit (source-audited)
+
+- **Repository:** `Doomlazer/Hacker2000`, `main`.
+- **Audit target:** `js/computer/computerGeneration.js` (approximately 19 KB).
+- **Observed responsibilities:** filler-text generation, filesystem construction, DNS filesystem setup, authored special-node content, account/identity generation and email-server population.
+- **Key risks:** shared mutable world globals, initialization ordering, random-number consumption, persistence-sensitive filesystem creation and authored narrative content.
+- **Outcome:** source audit only. No implementation or behavior change. Recommended next step is call-site/initialization-order mapping and deterministic characterization coverage before proposing a safe extraction boundary.
