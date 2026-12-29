@@ -265,16 +265,33 @@ function installDevelopmentTestBridge() {
             }
             return { nodeId, commandText, output };
         },
-        readFilesystemProbe(nodeId) {
+        getFilesystemProbePath(nodeId) {
             const node = nodes[nodeId];
-            if (!node?.fileSystem) {
-                throw new Error("Filesystem for node " + nodeId + " is not ready.");
+            const usersFolder = node?.fileSystem?.root?.folders?.Users;
+            const ownedFolder = usersFolder && Object.values(usersFolder.folders)
+                .find(folder => folder.owner === 1);
+            if (!ownedFolder || !ownedFolder.folders.Documents) {
+                throw new Error("Could not locate the QA account Documents directory on node " + nodeId);
             }
-            return node.fileSystem.readFile("C:\\QA-PERSISTENCE-TEST.txt", 0);
+            return "C:\\Users\\" + ownedFolder.name + "\\Documents\\QA-PERSISTENCE-TEST.txt";
         },
-        filesystemProbeExists(nodeId) {
+        readFilesystemProbe(nodeId, path) {
             const node = nodes[nodeId];
-            return !!node?.fileSystem?.exists("C:\\QA-PERSISTENCE-TEST.txt");
+            if (!node?.fileSystem) throw new Error("Filesystem for node " + nodeId + " is not ready.");
+            return node.fileSystem.readFile(path, 0);
+        },
+        filesystemProbeExists(nodeId, path) {
+            const fs = nodes[nodeId]?.fileSystem;
+            if (!fs) return false;
+            const parts = fs.parsePath(fs.resolvePath(path));
+            if (!Array.isArray(parts) || !parts.length) return false;
+            const filename = parts.pop();
+            let folder = fs.root;
+            for (const part of parts) {
+                folder = folder?.folders?.[part];
+                if (!folder) return false;
+            }
+            return !!folder.files[filename];
         },
         authenticate(nodeId) {
             const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
@@ -556,6 +573,21 @@ async function loadAllArrays() {
         nodes[i].fileSystem = await FileSystem.load(i);
         done++;
         drawFSProgress(done, total);
+    }
+
+    // Add basic file-management utilities to worlds saved before these commands existed.
+    for (const node of nodes) {
+        const fs = node.fileSystem;
+        const binFolder = fs.getFolder("C:\\System\\bin");
+        if (!binFolder) continue;
+        let changed = false;
+        for (const commandName of ["touch", "write", "del"]) {
+            if (!binFolder.files[commandName]) {
+                const created = fs.createFile("C:\\System\\bin\\" + commandName, 0, 0, "", 0);
+                if (created === true) changed = true;
+            }
+        }
+        if (changed) await fs.save();
     }
 
     installDevelopmentTestBridge();
