@@ -273,6 +273,44 @@ function installDevelopmentTestBridge() {
                 }
             };
         },
+        async verifyStartupPersistenceFailureBoundaries() {
+            const originalExists = ArrayStorage.exists;
+            const originalDelete = ArrayStorage.delete;
+            const expectedWorldCheckMessage = "H2K injected world-check failure";
+            const expectedCleanupMessage = "H2K injected fresh-world cleanup failure";
+            const events = H2K_STARTUP_DIAGNOSTICS?.events || [];
+            const startIndex = events.length;
+            let worldCheckError = null;
+            let cleanupError = null;
+
+            try {
+                ArrayStorage.exists = async () => { throw new Error(expectedWorldCheckMessage); };
+                await init();
+                ArrayStorage.exists = async () => false;
+                ArrayStorage.delete = async () => { throw new Error(expectedCleanupMessage); };
+                await init();
+            } finally {
+                ArrayStorage.exists = originalExists;
+                ArrayStorage.delete = originalDelete;
+            }
+
+            const newEvents = events.slice(startIndex);
+            const worldCheckFailure = newEvents.find(event => event.name === "world-check-failed");
+            const cleanupFailure = newEvents.find(event =>
+                event.name === "fresh-world-startup-failed" &&
+                event.details?.message === expectedCleanupMessage
+            );
+            worldCheckError = worldCheckFailure?.details?.message || null;
+            cleanupError = cleanupFailure?.details?.message || null;
+
+            if (worldCheckError !== expectedWorldCheckMessage) {
+                throw new Error("World-existence storage failure did not reach its startup diagnostic boundary.");
+            }
+            if (cleanupError !== expectedCleanupMessage) {
+                throw new Error("Fresh-world cleanup storage failure did not reach its startup diagnostic boundary.");
+            }
+            return { worldCheckError, cleanupError };
+        },
         saveWorld: async () => await saveAllArrays(),
         verifyWorldInitializationFailurePropagation,
         async createBruteResumeProbe() {

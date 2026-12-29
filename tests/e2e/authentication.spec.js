@@ -881,6 +881,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     );
     expect(finalWorldState.dnsServers).toEqual(originalDnsServers);
 
+    progress("Verifying startup world-check and fresh-world cleanup failures reach diagnostic boundaries");
+    const startupPersistenceFailures = await page.evaluate(
+        () => window.__H2K_TEST__.verifyStartupPersistenceFailureBoundaries()
+    );
+    expect(startupPersistenceFailures.worldCheckError).toBe("H2K injected world-check failure");
+    expect(startupPersistenceFailures.cleanupError).toBe("H2K injected fresh-world cleanup failure");
+
     progress("Verifying filesystem save failure is reported and the save queue recovers");
     const saveFailureResult = await page.evaluate(
         () => window.__H2K_TEST__.verifyFilesystemSaveFailureRecovery(0)
