@@ -259,8 +259,17 @@ class ArrayStorage {
 
     static async delete(name) {
 
+        if (H2K_PERSISTENCE_DISABLED) {
+            throw new Error("Persistence is disabled because DELETEALL is in progress.");
+        }
+
         const db =
             await ArrayStorage.openDatabase();
+
+        if (H2K_PERSISTENCE_DISABLED) {
+            db.close();
+            throw new Error("Persistence is disabled because DELETEALL is in progress.");
+        }
 
 
         try {
@@ -665,8 +674,17 @@ class FileSystem {
 
     static async delete(nodeID) {
 
+        if (H2K_PERSISTENCE_DISABLED) {
+            throw new Error("Persistence is disabled because DELETEALL is in progress.");
+        }
+
         const db =
             await FileSystem.openDatabase();
+
+        if (H2K_PERSISTENCE_DISABLED) {
+            db.close();
+            throw new Error("Persistence is disabled because DELETEALL is in progress.");
+        }
 
 
         try {
