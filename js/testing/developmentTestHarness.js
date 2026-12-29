@@ -465,16 +465,23 @@ function installDevelopmentTestBridge() {
             }
 
             const previousLineCount = win.displayLines.length;
+            const previousReaderCount = player.readerWindow.length;
             win.inputStr = commandText;
             await commandHandler(win);
             await node.fileSystem._savePromise;
             const output = win.displayLines.slice(previousLineCount).join("\n");
+            // READ opens a separate reader window; its terminal transcript is
+            // only the "Opening..." status. Capture the actual reader payload.
+            const readerOutput = player.readerWindow
+                .slice(previousReaderCount)
+                .map(reader => reader.originalText)
+                .join("\n");
 
             while (player.nodeStack.length > 1) {
                 win.inputStr = "exit";
                 await commandHandler(win);
             }
-            return { nodeId, commandText, output };
+            return { nodeId, commandText, output, readerOutput };
         },
         getFilesystemProbePath(nodeId) {
             const node = nodes[nodeId];
