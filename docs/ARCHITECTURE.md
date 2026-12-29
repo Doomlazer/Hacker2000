@@ -119,6 +119,120 @@ The common content repository is an immutable source of payloads, **not** a shar
 
 This is a required correctness property, not merely a storage optimization. Any design that deduplicates payloads but allows a write through one reference to alter another computer's file is invalid.
 
+
+### Detailed persistence and mutation design — recommended implementation contract
+
+**Status:** DESIGN PROPOSED; source-audited against the current `FileSystem` and world-resume paths. No runtime or schema changes in this checkpoint.
+
+#### Logical record model
+
+Keep three layers distinct:
+
+1. **Content record** — immutable payload bytes, globally shared within this local game save.
+2. **Filesystem entry** — a computer-local file object that points to one content record and owns all mutable file metadata.
+3. **Runtime file object** — the existing synchronous in-memory shape, with materialized `content` so current readers and mutators continue to work.
+
+Recommended logical content record:
+
+```js
+{
+  contentId: "sha256:<digest>[:collision-slot]",
+  recordVersion: 1,
+  encoding: "utf8" | "bytes",
+  payload: "..." | Uint8Array,
+  byteLength: 123,
+  hashAlgorithm: "SHA-256",
+  hash: "<hex digest>"
+}
+```
+
+The `contents` object store is keyed by `contentId`. For UTF-8 strings, compute byte length from UTF-8 encoding, not JavaScript `String.length`. Preserve the existing runtime/UI `file.size` meaning during the first compatibility phase (currently JavaScript string length); do not silently redefine displayed sizes as bytes. Binary files need a separately specified display-size contract before they are exposed to gameplay.
+
+Persisted filesystem file entries retain the current per-entry fields (name, owner, extension/display hint, size, attributes and permissions) and replace the inline payload with `contentId`. Add an explicit entry/record format marker so the reader can distinguish legacy inline-content entries from referenced entries. Do not store owner, permissions, filename, path or computer identity in a content record.
+
+Runtime file objects remain hydrated with `content` as a string for legacy callers. A content reference may also be present as an internal cache/identity field, but it is not authoritative after an in-memory mutation; the save serializer must derive the reference from the actual snapshot payload. This preserves synchronous `readFile()`, `writeFile()` and `appendFile()` contracts and avoids an accidental promise-based API migration.
+
+#### Content identity and deduplication
+
+- Hash the exact encoding tag, byte length and payload bytes. SHA-256 is the proposed index; it is an identity/deduplication mechanism, not an authorization mechanism.
+- A matching hash is only a candidate. Before reuse, compare encoding, byte length and the complete payload. A mismatch must receive a distinct collision-slot ID; never overwrite the existing record.
+- Coalesce identical payloads within one save snapshot before opening IndexedDB, so repeated entries do not issue redundant content writes.
+- Hashing and payload preparation happen before opening the IndexedDB transaction. Do not await Web Crypto or other asynchronous work while expecting an IndexedDB transaction to remain active.
+- Inside the transaction, resolve candidate IDs against existing records and enqueue any required `get`/`put` requests from IndexedDB request callbacks. Commit the referenced filesystem snapshot and all newly required content records together.
+- If the runtime cannot provide the selected digest implementation, correctness must remain possible with collision-safe unique IDs; lack of hashing must not cause an overwrite or content corruption. Whether to disable deduplication or provide a tested fallback digest is an implementation gate.
+
+Canonical command definitions should use stable trusted command IDs in the executable registry. Do not make a content hash, filename or content record itself an executable authorization token.
+
+#### Snapshot and transaction pipeline
+
+The existing `FileSystem.save()` captures a whole-tree snapshot immediately and queues it by node ID. Preserve that ordering contract. The content-aware path should:
+
+1. Clone the current root synchronously at `save()` invocation, preserving the existing snapshot-at-call-time behavior.
+2. Walk the cloned tree, validate each file payload, calculate/resolve its immutable content identity, and construct a persisted tree whose file entries contain references rather than inline payloads. Keep payload records separately in a prepared batch.
+3. Enqueue the prepared batch on the existing per-node persistence lane. Do not let later mutations alter the captured snapshot.
+4. In one `readwrite` transaction spanning `filesystems` and `contents`, resolve hash collisions, add missing immutable payload records, and put the matching filesystem snapshot.
+5. Resolve the save promise only after transaction completion. On abort/error, reject and leave the previously committed filesystem snapshot and content records unchanged.
+
+The existing multi-store transaction helper is the intended transaction foundation, but its request-callback lifetime and error/abort behavior must be exercised with the actual content lookup/insert pipeline before production use. Because all content-aware saves touch both stores, IndexedDB will serialize overlapping write transactions across computers; that is acceptable as an initial correctness-first design, but benchmark it before attempting finer-grained concurrency.
+
+A same-node queue orders saves/deletes only inside one JavaScript realm. It does not solve independent-tab stale snapshots. Cross-tab ordering remains a separately documented limitation; do not imply that atomic multi-store transactions establish logical invocation order between tabs.
+
+#### Mutation semantics and complete integration boundary
+
+The current synchronous mutators do not persist themselves; callers request a whole-filesystem save. Keep that boundary initially, but make the save serializer content-aware so each committed snapshot is internally consistent.
+
+| Operation | Required content behavior | Required filesystem behavior |
+| --- | --- | --- |
+| Create empty/new file | Create or reuse immutable payload record for its initial content | Add only the new local entry |
+| WRITE / APPEND | Create or reuse a new immutable payload for the resulting bytes | Change only the selected entry's reference in that computer's snapshot |
+| Copy (future) | Share the source content ID initially | Create a distinct local entry with separately defined metadata/ownership |
+| Rename/move (future) | Keep the same content ID | Change only the local namespace entry |
+| Permission/attribute change | No content write | Change only that entry's local metadata |
+| Delete file | Do not delete content immediately | Remove only the local entry |
+| Delete folder | Do not delete contained content immediately | Remove only that local subtree |
+| Delete saved filesystem | Do not directly delete shared content | Remove only that node's filesystem record |
+| DELETEALL | Remove the whole local database after the existing write barrier | Existing destructive whole-save semantics remain explicit |
+
+Copying an entry must not create shared mutable metadata. Editing one of two entries that initially share a content ID changes only the edited entry's reference, whether the other entry is on another computer or elsewhere on the same computer. No hard-link behavior is implied.
+
+The source audit has already identified mutation/save paths in `filesystemCommands.js` (TOUCH/WRITE/DEL), logging, brute-force authentication logging, SSH key and authorized_keys operations, log grooming, email read-state, mail deletion, and world-resume compatibility creation. Repeat a repository-wide mutation/save search when implementation begins. In particular, inspect mail deletion and multi-file/multi-node SSH operations where the save is not adjacent to every mutation. A caller that mutates a file but never reaches a save remains a persistence gap; centralizing serialization does not excuse missing save triggers.
+
+#### Loading and synchronous compatibility
+
+The initial referenced format must not make `readFile()` asynchronous. Recommended first reader path: in one readonly transaction, load filesystem snapshots and the content records needed by those snapshots, validate every reference, then hydrate each runtime file entry's `content` before attaching filesystems to nodes. Missing or malformed references must produce a controlled startup/persistence error; never silently substitute an empty string and later overwrite the damaged reference.
+
+For the current `loadMany()` all-world restore, a straightforward first implementation may read all content records and hydrate all loaded filesystem trees in memory. Measure the additional memory and load cost. If it is excessive, design a bounded/batched content lookup that still completes hydration before exposing a filesystem to synchronous callers. On-demand filesystem generation/caching remains a separate lifecycle project and must not be smuggled into this migration.
+
+#### Garbage collection and deletion safety
+
+Do not use eager reference counts as a correctness requirement. Whole-tree snapshots, migrations and cross-node copies make refcounts easy to desynchronize. Use conservative mark-and-sweep:
+
+- Mark every `contentId` referenced by every committed filesystem record, including legacy/migration states that still need their content.
+- Sweep only after a complete successful scan. A failed cursor, malformed tree or interrupted scan means **no deletion**.
+- Protect canonical/system content that is intentionally retained even if not currently referenced.
+- Prevent a writer from inserting a new reference between the mark and sweep phases. The safest initial implementation is a single bounded maintenance transaction over `filesystems` and `contents` that scans and deletes within the same transaction, using cursors. If transaction duration proves unacceptable, design and test a generation/lease protocol before splitting the phases.
+- Run GC as maintenance, not on the player's foreground write path, and never during incomplete migration or rollback.
+
+#### Migration and compatibility checkpoints
+
+The DB upgrade handler creates stores/metadata only. A resumable worker converts bounded filesystem batches, preserving original v2 records as rollback input. Each batch writes content records, its converted filesystem snapshot and its checkpoint atomically. Readers must support legacy inline payloads until the world is fully converted and validated. Keep old records until every reference, byte length, hash, metadata field and permission has been checked and rollback behavior is tested.
+
+Before enabling writes to the new format, prove: a legacy filesystem can be read; one converted filesystem can be read by both intended readers; interrupted migration resumes idempotently; quota/abort leaves a recoverable checkpoint; and a failed conversion never destroys the legacy source. Do not change DB_VERSION or start migration in the schema/primitive implementation PR.
+
+#### Required tests before schema rollout
+
+- Same payload referenced by two computers: edit/append on A; B remains byte-for-byte unchanged before and after reload.
+- Two entries on one computer share a content ID: edit one; the other remains unchanged.
+- Copy shares content initially but has independent metadata and later copy-on-write divergence.
+- Delete file/folder or filesystem on A; B's reference and payload remain readable.
+- Rename/move and permission/attribute changes do not rewrite payloads.
+- Hash collision simulation: different payloads with the same digest are stored under distinct IDs and never overwrite.
+- UTF-8 byte length (including non-ASCII and surrogate pairs), empty content, binary payload, malformed record and missing-reference behavior.
+- Transaction abort after content insertion but before filesystem commit leaves neither a dangling new reference nor a partially committed filesystem.
+- Queued same-node saves preserve invocation order; cross-node same-content saves deduplicate safely.
+- Save/reload preserves file names, paths, owner, permissions, attributes, content and current synchronous API behavior.
+- Migration interruption/resume, quota failure, rollback, DELETEALL write barrier and GC scan failure never cause data loss.
+
 ### Versioning, migration, and recovery
 
 The existing save format is version 2. A new object store requires a database-version upgrade, but opening a version-3 database must not immediately rewrite every filesystem in one unbounded upgrade transaction. IndexedDB upgrade handlers should remain short and structural: create the new stores and migration metadata only. Perform data conversion after opening, in resumable bounded batches.
