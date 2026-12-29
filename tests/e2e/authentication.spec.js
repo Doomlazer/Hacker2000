@@ -408,10 +408,11 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const terminal = cast[0];
         setCurrentAuthAccount(0);
         const runLocalCommand = async commandText => {
+            const previousLineCount = terminal.displayLines.length;
             terminal.inputStr = commandText;
             await commandHandler(terminal);
             await nodes[0].fileSystem._savePromise;
-            return { output: terminal.text };
+            return { output: terminal.displayLines.slice(previousLineCount).join("\\n") };
         };
         const targetUsername = nodes[0].accounts[1].user;
         const userSwitch = await runLocalCommand("SU " + targetUsername);
