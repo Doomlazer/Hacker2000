@@ -164,3 +164,12 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - New E2E coverage exercises snapshot timing/order and reset/drain races. Full regression pending.
 - Not wired to FileSystem.save/delete or DELETEALL. No production contents store, DB version change, migration or runtime behavior change.
 - Next: verify PR #56's full Playwright regression, then merge if green. Production wiring and migration remain separate later gates.
+
+
+## Isolated content save coordinator — merged and verified
+
+- **AUTOMATED-VERIFIED:** PR #56 merged as `cfc0e438c1fbb67e4680956be3d261a6741017cd`.
+- Browser regression #509 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52639311223.
+- H2KContentSaveCoordinator captures roots synchronously, serializes per node, prepares asynchronously inside the queue, commits via the unqueued atomic primitive, and closes/drains admission safely.
+- No production FileSystem.save/delete or DELETEALL integration; no contents store, DB schema change, migration, or cross-tab ordering guarantee.
+- Next: plan the production integration boundary around FileSystem.save/delete and DELETEALL, including schema creation/migration as a separate reviewed phase.
