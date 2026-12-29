@@ -12,7 +12,7 @@ function mapCommand(win, command) {
         \tmap cities
         reset to defaults:
         \tmap center
-        \tmap reset
+        \tmap reset (re-center; set zoom scale to 4)
         \tmap zoom
         change cities display population threshold:
         \tmap pop [threshold]`;
@@ -62,7 +62,7 @@ function mapCommand(win, command) {
         mapInc = 1;
         win.setText("Map centered");
     } else if (command[1].toLowerCase() == "reset") {
-        // reset map to the origional settings
+        // Re-center and set the map zoom scale to 4.
         mapXOff = getWidth()/2;
         mapYOff = getHeight()/2;
         mapScale = 4;
@@ -71,7 +71,7 @@ function mapCommand(win, command) {
         mapNodeSteps = 0;
         mapNodeStackSteps = 0;
         mapInc = 1;
-        win.setText("Map reset to defaults");
+        win.setText("Map re-centered; zoom scale set to 4");
     } else if (command[1].toLowerCase() == "zoom") {
         if (parseInt(command[2]) > 0) {
             mapScale = parseInt(command[2]);
