@@ -116,6 +116,63 @@ class ArrayStorage {
     }
 
 
+    // Save multiple named records as one atomic IndexedDB transaction.
+    // Values are serialized before opening the transaction so serialization
+    // failures cannot leave a partially updated set of records.
+    static async saveMany(entries) {
+        if (!Array.isArray(entries) || entries.length === 0) {
+            throw new TypeError("ArrayStorage.saveMany requires at least one entry.");
+        }
+
+        const serializedEntries = entries.map(entry => {
+            if (!Array.isArray(entry) || entry.length !== 2 ||
+                typeof entry[0] !== "string" || entry[0].length === 0) {
+                throw new TypeError("ArrayStorage.saveMany entries must be [name, value] pairs.");
+            }
+
+            const serialized = JSON.stringify(entry[1]);
+            if (serialized === undefined) {
+                throw new TypeError("ArrayStorage.saveMany could not serialize record: " + entry[0]);
+            }
+            return [entry[0], serialized];
+        });
+
+        const db = await ArrayStorage.openDatabase();
+        try {
+            await new Promise((resolve, reject) => {
+                const transaction = db.transaction(
+                    ArrayStorage.STORE_NAME,
+                    "readwrite"
+                );
+                const store = transaction.objectStore(ArrayStorage.STORE_NAME);
+
+                transaction.oncomplete = resolve;
+                transaction.onerror = () => reject(
+                    transaction.error || new Error("IndexedDB array batch transaction failed.")
+                );
+                transaction.onabort = () => reject(
+                    transaction.error || new Error("IndexedDB array batch transaction aborted.")
+                );
+
+                try {
+                    for (const [name, serialized] of serializedEntries) {
+                        store.put(serialized, name);
+                    }
+                } catch (error) {
+                    try {
+                        transaction.abort();
+                    } catch (_) {
+                        // The transaction may already have aborted.
+                    }
+                    reject(error);
+                }
+            });
+        } finally {
+            db.close();
+        }
+    }
+
+
     //=====================================================
     // Load
     //=====================================================
