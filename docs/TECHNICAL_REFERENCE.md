@@ -177,3 +177,13 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 - SCP is staged after shared content references and ordinary copy semantics. It must use simulated SSH authorization and preserve chained SSH/hop-by-hop EXIT behavior. Email attachments/downloads are explicitly deferred.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full source findings, design constraints and unresolved details.
+
+
+### Measured content duplication baseline — E2E #479
+
+- Headed Microsoft Edge 159.0.4402.78 on Windows x64 runner `win11-arm-h2k`.
+- Fresh world: 10,000 nodes, 9,986 filesystems, 209,526 files.
+- Total file string payload: 15,565,381 UTF-8 bytes; unique exact payloads: 15,551,084 bytes; theoretical exact-content duplicate payload: 14,297 bytes (~0.092%). Cross-node repeated payload estimate: 13,416 bytes.
+- Command payloads: 179,765 command-file entries, 34 names, 10,363,588 UTF-8 bytes. One representative existing payload per command name: 3,498 bytes; estimated canonical-payload reduction: 10,360,090 bytes before filesystem reference/record overhead.
+- This benchmark measures UTF-8 string payloads only, not actual IndexedDB physical storage or quota consumption. The generated world is random; a separate E2E profile showed 209,532 files and 14,605 duplicate bytes. Use as a baseline range, not a fixed invariant.
+- Evidence: [GitHub Actions run #479](https://github.com/Doomlazer/Hacker2000/actions/runs/52626433749), commit `75e182f2cccab6bd1076341e969f48b387d5aea8`.

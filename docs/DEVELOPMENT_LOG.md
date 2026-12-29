@@ -258,3 +258,14 @@
 - Architecture direction: shared immutable content records with per-computer filesystem references; copy-on-write edits; independent per-computer metadata/permissions; format registry with magic/header identification and safe format-specific inspectors; trusted canonical command identity mapped to internal handlers; player-inspectable simulated command bytecode that does not claim to encode the JavaScript implementation. Copying remains allowed but never installs/authorizes a command.
 - SCP is staged after repository and ordinary copy primitives and must preserve simulated SSH authentication and chained SSH. Email attachments/downloads are explicitly deferred. On-demand filesystem generation remains a separate future goal.
 - **Next:** measure duplicate payload distribution on representative generated/saved worlds; define content record schema, binary encoding, magic namespace, executable trust, garbage collection and migration/rollback strategy. No IndexedDB schema or save format was changed in this audit.
+
+
+## Shared file-content duplication profile — 2026-12-29
+
+- **Status:** **MEASURED — E2E #479 PASSED.** Added a read-only development QA probe that walks every attached filesystem and reports exact-content reuse without logging file contents or changing save data.
+- Environment: headed Microsoft Edge 159.0.4402.78, Windows x64, `win11-arm-h2k`.
+- Fresh-world result: 9,986 filesystems; 209,526 files; 15,565,381 UTF-8 payload bytes; 15,551,084 bytes of unique exact string content; 14,297 theoretical duplicate bytes (~0.092%). Cross-node duplicate estimate: 13,416 bytes.
+- Command result: 179,765 command files across 34 names; current random placeholder payloads total 10,363,588 bytes. One representative current payload per command name totals 3,498 bytes, suggesting up to 10,360,090 bytes of command-payload reduction if each name uses one canonical shared representation. This excludes per-entry reference overhead and is not a measured IndexedDB storage saving.
+- A prior fresh-world run #478 measured 209,532 files and 14,605 duplicate bytes, demonstrating small generation variance. Treat results as representative, not exact constants.
+- The data changes the implementation priority: canonical shared command representations are the clear first storage optimization. General exact-content deduplication of the current generated non-command corpus offers little immediate saving, though shared references/copy-on-write remain useful for future player-created and copied files.
+- Evidence: [Actions #478](https://github.com/Doomlazer/Hacker2000/actions/runs/52626199899) verified the initial profiler; [Actions #479](https://github.com/Doomlazer/Hacker2000/actions/runs/52626433749) verified the expanded command-name estimate. Both full E2E tests passed.
