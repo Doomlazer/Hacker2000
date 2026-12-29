@@ -168,10 +168,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     }
 
     const terminalResumeMarker = "H2K-SESSION-RESUME-OUTPUT";
-    progress("Preparing a terminal transcript and active brute-force job for reload-resume verification");
-    const bruteResumeProbeBeforeReload = await page.evaluate(marker => {
-        cast[0].setText(marker);
-        return window.__H2K_TEST__.createBruteResumeProbe();
+    progress("Typing a real terminal command and preparing an active brute-force job for reload-resume verification");
+    const bruteResumeProbeBeforeReload = await page.evaluate(async marker => {
+        const bruteProbe = window.__H2K_TEST__.createBruteResumeProbe();
+        const terminal = cast[0];
+        terminal.inputStr = marker;
+        await terminal.keyHandler({ key: "Enter" });
+        return bruteProbe;
     }, terminalResumeMarker);
 
     progress("Capturing player, map, DNS, and nuclear state after QA actions");
@@ -184,16 +187,14 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         () => window.__H2K_TEST__.getGameClockProbe()
     );
 
-    progress("Saving world before first reload");
-    await page.evaluate(() => window.__H2K_TEST__.saveWorld());
-    progress("Reloading game to verify saved file contents");
+    progress("Reloading immediately after the terminal command's awaited save completes");
     const firstReloadStartedAt = Date.now();
     await page.reload();
     progress(`First reload navigation completed in ${((Date.now() - firstReloadStartedAt) / 1000).toFixed(1)}s`);
     await waitForGameReady("First reload");
     await reportStartupDiagnostics("first reload");
 
-    progress("Verifying the saved terminal transcript is restored before the welcome-back message");
+    progress("Verifying real terminal command output was saved and restored before the welcome-back message");
     const terminalResumeProbe = await page.evaluate(marker => {
         const lines = cast[0].displayLines;
         return {
