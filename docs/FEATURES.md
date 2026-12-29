@@ -46,7 +46,8 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Discovered node markers | Implemented (source) | `MAP NODE`; player state stores map display preferences |
 | Node/IP generation and simulated network | Implemented (source) | `loadNodes()`, `generateIPs()` |
 | DNS lookup | Implemented (source) | `DNSLOOKUP` command and DNS data |
-| SSH key authentication | Implemented (source); pending browser verification | `SSH-KEYGEN`, `SSH-COPY-ID`, virtual `.ssh`/`authorized_keys`, simulated `publickey` login; no real cryptography |\n| SSH remote connections | Implemented (source); key-auth/session update pending browser verification | `sshCommand()`, per-hop `player.authAccountStack`, password/cached-credential/public-key logging; `SSH-KEYGEN` and `SSH-COPY-ID` virtual-filesystem workflow |
+| SSH key authentication | Implemented (source); pending browser verification | `SSH-KEYGEN`, `SSH-COPY-ID`, virtual `.ssh`/`authorized_keys`, simulated `publickey` login; no real cryptography |
+| SSH remote connections | Implemented (source); key-auth/session update pending browser verification | `sshCommand()`, per-hop `player.authAccountStack`, password/cached-credential/public-key logging; `SSH-KEYGEN` and `SSH-COPY-ID` virtual-filesystem workflow |
 | Chained SSH sessions / hop-by-hop EXIT | Implemented and automated-VERIFIED | E2E regression checks chained SSH and one-hop-at-a-time EXIT unwinding in `tests/e2e/authentication.spec.js` |
 | Cached remote credentials | Implemented (source) | Successful auth stored in compromised account/device state |
 | SCAN and SCAN REG | Implemented and automated-VERIFIED | `scanCommand()`; deterministic batches of up to 100 undiscovered hosts, simulated service reporting and multi-record registration output |
