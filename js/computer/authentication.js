@@ -145,12 +145,17 @@ function handleAuthenticationInput(win, command) {
             node.lastAuthAccount = accountIndex;
             logSSHAuthentication(win, node, account, "password");
             const installResult = installSSHAuthorizedKey(pending, node, accountIndex);
+
+            // ssh-copy-id is a one-shot remote command: return to the source
+            // computer after the authorized_keys update, as the real utility does.
+            disconnectSSHSession(win, node);
+
             if (!installResult.success) {
                 win.setText(installResult.message);
             } else if (installResult.alreadyInstalled) {
                 win.setText("Public key was already installed for " + account.user);
             } else {
-                win.setText("Number of key(s) added: 1\nNow try: ssh " + node.ip_address +
+                win.setText("Number of key(s) added: 1\\nNow try: ssh " + account.user + "@" + node.ip_address +
                     " (public-key authentication: " + installResult.fingerprint + ")");
             }
             return true;
