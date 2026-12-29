@@ -266,3 +266,21 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Correction:** Restored `doMouseDown()` to its original behavior. Kept only the `doKeyDown()` early return that consumes the intro-dismissal key. Removed the mouse assertion from the intro regression; it now tests only actual Enter and ordinary-key keyboard events.
 - **Commits:** `e81fe594d594a3063f33275d1b1e99befa816759` (restore mouse behavior); `d36034ef6d17a9baebdd4e24f8347939158fa3f3` (keyboard-only regression).
 - **Verification:** A new Actions run is triggered by these corrections. Await the owner's completion signal; do not poll.
+
+## Documentation status convention (effective 2026-12-29)
+
+All current-status and handoff documentation must distinguish:
+- **VERIFIED** — successful named automated run or owner-reported manual test, with tested commit and scope.
+- **IMPLEMENTED — UNVERIFIED** — committed source/test changes without a confirmed passing test.
+- **OBSERVED / SOURCE-AUDITED** — directly observed report or source fact, not runtime proof.
+- **PROPOSED / SPECULATIVE** — idea or inferred risk, not an implemented change or confirmed defect.
+- **DEFERRED** — intentionally out of scope until separately approved.
+
+Historical entries remain chronological, but when a later investigation corrects an earlier false lead, the later entry must explicitly say what is superseded and the current handoff/roadmap must state only the corrected status. Never mark an item complete merely because code was committed or a workflow was triggered.
+
+## 2026-12-29 — Status and handoff accuracy convention
+
+- **Owner instruction:** Repository documentation must be an accurate pickup point for another developer/LLM, not merely a chronological record or list of changes.
+- **Applied to current M1 status:** Actions #102 is labeled VERIFIED only for its tested commit (71c0e25...). The subsequent keyboard-only intro test and mouse-path restoration are labeled IMPLEMENTED — UNVERIFIED pending a new successful Actions run. The previously working mouse-dismissal path is explicitly described as unchanged, not a fix.
+- **Current branch pickup point:** maintenance/m1-test-harness; latest documented commit at this entry: dac21d9d0da7bd58858f3b97e83d1a5c92a6fdac. Verify remote HEAD before the next edit.
+- **Next:** Wait for the owner to report the final Actions run; inspect it then update this status with the exact run and tested commit. Do not poll.
