@@ -127,6 +127,11 @@ async function init() {
         h2kStartupMark("resume-load-complete");
     } else {
         h2kStartupMark("fresh-world-start");
+        // A fresh world must never inherit standalone brute-force checkpoints
+        // left behind by an interrupted/legacy database wipe.
+        H2K_BRUTE_SAVE_DISABLED = false;
+        H2K_BRUTE_SAVE_LAST_AT = 0;
+        await ArrayStorage.delete("bruteJobs");
         // this leads to the mal90 author supposedly :)
         locpnum = getRandInt(999) + 1;
 
@@ -296,11 +301,14 @@ function restoreBruteForceWindows() {
 
 let H2K_BRUTE_SAVE_PROMISE = Promise.resolve();
 let H2K_BRUTE_SAVE_LAST_AT = 0;
+let H2K_BRUTE_SAVE_DISABLED = false;
 
 // Brute-force progress changes every frame. Persist a compact snapshot at a
 // one-second cadence rather than rewriting the entire world snapshot each tick.
 function persistBruteJobs(force = false) {
-    if (!player || !Array.isArray(player.bruteWindow)) return Promise.resolve();
+    if (H2K_BRUTE_SAVE_DISABLED || !player || !Array.isArray(player.bruteWindow)) {
+        return Promise.resolve();
+    }
 
     const now = Date.now();
     if (!force && now - H2K_BRUTE_SAVE_LAST_AT < 1000) {
