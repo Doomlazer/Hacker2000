@@ -259,10 +259,11 @@ function installDevelopmentTestBridge() {
                 throw new Error("QA authentication failed for node " + nodeId);
             }
 
+            const previousLineCount = win.displayLines.length;
             win.inputStr = commandText;
             commandHandler(win);
             await node.fileSystem._savePromise;
-            const output = win.text;
+            const output = win.displayLines.slice(previousLineCount).join("\n");
 
             while (player.nodeStack.length > 1) {
                 win.inputStr = "exit";
