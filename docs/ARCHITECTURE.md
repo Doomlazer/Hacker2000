@@ -238,3 +238,14 @@ PR [#28](https://github.com/Doomlazer/Hacker2000/pull/28) adds regression assert
 - `init()` now catches and diagnoses failures from the saved-world existence check (`world-check-failed`) and stale brute-force checkpoint cleanup before fresh-world startup (`fresh-world-startup-failed`). These complete the startup persistence boundaries alongside PR #29's fresh-world generation/map/email catch and PR #30's saved-world restore catch.
 - QA coverage injects both failures through the real `init()` path, asserts the exact diagnostic messages, and restores the patched storage methods. The probes reuse the existing initialized test world; no additional 10,000-node generation is performed.
 - **Behavioral boundary:** failures are logged and recorded but do not add retry or recovery UI. Successful startup sequencing, persistence schema, gameplay, visuals and network behavior remain unchanged.
+
+
+## Interactive authentication boundary — verified extraction (PR #32)
+
+Interactive terminal username/password handshake handling is owned by `js/computer/authentication.js` through the classic-script global `handleAuthenticationInput(win, command)`. The command dispatcher in `computerCommands.js` delegates to this helper; the script is loaded after `networkCommands.js` and before later runtime use. The helper returns whether it consumed the input, leaving unrelated command dispatch in the dispatcher.
+
+The extraction preserves the existing prompt flow, attempt counters and thresholds, disconnect/connection-stack behavior, account matching and coercion, authentication logging, compromised-account tracking, `lastAuthAccount`, and filesystem-directory reset. Existing quirks were intentionally preserved; this is not a security-hardening change. Brute-force simulation remains in `bruteForce.js`, SSH/session setup remains in `networkCommands.js`, and authentication logging remains in `logging.js`.
+
+**Verification:** **AUTOMATED-VERIFIED / MERGED.** PR [#32](https://github.com/Doomlazer/Hacker2000/pull/32), tested head `44f1e891d1864c81eb1757a5783bc69ee7ed8073`, passed the full Playwright browser regression on `win11-arm-h2k` in [Actions run #360, attempt 2](https://github.com/Doomlazer/Hacker2000/actions/runs/52585905904). The initial attempt was cancelled during job setup and ran no tests; the successful retry completed all job steps. Squash merge: `e80c2809f20907f49089c730334f9f09e6afc0c0`.
+
+The new E2E coverage exercises wrong-username and wrong-password disconnect thresholds and successful interactive authentication state updates. This extraction does not add new multi-hop SSH coverage: the owner-confirmed chained-SSH behavior remains a separate explicit regression requirement.
