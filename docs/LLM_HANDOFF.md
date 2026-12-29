@@ -148,3 +148,14 @@ PR #26 is verified and merged. The computer-generation functions are already gro
 - **Scope:** test-only; no production runtime/gameplay/visual/persistence-schema/generated-content changes.
 - **Still open:** source-audited detached async phase transitions may leave filesystem/email startup failures outside one common error boundary. This remains a source-level risk, not a confirmed runtime defect. PR #28 does not test failure propagation.
 - **Next recommended work:** add focused startup failure-boundary coverage for filesystem generation/persistence, DNS filesystem save, email population and provider persistence. Then use the evidence to determine whether a minimal behavior-preserving async orchestration correction is warranted. Preserve phase order, random-call consumption, batch size/concurrency, 9,986/10,000 asymmetry, filesystem formats, persistence records and classic-script globals. Do not add another full fresh-world boot if the existing scenario can host the probes.
+
+
+## Current pickup — PR #32 merged (2026-12-29)
+
+- **Current `main` HEAD:** `e80c2809f20907f49089c730334f9f09e6afc0c0`.
+- **Latest verified application revision:** PR #32 head `44f1e891d1864c81eb1757a5783bc69ee7ed8073`; full Playwright regression passed on self-hosted `win11-arm-h2k` in [Actions run #360, attempt 2](https://github.com/Doomlazer/Hacker2000/actions/runs/52585905904). Initial attempt was cancelled during job setup; retry succeeded with all steps.
+- **Latest merged work:** [PR #32 — Extract interactive authentication handshake](https://github.com/Doomlazer/Hacker2000/pull/32), squash merge `e80c2809f20907f49089c730334f9f09e6afc0c0`.
+- **Implementation:** `js/computer/authentication.js` now owns interactive terminal username/password prompt handling through `handleAuthenticationInput(win, command)`; dispatcher remains in `computerCommands.js`. Failure thresholds and successful login state are covered by Playwright probes.
+- **Compatibility:** existing prompt behavior, counters, disconnect/stack-pop behavior, account matching/coercion, logging, compromised-account tracking, `lastAuthAccount` and filesystem-directory reset preserved. Existing quirks intentionally remain; this was not a security-hardening pass. No intended gameplay, visual, schema or external-network changes.
+- **Current work:** PR #32 is merged; no active PR from this batch. Repository documentation is being updated to record the verified boundary and result.
+- **Next recommended work:** implement the explicit chained-SSH regression already required above: player → intermediate → third computer, assert active terminal/session context and stack at each hop, then disconnect one hop and assert restoration of the intermediate session. This tests an owner-confirmed existing behavior; do not redesign networking or assume active-session persistence across reload.
