@@ -319,10 +319,11 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     const authenticationProbe = await page.evaluate(() => {
         const originals = { player, nodes, attachNode, logSSHDisconnect };
         const messages = [];
+        const authLogEntries = [];
         let savedDirectory = null;
         try {
             const remoteFilesystem = {
-                appendFile() {},
+                appendFile(path, message) { authLogEntries.push(message); },
                 changeDirectory(path) { savedDirectory = path; }
             };
             const remoteNode = {
@@ -380,7 +381,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             const successfulLogin = !player.askedForPwd &&
                 remoteNode.compromisedAccounts.includes(0) &&
                 player.compromisedComputers.includes(remoteNode.ip_address) &&
-                remoteNode.lastAuthAccount === 0 && savedDirectory === "\\";
+                remoteNode.lastAuthAccount === 0 && savedDirectory === "\\" &&
+                authLogEntries.some(entry => entry.includes("using password"));
             return { usernameDisconnect, passwordDisconnect, successfulLogin };
         } finally {
             player = originals.player;
