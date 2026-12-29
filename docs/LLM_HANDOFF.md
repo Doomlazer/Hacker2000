@@ -1,3 +1,17 @@
+# Current pickup — M1 acceptance review (2026-12-28)
+
+- **Branch:** `maintenance/m1-test-harness`; latest docs commit follows the verified code/test HEAD `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`.
+- **VERIFIED:** Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) passed on self-hosted `win11-arm-h2k`; one Playwright regression passed in 59.6 seconds.
+- **M1 disposition:** agreed persistence acceptance paths are automated-VERIFIED: local/remote filesystem changes across real reloads, email-provider mailbox data, player/world/DNS state, game-clock continuity, exact brute-force checkpoint restoration, terminal transcript ordering, direct mailbox access, representative save-failure recovery, and atomic world-array rollback.
+- **Owner decision:** human repetition of filesystem persistence tests is deferred. Do not imply human verification or universal durability.
+- **Not automatic M1 blockers:** full email UI send/receive, active nuclear-event persistence, per-callsite save failure injection, reader/card/audio/Minesweeper child-window lifecycle, audio behavior and general UI interaction coverage. These remain separate backlog items.
+- **Optional closeout check:** ordinary-browser smoke test of fresh startup/resume and primary terminal/mail/brute interactions, excluding filesystem persistence retests. If owner defers it, record the limitation.
+- **Known deferred issue:** clicking inside email body changes selected email (OBSERVED / USER-REPORTED); no mail overhaul during M1 unless it blocks direct mailbox access.
+- **PR #1:** open and unmerged; `main` untouched. Do not merge without explicit owner approval.
+- **QA cleanup gate:** retain test accounts/credentials, `?testMode=1`, `window.__H2K_TEST__` and Playwright scaffold until agreed validation is complete; remove before release or player-registration implementation.
+
+---
+
 # Current pickup — M1 brute checkpoint and direct mailbox verified (2026-12-28)
 
 - **Code/test HEAD:** `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae` on `maintenance/m1-test-harness`.
