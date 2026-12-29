@@ -20,6 +20,19 @@ function getSSHKeyPaths(node, accountIndex) {
     };
 }
 
+function restrictSSHItemToOwner(node, path) {
+    if (!node || !node.fileSystem) return false;
+    const item = node.fileSystem.getItem(path);
+    if (!item || !item.permissions) return false;
+    item.permissions["*"] = {
+        read: false,
+        write: false,
+        delete: false,
+        execute: false
+    };
+    return true;
+}
+
 function readSSHKeyPair(node, accountIndex) {
     if (!node || !node.fileSystem) return null;
     const paths = getSSHKeyPaths(node, accountIndex);
@@ -109,6 +122,9 @@ function sshKeygenCommand(win) {
         win.setText("ssh-keygen: failed to write the key pair");
         return;
     }
+    // Unix-like defaults: .ssh and the private key are owner-only (0700/0600).
+    restrictSSHItemToOwner(node, paths.directory);
+    restrictSSHItemToOwner(node, paths.privateKey);
     handleBackgroundPersistence(fs.save(), "SSH key pair save");
     win.setText("Your identification has been saved in " + paths.privateKey +
         "\nYour public key is " + paths.publicKey +
@@ -141,6 +157,9 @@ function installSSHAuthorizedKey(pending, targetNode, targetAccountIndex) {
     if (!fs.exists(paths.authorizedKeys)) {
         return { success: false, message: "ssh-copy-id: unable to write authorized_keys" };
     }
+    // Keep the remote authorization list private to its owning account.
+    restrictSSHItemToOwner(targetNode, paths.directory);
+    restrictSSHItemToOwner(targetNode, paths.authorizedKeys);
     handleBackgroundPersistence(fs.save(), "SSH authorized_keys save");
     fs.appendFile(targetNode.logFile, gameTimer.formatted() + " - ssh-copy-id installed public key " + pair.fingerprint +
         " for account " + targetNode.accounts[targetAccountIndex].user + "\n", 0);
