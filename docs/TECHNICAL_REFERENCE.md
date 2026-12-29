@@ -137,7 +137,7 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 
 ### Player child-window reload behavior
 
-- **Brute force — IMPLEMENTED — UNVERIFIED:** `player.bruteWindow` stores active job/window state. Saved entries are rehydrated with `aniRect.prototype`, reattached to `cast`, and retained in the simulation list so `doBrute()` continues. Invalid target/account references are skipped with a warning.
-- **Terminal — IMPLEMENTED — UNVERIFIED:** `gUsers[3]` remains a JSON string containing the saved `displayLines` array. Resume restores those lines before appending `Welcome back...`; no save-record format change is made.
+- **Brute force — VERIFIED by Actions run #52464050008:** `player.bruteWindow` stores active job/window state. Saved entries are rehydrated with `aniRect.prototype`, reattached to `cast`, and retained in the simulation list so `doBrute()` continues. Invalid target/account references are skipped with a warning.
+- **Terminal — VERIFIED by Actions run #52464050008:** `gUsers[3]` remains a JSON string containing the saved `displayLines` array. Resume restores those lines before appending `Welcome back...`; no save-record format change is made.
 - **Reader/card/audio/Minesweeper:** Their window and gameplay-state semantics differ. They are not restored by this change and must be handled separately after their intended reload behavior is defined.
-- The new brute/transcript behavior has focused Playwright coverage, but remains IMPLEMENTED — UNVERIFIED until the owner reports a passing Actions run.
+- The new brute/transcript behavior has focused Playwright coverage, but remains VERIFIED by Actions run #52464050008 until the owner reports a passing Actions run.
