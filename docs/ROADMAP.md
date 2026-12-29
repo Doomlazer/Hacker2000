@@ -24,6 +24,7 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 The owner has redirected post-M1 work toward major foundation restructuring and future-proofing. Use incremental, behavior-preserving changes backed by the automated browser regression; do not make owner-run smoke tests a gate for routine work.
 
 - [ ] Reduce persistence/global-state/script-order coupling in measured slices; avoid a broad rewrite.
+- [ ] **World persistence orchestration extraction — IMPLEMENTED, awaiting automated verification (PR #7).** Save/load snapshots, brute-force checkpoints and background-save diagnostics have moved from `main.js` to `js/persistence/worldPersistence.js`; the existing classic-script integration and public function names are preserved.
 - [x] **Shared IndexedDB transaction boundary — VERIFIED and merged (PR #5).** `H2KIndexedDB` owns database opening, existing-store setup, transaction completion/error/abort handling and connection closure for both `ArrayStorage` and `FileSystem`. Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) passed on `win11-arm-h2k`. The v2 database schema and stored record formats are unchanged.
 
 ## P1 — Resolve known integration and usability debt
