@@ -654,7 +654,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                 phoneMessage: player.phoneMessage,
                 dtmf: calls.dtmf
             };
-            return { ssh, explicitUser, hangup, dial };
+            return { ssh, explicitUser, hangup, dial, authLog: calls.authLog };
         } finally {
             nodes = originals.nodes;
             player.nodeStack = originals.nodeStack;
@@ -686,6 +686,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(networkCommandProbe.ssh.attached).toBe(1);
     expect(networkCommandProbe.ssh.authenticatedAccount).toBe(1);
     expect(networkCommandProbe.ssh.output).toContain("Welcome, cached-user");
+    expect(networkCommandProbe.authLog).toEqual(["cached credentials"]);
     expect(networkCommandProbe.explicitUser).toEqual({
         askedForName: false,
         askedForPwd: true,
