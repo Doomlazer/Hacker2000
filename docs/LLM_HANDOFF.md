@@ -11,7 +11,8 @@
 - **Latest workflow verification:** Actions #246 passed the full Playwright suite on `win11-arm-h2k`; Actions #245 push run was cancelled by the shared concurrency rule. The docs-only skip itself has not yet had a post-fix docs-only event test.
 - **Current main HEAD:** `175ba543e8956d58bd7f7e640c97724c968e3b28` (PR #5 merge).
 - **Latest architectural change:** shared IndexedDB transaction boundary merged; Actions #250 passed on `win11-arm-h2k` against PR head `a6619bc7b9f2dc8cd77bf68f56517414ce3621f7`.
-- **Current work:** no open implementation PR. Continue foundation restructuring from the architecture map and roadmap.
+- **Current work:** PR #7, extracting world persistence orchestration from `main.js` into `js/persistence/worldPersistence.js`; automated verification pending.
+- **Next architectural focus:** once this extraction is verified, continue reducing `main.js` responsibility and script-order coupling incrementally. Preserve the current classic-script runtime until a deliberate module migration is designed.
 
 ## M1 disposition
 
