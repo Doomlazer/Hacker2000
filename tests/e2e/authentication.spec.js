@@ -495,7 +495,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const authorizedFile = remote.fileSystem.getItem(authorizedPath);
         const authorizedKeyReadableByOtherUser = remote.fileSystem.hasPermission(authorizedFile, 2, "read");
         await run("EXIT");
-        const keyLoginOutput = await run("SSH " + remote.ip_address);
+        const keyLoginOutput = await run("SSH " + targetUsername + "@" + remote.ip_address);
         const keyLogin = {
             accountIndex: player.authAccountIndex,
             stack: player.nodeStack.slice(),
@@ -521,6 +521,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             authorizedKeyInstalled: authorizedContent.includes(pair.publicLine),
             authorizedKeyReadableByOtherUser,
             fingerprint: pair.fingerprint,
+            targetUsername,
             keyLoginOutput,
             keyLogin,
             finalStack: player.nodeStack.slice()
@@ -1303,7 +1304,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         nodes[3].fileSystem.readFile(nodes[3].logFile, 0).split("using publickey").length - 1
     );
     const remoteLoginAfterReload = await page.evaluate(
-        () => window.__H2K_TEST__.authenticate(3)
+        () => window.__H2K_TEST__.authenticate(3, credentials.remote.username)
     );
     const publicKeyLogCountAfterReloadLogin = await page.evaluate(() =>
         nodes[3].fileSystem.readFile(nodes[3].logFile, 0).split("using publickey").length - 1
