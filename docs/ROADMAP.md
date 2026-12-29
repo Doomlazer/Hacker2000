@@ -197,3 +197,13 @@ The owner explicitly deferred human repetition of filesystem persistence tests; 
 - **Regression:** verify the database is absent before reload; after fresh-world initialization, assert exactly the ten expected arrays-store keys, no stale extra keys, and a filesystems-store record for every new node; assert no brute windows return.
 - **Earlier Actions #236:** passed only the narrower brute-checkpoint test and does not establish complete wipe behavior.
 - **Current Actions #237:** pending/in progress for the expanded test at `83266cf`. Status remains IMPLEMENTED — UNVERIFIED until the run passes.
+
+
+### DELETEALL complete persistence wipe — VERIFIED (2026-12-29)
+
+- [Actions #242](https://github.com/Doomlazer/Hacker2000/actions/runs/52480720193) passed on the self-hosted runner against `67ae0959fbeeabcef1a9b14995fbd04d70b242bc`.
+- The regression verifies the entire `VirtualFileSystemDB` is absent immediately after the real `DELETEALL` command and before reload.
+- After fresh-world startup, it verifies exactly ten expected arrays-store records, no stale `bruteJobs` record, exactly 9,986 filesystem records matching the expected location indices, and zero restored brute windows.
+- The filesystem count is 9,986 because `createAllFS()` iterates the 9,986-entry `locations` dataset; `nodes` has 10,000 entries. The test compares exact expected keys, not just counts.
+- Storage-layer guards block queued/background writes and deletes during the wipe. No database schema changes.
+- This supersedes the earlier IMPLEMENTED — UNVERIFIED entries for complete DELETEALL verification. Full wipe is automated-VERIFIED; no human verification is claimed.
