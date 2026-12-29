@@ -71,7 +71,7 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `BRUTE [USER]@[IP]` | Attempt simulated password cracking |
 | `BRUTE SCAN` | Run brute attempts against scan queue |
 | `BRUTE QUIT` | Stop brute operation |
-| `SU [account id]` | Experimental terminal-window admin-list mutation only; does not alter account or filesystem permissions |
+| `SU [username]` | Switch effective account for the current computer session; defaults to root, root can switch without a password, other users authenticate as the target account; filesystem commands use the active account index |
 | `MAIL` | Open email client |
 | `DECK` / `DECK LOCK` / `DECK QUIT` | Solitaire controls |
 | `MS [size]` / `MS QUIT` | Minesweeper controls |
@@ -81,7 +81,7 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 
 The in-game manual is the player-facing command guide. This table is a source-level index, not a guarantee that every command works identically on every simulated node.
 
-SSH connections can be chained through intermediate computers. The player's node stack represents the route; each `EXIT` unwinds one hop and returns to the preceding computer. This behavior is covered by the chained SSH / hop-by-hop EXIT regression in `tests/e2e/authentication.spec.js`.
+SSH connections can be chained through intermediate computers. The player's node stack represents the route; each `EXIT` unwinds one hop and restores the preceding hop's effective account. Authentication state is tracked per hop in `player.authAccountStack`; legacy saves without this field are reconstructed from node session state. Successful SSH log entries identify `password` or `cached credentials` authentication. The cached-account mechanism is not public-key authentication. Chained SSH / hop-by-hop EXIT behavior is covered by `tests/e2e/authentication.spec.js`.
 
 ## Startup progress semantics
 
