@@ -44,6 +44,9 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `LS [path]` | List directory contents |
 | `CD [path]` | Change directory |
 | `READ [path]` | Open file in a scrollable reader |
+| `TOUCH [path]` | Create an empty file without overwriting an existing entry |
+| `WRITE [path] [text]` | Replace the contents of an existing file |
+| `DEL [path]` | Delete a file (not a directory) |
 | `CLEAR` | Clear terminal output |
 | `DATE` / `CLOCK` | Show date / open clock |
 | `FULLSCREEN` | Toggle fullscreen |
