@@ -1042,6 +1042,26 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(remoteLoginAfterReload.authenticated).toBe(true);
     expect(remoteLoginAfterReload.accountIndex).toBe(1);
 
+    progress("Verifying remote filesystem writes and reads through authenticated SSH after reload");
+    const remoteUpdatedContent = "H2K remote filesystem was modified after reload over SSH.";
+    const remoteUpdate = await page.evaluate(
+        ({ path, content }) => window.__H2K_TEST__.runTerminalCommand(
+            3,
+            "WRITE " + path + " \"" + content + "\""
+        ),
+        { path: remotePath, content: remoteUpdatedContent }
+    );
+    expect(remoteUpdate.output).toContain("File updated");
+
+    for (const reconnectAttempt of [1, 2]) {
+        progress(`Reading the updated remote file through SSH reconnect ${reconnectAttempt}`);
+        const remoteRead = await page.evaluate(
+            path => window.__H2K_TEST__.runTerminalCommand(3, "READ " + path),
+            remotePath
+        );
+        expect(remoteRead.output).toContain(remoteUpdatedContent);
+    }
+
     for (const nodeId of [0, 3]) {
         progress(`Node ${nodeId}: deleting persistence test file`);
         const deletion = await page.evaluate(
