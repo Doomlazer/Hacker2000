@@ -237,3 +237,10 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 ### Player mail window runtime extraction (in progress)
 
 - [ ] Extract `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` from `computerUtils.js` into `js/computer/mailWindow.js`, preserving global names and mailbox behavior. Branch: `refactor/extract-mail-window-runtime`. Application changes are implemented but not yet regression-verified or merged; run the browser regression before merge.
+
+
+## 2026-12-29 — Verified computer runtime extractions
+
+- **PR #15 — Player mail window runtime:** merged at `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`; Actions [#52494203488](https://github.com/Doomlazer/Hacker2000/actions/runs/52494203488) passed on `win11-arm-h2k`. Mail filesystem attachment, mailbox loading and window creation are in `js/computer/mailWindow.js`.
+- **PR #16 — Filesystem command handlers:** merged at `d9b4b4b919f38eeaf428a7d990aa189943b1d03e`; Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935) passed on `win11-arm-h2k`. Shared target resolution and TOUCH/WRITE/DEL/READ/CD/LS/PWD handlers are in `js/computer/filesystemCommands.js`; regression covers navigation and invalid targets.
+- Both are AUTOMATED-VERIFIED source-ownership extractions. No intentional gameplay, terminal UI, persistence-format or filesystem-schema changes.
