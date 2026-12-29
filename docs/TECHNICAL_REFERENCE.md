@@ -65,8 +65,8 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `SSH [IP]` / `SSH [USER@IP]` | Connect to simulated remote computer |
 | `SSH-KEYGEN` | Generate a virtual filesystem-backed simulated key pair for the active account |
 | `SSH-COPY-ID [USER@IP]` | Password-authenticate once, install the public key in the target account's `authorized_keys`, then disconnect back to the source computer |
-| `MAL [COMMAND]` | Run a command locally while connected remotely |
-| `DIAL [number]` | Place a simulated phone call |
+| `MAL [COMMAND]` | Experimental; command availability is checked against the local bin, but handlers still use the terminal's attached node/account in many cases |
+| `DIAL number` | Place a simulated phone call; a number is required |
 | `HANGUP` | End simulated phone call |
 | `SCAN` | Deterministically scan up to 100 undiscovered, non-nuked hosts in the selected country; report simulated SSH, DNS and mail services from existing node metadata; queue results for later lookup; does not connect to hosts |
 | `SCAN REG` | Display registration records for all queued hosts in one result; hosts without location records are reported as unavailable |
