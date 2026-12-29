@@ -735,11 +735,11 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Status:** AUTOMATED-VERIFIED and MERGED. No intended gameplay, UI, persistence schema or command behavior changes.
 
 
-## 2026-12-29 — Brute-force subsystem extraction (verification pending)
+## 2026-12-29 — Brute-force subsystem extraction (verified and merged)
 
-- **Branch:** `refactor/brute-force-subsystem`, based on `main` at `2ef17b644f1873e7a54e3a039ac6bc9d132afa1d`.
-- **Implemented — UNVERIFIED:** moved `brutecCommand()`, `spawnBruteWin()` and `doBrute()` into `js/computer/bruteForce.js`; loaded it after `worldPersistence.js`. Existing global entry points remain unchanged.
-- **Ownership boundary:** `logging.js` retains `logFailedAuth()`; `worldPersistence.js` retains brute checkpoint persistence. `computerUtils.js` retains node attachment, log grooming and general window utilities.
-- **Regression added:** direct `BRUTE user@ip` job creation, successful crack and compromise cache/log effects, `BRUTE SCAN` queue dispatch, and `BRUTE QUIT` window closure markers. Existing nuked-target isolation and save/reload resume probes remain.
-- **Verification:** pending self-hosted Actions [#52575857223](https://github.com/Doomlazer/Hacker2000/actions/runs/52575857223), run #327. Do not mark verified or merge until the complete browser regression passes.
-- **Scope:** no intentional gameplay, UI, password-table, persistence-schema or authentication-policy change.
+- **PR / merge:** [PR #26 — Extract brute-force subsystem](https://github.com/Doomlazer/Hacker2000/pull/26), squash-merged to `main` as `4c8635defaadf2916670c139111e96fdb8b9d5ba`.
+- **Implementation:** moved `brutecCommand()`, `spawnBruteWin()` and `doBrute()` into `js/computer/bruteForce.js`; existing global entry points and classic-script integration remain intact.
+- **Ownership:** `logging.js` retains failed-authentication logging; `worldPersistence.js` retains brute-force checkpoint persistence; `computerUtils.js` retains node attachment and general window utilities.
+- **Regression coverage:** direct job creation, successful crack and compromise cache/log effects, SCAN queue dispatch, QUIT behavior, plus existing nuked-target isolation and checkpoint save/reload probes.
+- **Verification:** **AUTOMATED-VERIFIED.** Pull-request Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687) passed the full Playwright browser regression against final PR head `4dba4c5457097616b767a75dbaf366b2ce2f3520`; the Playwright job and all steps completed successfully.
+- **Scope:** no intended gameplay, UI, password-table, persistence-schema or authentication-policy change.
