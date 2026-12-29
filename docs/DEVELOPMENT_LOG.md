@@ -170,3 +170,12 @@
 - **IMPLEMENTED — pending browser verification:** owner indicated scale 5 is the intended reset value, matching fresh-world startup. `MAP RESET` now restores scale 5 rather than 4; command output and in-game help are updated accordingly.
 - Updated the existing map-control E2E expectation from 4 to 5. This is a focused visual-state correction; it does not change map centering, marker visibility, population threshold or persistence.
 - Work is on branch `feature/unix-scan-su-ssh-keys` and is not merged yet. Verification is pending.
+
+
+## 2026-12-29 — SCAN behavior modernization (owner-authorized)
+
+- **IMPLEMENTED — pending browser verification:** replaced the random 100-node sample across the entire world with deterministic batches of up to 100 undiscovered, non-nuked hosts in the selected country. Each result reports simulated SSH and, where existing node metadata supports it, DNS/mail services. Hosts are marked discovered and queued; repeated scans continue with remaining hosts.
+- `SCAN REG` now aggregates all queued registration records into one terminal result rather than repeatedly overwriting the output. Missing location records are reported as unavailable.
+- Updated the in-game manual, Player Reference and Technical Reference. Reworked the existing E2E coverage to isolate two targets and assert service output, multi-record registration, and repeat-scan behavior without stubbing randomness.
+- This is fictional-world simulation only; it does not perform network requests or establish SSH connections.
+- Work is on `feature/unix-scan-su-ssh-keys` / draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45); E2E verification is pending.
