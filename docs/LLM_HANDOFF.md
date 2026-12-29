@@ -6,7 +6,7 @@
 
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
-- Default branch: `main`.
+- Default branch: `main`. Latest verified main commit: `3e8e3210721177be12e35045b930e36381abed5e` (PR #51, filesystem persistence ordering). PR #50 multi-store transaction foundation and PR #51 same-realm per-node save/delete ordering are both merged and verified; neither changes the database schema or starts shared-content persistence.
 - Shared-file architecture audit: PR [#46](https://github.com/Doomlazer/Hacker2000/pull/46), squash commit `92146c8952f04bd0bba7d63f2201cc4815ae3680`. File-content duplication profiler and measured baseline: PR [#47](https://github.com/Doomlazer/Hacker2000/pull/47), squash commit `8036d6c54e53e7608f4f401ce79c53c8114472ab`; headed Edge E2E #479 passed. Current main before this handoff refresh: `8036d6c54e53e7608f4f401ce79c53c8114472ab`. Inspect the live `main` ref before creating new work.
 - Latest merged player-facing help change: PR [#44](https://github.com/Doomlazer/Hacker2000/pull/44), squash merge `ea1aa2ad317cc7de2440e953e8f5a445becd60c6` (accurate MAP RESET and command-listing help). Latest runtime correctness fix: PR [#43](https://github.com/Doomlazer/Hacker2000/pull/43), merge `a434c761baaf002f7afc892ac43481f872104561` (explicit SSH username lookup and removal of credential logging).
 - Latest merged-main verification: PR #45 squash merge `2d1183f73701e8fc060a8800dd38103ae5ba9786` passed post-merge E2E in [run #467](https://github.com/Doomlazer/Hacker2000/actions/runs/52619706733). PR #45's source tests: [run #415](https://github.com/Doomlazer/Hacker2000/actions/runs/52612134167) passed MAP RESET scale 5 and deterministic SCAN; [run #462](https://github.com/Doomlazer/Hacker2000/actions/runs/52618071717) passed SU/session identity and SSH key workflow; [run #466](https://github.com/Doomlazer/Hacker2000/actions/runs/52619294411) passed exact-username public-key matching. Subsequent SSH help and one-shot `SSH-COPY-ID` corrections passed in [run #469](https://github.com/Doomlazer/Hacker2000/actions/runs/52620363073) and [run #471](https://github.com/Doomlazer/Hacker2000/actions/runs/52620833396). EXIT, DECK LOCK, DIAL and MAL manual accuracy checks passed in [run #474](https://github.com/Doomlazer/Hacker2000/actions/runs/52621528850) and [run #476](https://github.com/Doomlazer/Hacker2000/actions/runs/52621859755). All use headed Microsoft Edge on the configured self-hosted `win11-arm-h2k` Windows x64 runner.
@@ -68,20 +68,12 @@
 - Next: review the proposed schema against all filesystem mutators/deletion paths and command-installation semantics; then implement isolated repository primitives and compatibility tests before changing the database version.
 
 - Latest follow-on source audit: file mutation methods remain synchronous in-memory operations; persistence is distributed across terminal, SSH/auth, brute-force, key-management, log-maintenance and email call sites. Do not implement shared-content writes by changing only `FileSystem.save()`; audit each caller and centralize the content-aware snapshot coordinator while preserving existing synchronous API behavior.
-
-## Current work — multi-store transaction foundation
-
-- Working branch: feat/indexeddb-multi-store-transaction.
-- Added H2KIndexedDB.withTransactionStores() without modifying the existing single-store helper. It accepts a validated unique store-name list and provides a name-keyed store map to its enqueue callback.
-- Added a focused browser test for two-store commit, atomic abort and duplicate-store validation. **IMPLEMENTED — UNVERIFIED** until the branch's Playwright run completes.
-- No production code calls the helper. No DB version, store layout, save format, filesystem save ordering or migration behavior has changed.
-- Next: run the focused test and full browser suite on win11-arm-h2k; fix any failures, then update verification evidence. Do not start schema migration or content-aware filesystem saves as part of this primitive-only step.
+- **Required divergence rule:** common payload records are immutable. If one file entry on computer A is edited, only that entry switches to a new content ID; computer B and every other entry still referencing the old ID keep the original content. This applies even to multiple references on the same computer. Delete/rename are local namespace changes and cannot mutate or remove shared payloads. Treat this as a required copy-on-write correctness property and test it across save/reload.
 
 
-## Current work — filesystem persistence ordering
+## Verified persistence foundations
 
-- Branch: `fix/filesystem-save-ordering` (based on main after PR #50 merge `cf81786079a28bc950da2495496f82d6a143dd12`).
-- Implemented a static per-node-ID persistence queue shared by all `FileSystem` instances. `save()` still captures its snapshot immediately; `delete(nodeID)` uses the same queue. Existing record format, DB version and synchronous in-memory behavior are unchanged.
-- Added `tests/e2e/filesystem-save-ordering.spec.js` for cross-instance save ordering and deletion. **IMPLEMENTED — UNVERIFIED** until browser regression passes.
-- Boundary: same-realm ordering only. Cross-tab/worker logical invocation order is not guaranteed and remains deferred; no cross-context coordination API was added.
-- Next: inspect diff, run focused and full browser regression, correct any failures, then update evidence and merge after successful validation.
+- PR #50 merged: `cf81786079a28bc950da2495496f82d6a143dd12` added `H2KIndexedDB.withTransactionStores()` and browser tests for atomic multi-store commit/abort and duplicate-store validation. Full browser regression passed in Actions run #483.
+- PR #51 merged: `3e8e3210721177be12e35045b930e36381abed5e` added same-realm per-node-ID ordering for `FileSystem.save()` and `FileSystem.delete()`. Full browser regression passed in Actions run #487. This prevents stale same-realm writes from distinct instances overwriting newer snapshots.
+- Boundary: this queue does not coordinate separate tabs/workers/realms. No cross-context ordering guarantee has been added.
+- Neither PR changes DB version 2, filesystem record shape, or production content persistence. The multi-store helper remains unused by production code.
