@@ -17,7 +17,7 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 - [ ] Verify email generation, login, inbox/sent interactions and persistence; recent commit history includes "email still broken" and "readmail indicator", so email deserves focused regression testing.
 - [ ] Verify audio startup and user-provided URL behavior, including browser autoplay restrictions and failure handling.
 
-- [ ] Verify rejected background saves from terminal commands and routine filesystem logging are caught and reported. The M1 branch now routes these paths through a shared diagnostic handler; Playwright injects a failure through the real command dispatcher and checks recovery.
+- [ ] Verify rejected background saves from terminal commands, filesystem logging, email read/delete operations and nuclear-state saves are caught and reported. The M1 branch routes identified fire-and-forget save call sites through a shared diagnostic handler. Playwright injects a failure through the real command dispatcher and checks recovery; the latest call-site audit still needs a full regression run, and each individual path is not independently failure-injected.
 
 ## P1 — Resolve known integration and usability debt
 
