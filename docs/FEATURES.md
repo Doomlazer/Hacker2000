@@ -92,7 +92,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Key/value array storage | Implemented (source) | `ArrayStorage` |
 | Per-node filesystem persistence | Implemented (source) | `FileSystem.save/load` |
 | Save/load of world and player state | Implemented (source) | `saveAllArrays()`, `loadAllArrays()` |
-| Persistence reliability | Automated regression verified; manual validation pending | M1 Playwright regression #52464050008 covers filesystem/world-state reloads, atomic world-array rollback, and representative failure reporting/recovery. Owner-run normal-browser fresh-world/resume checks remain outstanding; the README's historical warning and destructive reset workaround still need review. |
+| Persistence reliability | M1 acceptance paths automated-VERIFIED | Actions #233 covers filesystem/world-state reloads, email-provider data, exact brute-job checkpoint restoration, terminal transcript ordering, direct mailbox access, atomic world-array rollback, and representative failure reporting/recovery. Owner deferred human repetition of filesystem persistence tests. Broader normal-browser interaction/startup smoke checks remain outside the automated evidence. |
 | Migration/backup/import/export | Not established | No supported user-facing workflow confirmed by this audit |
 
 ## Important audit findings
@@ -111,3 +111,8 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 - Actions run [#52464050008](https://github.com/Doomlazer/Hacker2000/actions/runs/52464050008) passed on the self-hosted `win11-arm-h2k` runner.
 - Verified automation includes authentication, terminal file create/write/delete, filesystem and email-provider persistence across real reloads, world/player/map/DNS/game-clock/nuclear-state snapshots, atomic world-array batch rollback, representative save-failure reporting/recovery, keyboard-only intro dismissal, active brute-job restoration/continuation, and terminal transcript restoration before the welcome-back line.
 - This is automated regression evidence, not full manual validation of every listed feature. Owner-run fresh-world/resume and ordinary UI interaction checks remain pending.
+
+
+## M1 milestone verification — Actions #233
+
+The agreed M1 persistence acceptance paths are **automated-VERIFIED** by [Actions #233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786), tested at `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae` on self-hosted `win11-arm-h2k`. The regression covers local/remote filesystem mutations across real reloads, email-provider mailbox data, DNS/player/world state, game-clock continuity, exact brute-force checkpoint restoration, terminal transcript restoration before the resume announcement, direct player mailbox access, representative save-failure recovery, and atomic world-array rollback. Human repetition of filesystem persistence tests is explicitly deferred by the owner. This does not claim universal durability or manual verification of every UI feature.
