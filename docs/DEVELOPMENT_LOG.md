@@ -213,3 +213,11 @@
 - **Scope:** MAP RESET now restores zoom 5; SCAN uses deterministic country-scoped discovery batches and aggregated SCAN REG; SU switches the effective session account with Unix-like root/non-root authentication; SSH session identity is tracked per hop; simulated key generation, authorized-key installation, explicit-user public-key authentication and method-specific logs are implemented.
 - **Verification:** MAP RESET/SCAN passed in Actions #415; SU/session and the SSH key workflow passed in #462; final exact-username public-key matching and full browser suite passed in #466. Post-merge main verification passed in Actions [run #467](https://github.com/Doomlazer/Hacker2000/actions/runs/52619706733) on merge commit `2d1183f73701e8fc060a8800dd38103ae5ba9786`.
 - **Limitations:** SSH key identities are a lightweight in-game simulation, not RSA or a real SSH protocol. No real networking or save-schema change was introduced.
+
+
+## Broader accuracy audit — startup failure presentation (2026-12-29)
+
+- **Status:** **SOURCE-AUDITED; OWNER UX DECISION DEFERRED.**
+- `init()` catches world-check, saved-world resume, fresh-world cleanup and fresh-world initialization errors. It records structured startup events only in test mode and writes the error to `console.error`; failing branches return without scheduling `frame()`, so the player receives a blank/inert canvas rather than an actionable explanation.
+- Existing E2E coverage verifies selected failure diagnostics (`world-check-failed` and fresh-world cleanup failure) and several world-initialization rejection boundaries. It does not assert a player-visible failure/recovery state.
+- A minimal failure display with phase, safe error summary and retry/reload guidance could improve recoverability without deleting saves. This is a player-visible startup UI decision; it is recorded in ROADMAP.md and is not implemented pending owner direction.
