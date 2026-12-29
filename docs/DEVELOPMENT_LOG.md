@@ -800,3 +800,11 @@ Historical entries remain chronological, but when a later investigation corrects
 - Five isolated failure paths are covered: filesystem generation, filesystem persistence, DNS filesystem save, email population and email-provider filesystem save. The harness restores patched globals; synthetic fixtures reuse the existing fresh-world boot.
 - Compatibility preserved: startup phase order, batch size/concurrency, random-call sequence, generated data, filesystem/persistence formats and classic-script globals. No gameplay/visual/schema/network changes.
 - Limitation: no retry or recovery UI was added; the central handler records and logs fatal fresh-world startup failure.
+
+
+## 2026-12-29 — Saved-world resume failure diagnostics
+
+- **PR / merge:** [PR #30 — Add saved-world resume failure diagnostics](https://github.com/Doomlazer/Hacker2000/pull/30), squash merge `cf4cf59432e20c5a3ac5478fbf5aceb9a5fd6cb6`.
+- **Implementation:** Added a dedicated catch boundary around `loadAllArrays()` in `init()`. Rejected saved-world restoration records `resume-startup-failed` with the originating error message and logs the original error. Successful resume phase markers and restoration order remain unchanged.
+- **Compatibility:** diagnostics only; no retry/recovery UI, persistence schema, gameplay, visual, or network changes.
+- **Verification:** **AUTOMATED-VERIFIED.** Full Playwright browser regression passed on self-hosted runner in Actions [#349](https://github.com/Doomlazer/Hacker2000/actions/runs/52583029251). The existing authentication end-to-end test exercises a real save/reload and verifies filesystem restoration and the welcome-back sequence. No dedicated injected resume-failure probe was added in this PR.
