@@ -1,3 +1,15 @@
+# Current pickup — verify complete DELETEALL persistence wipe (2026-12-29)
+
+- **Owner clarification:** DELETEALL must be verified as a complete saved-game wipe, not merely a brute-job cleanup. The required persisted scope is the entire IndexedDB database: both `arrays` and `filesystems` object stores.
+- **Implementation:** `8c02b1d` stops/drains brute checkpoint writes before database deletion and clears active in-memory brute jobs. Fresh-world startup also deletes an orphaned `bruteJobs` key.
+- **Expanded regression:** `83266cf` invokes the real `DELETEALL` command, verifies `indexedDB.databases()` no longer lists `VirtualFileSystemDB` before reload, then starts a new world and asserts the arrays store contains exactly the ten expected fresh-world records (no extra keys such as `bruteJobs`) and the filesystems store contains exactly one fresh record per generated node. It also asserts no brute windows are restored.
+- **Earlier run:** Actions [#236](https://github.com/Doomlazer/Hacker2000/actions/runs/52478433587) passed the narrower brute-only regression at the prior test revision; it does **not** verify the full wipe and is superseded.
+- **Current verification:** Actions [#237](https://github.com/Doomlazer/Hacker2000/actions/runs/52478723113) is in progress for `83266cf`. Per owner instruction, do not poll; wait for owner to report completion.
+- **Status:** IMPLEMENTED — UNVERIFIED pending #237. Do not call DELETEALL fully verified until the full-database deletion and fresh-world store assertions pass.
+- **Branch:** `maintenance/m1-test-harness`; PR #1 open and unmerged; `main` untouched. No merge without explicit owner approval.
+
+---
+
 # Current pickup — DELETEALL brute-checkpoint cleanup (2026-12-29)
 
 - **User-reported regression:** starting a new game, creating two brute-force windows, then refreshing restored two windows from the prior game.
