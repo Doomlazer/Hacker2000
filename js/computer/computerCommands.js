@@ -299,16 +299,16 @@ Mal90 Operations Manual
 
         MAL [COMMAND] - Mal90's terminal shell provides MAL to execute commands locally while connected over SSH. Example: MAL FULLSCREEN
 
-        DIAL[PHONENUMBER] - Call a phone number in the simulation.
+        DIAL [PHONENUMBER] - Call a phone number in the simulation. A phone number is required.
 
         HANGUP - Disconnect active phone call
         
 
         HACKING & CRACKING
 
-        SCAN - Connects to 100 random IP address. If the IP address is valid and is assigned to the Map selected country, add the ip to SCAN QUEUE.
+        SCAN - Samples 100 existing simulated nodes. Undiscovered, non-nuked nodes in the selected map country are marked discovered and added to SCAN QUEUE. This does not establish network connections.
 
-        SCAN REG - Opens a text window listing the registration information tied to each IP address in the SCAN QUEUE. Each request requires a $1 database access fee plus the $10 monthly subscription. Well it would if their security wasn't garbage. all requests are now free from this terminal
+        SCAN REG - Displays registration information for matching nodes in SCAN QUEUE. Current behavior overwrites the terminal output for each match, so only the last matching record remains visible.
         
         BRUTE [USERNAME]@[IP] - Attempt to brute force crack the user account by cycling through the built-in 10k word password table (TNKS2 D4taL00v3r). Cracked accounts are automatically added 2 the cached SSH authentications so that SSH [IP] will now auto authenicate with the previously cracked credentials. If a match isn't found after trying all 10k passwords it cycles them again, but adding the cycle count number to the end of the password.
         

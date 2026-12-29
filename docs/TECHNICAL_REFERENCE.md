@@ -66,12 +66,12 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `MAL [COMMAND]` | Run a command locally while connected remotely |
 | `DIAL [number]` | Place a simulated phone call |
 | `HANGUP` | End simulated phone call |
-| `SCAN` | Scan random IPs for nodes in selected country |
-| `SCAN REG` | Display registration data for queued scan results |
+| `SCAN` | Sample 100 existing node records; mark undiscovered, non-nuked nodes in the selected country as discovered and add their IPs to the scan queue; does not connect to hosts |
+| `SCAN REG` | Iterate queued IPs and call `regCommand()` for each match; terminal output is overwritten on each match, leaving only the last matching record visible |
 | `BRUTE [USER]@[IP]` | Attempt simulated password cracking |
 | `BRUTE SCAN` | Run brute attempts against scan queue |
 | `BRUTE QUIT` | Stop brute operation |
-| `SU` | Attempt privilege escalation |
+| `SU [account id]` | Experimental terminal-window admin-list mutation only; does not alter account or filesystem permissions |
 | `MAIL` | Open email client |
 | `DECK` / `DECK LOCK` / `DECK QUIT` | Solitaire controls |
 | `MS [size]` / `MS QUIT` | Minesweeper controls |

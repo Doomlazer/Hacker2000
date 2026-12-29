@@ -46,7 +46,7 @@ Command availability can depend on which virtual computer you are using and whic
 | `MAP ZOOM [level]` | Changes map zoom |
 | `MAP RESET` | Resets map settings |
 | `SCAN` | Scans for simulated nodes in the selected country |
-| `SCAN REG` | Displays registration details for queued scan results |
+| `SCAN REG` | Displays registration details for matching queued nodes; current output is overwritten per match, so only the last matching record remains visible |
 | `DNSLOOKUP [domain]` | Looks up a domain using simulated DNS |
 | `SSH [IP]` | Connects to a simulated computer |
 | `SSH [USER@IP]` | Attempts a connection using a specified account |
@@ -78,7 +78,7 @@ SSH sessions can be chained through intermediate computers. Each `EXIT` disconne
 | `BRUTE [USER]@[IP]` | Starts a simulated password-cracking attempt |
 | `BRUTE SCAN` | Runs attempts against queued scan results |
 | `BRUTE QUIT` | Stops a brute-force operation |
-| `SU` | Attempts privilege escalation |
+| `SU [account id]` | Experimental: changes an in-memory admin list on the current terminal window; it does not grant account or filesystem privileges |
 | `MAL [COMMAND]` | Runs a command in the player's local computer context while connected remotely |
 
 These are fictional game mechanics and do not perform attacks against real systems.
@@ -88,7 +88,7 @@ These are fictional game mechanics and do not perform attacks against real syste
 | Command | What it does |
 |---|---|
 | `MAIL` | Opens the email client |
-| `DIAL [number]` | Places a simulated phone call |
+| `DIAL number` | Places a simulated phone call; provide a number |
 | `HANGUP` | Ends a simulated call |
 | `AUDIO [URL]` | Opens audio playback; a supplied URL may stream external audio |
 | `SPEAK [path]` | Uses speech output / reads text aloud |

@@ -53,7 +53,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | BRUTE and BRUTE SCAN | Implemented (source) | `brutecCommand()`, brute window and password dataset |
 | Proxy/node routing visualization | Implemented (source) | Proxy stack and connection drawing routines |
 | Log cleaning | Implemented (source) | `doCleanLogs()` in active frame loop |
-| SU privilege escalation | Partial / uncertain | Command exists; source comment says "might need work" |
+| SU privilege escalation | Not implemented as real privilege escalation; experimental UI-local list mutation only | `suCommand()` only changes `win.admins` on the terminal window; no account or filesystem permission model reads this list. Source comments say the command is not really used and may need testing/removal |
 | Network behavior against real computers | Not a feature | README explicitly says the simulated SSH environment is local and fictional |
 
 ## Simulated computers and content
