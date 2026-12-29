@@ -19,6 +19,7 @@ index.html
        ├─ users.js / audio.js
        ├─ computer/
        │    ├─ computerCommands.js
+       │    ├─ mapCommands.js
        │    ├─ computerGeneration.js
        │    ├─ computerUtils.js
        │    ├─ mailWindow.js
@@ -61,7 +62,7 @@ The source relies heavily on shared global variables and functions. Script order
 | Computer runtime behavior | `js/computer/computerUtils.js` | Attach nodes and manage general interactive windows, brute-force behavior and other live computer interactions |
 | Player mail window runtime | `js/computer/mailWindow.js` | Attach the player mailbox filesystem, load Inbox/Sent data and construct the player mail window |
 | Filesystem and persistence | `js/computer/filesystemDB.js` | Virtual file/folder model, access rules, IndexedDB filesystem storage |
-| Command shell | `js/computer/computerCommands.js` | Command parsing, command availability, command implementations |
+| Command shell | `js/computer/computerCommands.js`, `js/computer/filesystemCommands.js`, `js/computer/mapCommands.js` | Command parsing/dispatch and grouped filesystem and map/discovery command handlers |
 | Email and phone content | `js/computer/emailGenerator.js`, `phoneGenerator.js`, `logging.js` | Procedural content and event logs |
 | Audio | `js/audio.js` | DTMF synthesis, audio source playback, playlist progression |
 | Side games | `js/cards.js`, `js/mineSweeper.js` | Solitaire and Minesweeper |
@@ -153,3 +154,10 @@ Player mailbox setup and window construction are owned by `js/computer/mailWindo
 ## Filesystem command boundary
 
 Filesystem operations and directory navigation are owned by `js/computer/filesystemCommands.js`: `getFileCommandTarget()`, `touchCommand()`, `writeCommand()`, `deleteFileCommand()`, `readCommand()`, `cdCommand()`, `lsCommand()` and `pwdCommand()`. The module is loaded immediately after `computerCommands.js`; its functions remain classic-script globals used by the unchanged command dispatcher. This extraction preserves path resolution, permission checks, command output, and filesystem persistence calls. No filesystem data format or gameplay behavior is intentionally changed.
+
+
+## Map and network-discovery commands
+
+The `MAP`, `SCAN` and `REG` terminal handlers are grouped in `js/computer/mapCommands.js`. `computerCommands.js` retains the command parser, command availability check and switch dispatcher; its existing calls resolve the same global handler names. The new classic script is loaded immediately after `computerCommands.js` and before the filesystem command module.
+
+These handlers intentionally continue to use the existing shared runtime contract: player map preferences and selected country, the `cities`/`nodes`/`locations` datasets, map-render progress globals, marker canvas/context, and `getRandInt()`. The map renderer and input controller remain the owners of drawing and interaction; this extraction changes source ownership only. Command behavior, random scan selection, discovery state, registration output and persisted player fields are not intentionally changed.
