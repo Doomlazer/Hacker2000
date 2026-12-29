@@ -2,7 +2,11 @@ const { test, expect } = require("@playwright/test");
 
 test("local and remote file commands persist creation, contents, and deletion", async ({ page }) => {
     const pageErrors = [];
+    const consoleErrors = [];
+    const failedRequests = [];
     page.on("pageerror", error => pageErrors.push(error.message));
+    page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
+    page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
 
     await page.goto("/?testMode=1");
     await page.waitForFunction(
@@ -10,6 +14,13 @@ test("local and remote file commands persist creation, contents, and deletion", 
         null,
         { timeout: 280000 }
     );
+
+    const diagnostics = await page.evaluate(() => ({
+        commandHandlerType: typeof window.commandHandler,
+        scripts: Array.from(document.scripts, script => ({ src: script.src, type: script.type })),
+        commandScriptPresent: Array.from(document.scripts).some(script => script.src.endsWith("/js/computer/computerCommands.js"))
+    }));
+    console.log("H2K browser diagnostics:", JSON.stringify({ diagnostics, pageErrors, consoleErrors, failedRequests }));
 
     const credentials = await page.evaluate(() => window.__H2K_TEST__.credentials);
     expect(credentials.local.username).toBe("qa-local");
