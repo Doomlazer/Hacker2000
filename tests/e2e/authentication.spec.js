@@ -226,7 +226,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     const localPath = await page.evaluate(() => window.__H2K_TEST__.getFilesystemProbePath(0));
     const remotePath = await page.evaluate(() => window.__H2K_TEST__.getFilesystemProbePath(3));
     const missingFilePath = localPath.replace(/QA-PERSISTENCE-TEST\.txt$/, "missing.txt");
-    const missingParentPath = localPath.replace(/QA-PERSISTENCE-TEST\.txt$/, "missing-parent\\\\probe.txt");
+    const missingParentPath = localPath.replace(/QA-PERSISTENCE-TEST\.txt$/, "missing-parent\\probe.txt");
 
     progress("Checking filesystem navigation commands and their error paths");
     const pwdAtRoot = await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "PWD"));
