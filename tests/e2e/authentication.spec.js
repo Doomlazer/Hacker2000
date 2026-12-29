@@ -429,7 +429,26 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     await page.reload();
     await waitForGameReady("Fresh game after DELETEALL");
     const freshGamePersistence = await page.evaluate(async () => {
-        const db = await ArrayStorage.openDatabase();
+        const databaseNamesBeforeInspection = await indexedDB.databases();
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open("VirtualFileSystemDB");
+            const timeout = setTimeout(() => reject(new Error(
+                "Timed out opening fresh-world database. Known databases: " +
+                JSON.stringify(databaseNamesBeforeInspection)
+            )), 15000);
+            request.onblocked = () => {
+                clearTimeout(timeout);
+                reject(new Error("Fresh-world database open was blocked by another connection."));
+            };
+            request.onerror = () => {
+                clearTimeout(timeout);
+                reject(request.error || new Error("Fresh-world database open failed."));
+            };
+            request.onsuccess = () => {
+                clearTimeout(timeout);
+                resolve(request.result);
+            };
+        });
         try {
             return await new Promise((resolve, reject) => {
                 const transaction = db.transaction(["arrays", "filesystems"], "readonly");
@@ -439,16 +458,29 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                 const filesystemKeysRequest = filesystemsStore.getAllKeys();
                 const arraysCountRequest = arraysStore.count();
                 const filesystemsCountRequest = filesystemsStore.count();
-                transaction.oncomplete = () => resolve({
-                    arraysKeys: arraysKeysRequest.result,
-                    filesystemKeys: filesystemsKeysRequest.result,
-                    arraysCount: arraysCountRequest.result,
-                    filesystemsCount: filesystemsCountRequest.result,
-                    expectedFilesystemCount: nodes.length,
-                    windowCount: player.bruteWindow.length
-                });
-                transaction.onerror = () => reject(transaction.error);
-                transaction.onabort = () => reject(transaction.error || new Error("Fresh-world persistence inspection aborted."));
+                const timeout = setTimeout(() => reject(new Error(
+                    "Timed out inspecting fresh-world stores. Database version: " + db.version +
+                    "; stores: " + JSON.stringify(Array.from(db.objectStoreNames))
+                )), 15000);
+                transaction.oncomplete = () => {
+                    clearTimeout(timeout);
+                    resolve({
+                        arraysKeys: arraysKeysRequest.result,
+                        filesystemKeys: filesystemKeysRequest.result,
+                        arraysCount: arraysCountRequest.result,
+                        filesystemsCount: filesystemsCountRequest.result,
+                        expectedFilesystemCount: nodes.length,
+                        windowCount: player.bruteWindow.length
+                    });
+                };
+                transaction.onerror = () => {
+                    clearTimeout(timeout);
+                    reject(transaction.error);
+                };
+                transaction.onabort = () => {
+                    clearTimeout(timeout);
+                    reject(transaction.error || new Error("Fresh-world persistence inspection aborted."));
+                };
             });
         } finally {
             db.close();
