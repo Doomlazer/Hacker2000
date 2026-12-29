@@ -1,3 +1,18 @@
+# Current pickup — M1 brute checkpoint and direct mailbox verified (2026-12-28)
+
+- **Code/test HEAD:** `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae` on `maintenance/m1-test-harness`.
+- **VERIFIED:** Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) completed successfully on self-hosted `win11-arm-h2k`; one Playwright regression passed in 59.6 seconds.
+- **Brute-force checkpoint:** regression captured the persisted checkpoint before reload and verified the restored password index and loop count exactly before advancing the job. Owner accepts up to roughly one second of repeated work after reload; restarting from the beginning is not acceptable.
+- **Direct mailbox:** normal `MAIL` terminal command opened the player's assigned mailbox without credential prompts; provider, host, Inbox and Sent were asserted.
+- **Regression:** local/remote filesystem changes and deletion, email probe, DNS/world state, game clock, terminal transcript, save-failure recovery and atomic rollback all passed across actual reloads.
+- **Filesystem verification boundary:** covered filesystem persistence is automated-VERIFIED; human repetition is explicitly deferred by owner. Do not imply universal durability or human verification.
+- **Known deferred issue:** user reports clicking inside the email body unexpectedly changes the current email selection. Record as OBSERVED / USER-REPORTED; do not overhaul mail UI during M1 unless it blocks acceptance.
+- **Next M1 work:** review remaining P0 acceptance gaps and distinguish true blockers from explicitly deferred/manual-only coverage. User's manual file-persistence retest remains deferred. Keep the email-body selection issue for follow-up.
+- **Branch:** `maintenance/m1-test-harness`; PR #1 remains open and unmerged; `main` untouched. Do not merge without explicit owner approval.
+- **Release cleanup gate:** retain temporary QA accounts, credentials, `?testMode=1`, `window.__H2K_TEST__`, and Playwright scaffolding until agreed validation is complete; remove before release or player-registration implementation.
+
+---
+
 # Current pickup — brute-force and mail access follow-up (2026-12-28)
 
 - **Latest code/test HEAD:** `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae` on `maintenance/m1-test-harness`.
