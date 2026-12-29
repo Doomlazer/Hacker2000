@@ -74,3 +74,9 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 
 
 - [x] Add QA-only startup timing instrumentation to distinguish browser navigation/assets, fresh-world filesystem generation and writes, email population, and saved-world filesystem restoration. Analyze the next reported Actions run before considering performance changes.
+
+
+### M1 startup timing findings
+
+- [x] Instrument QA startup and resume phases. The first diagnostic run shows fresh-world initialization spends about 69.1 seconds generating and persisting 9,986 filesystems; JSON loading is under a second and email population/persistence is about 0.9 seconds. Resume restores 10,000 filesystems in about 9.2 seconds after array loading.
+- [ ] After the persistence regression passes with its corrected baseline, profile filesystem generation CPU cost and IndexedDB write cost independently before selecting an optimization. Do not weaken persistence checks or replace real reloads with mocks.
