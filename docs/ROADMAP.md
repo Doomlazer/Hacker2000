@@ -68,7 +68,8 @@ These are candidate design topics, not confirmed commitments:
 ## Immediate next work
 
 - **PR #25 — AUTOMATED-VERIFIED and MERGED:** network session and telephone handlers `sshCommand()`, `hangupCommand()` and `dialCommand()` now live in `js/computer/networkCommands.js`; classic-script loading and global command names are preserved. The complete Playwright regression passed in Actions [#52574947682](https://github.com/Doomlazer/Hacker2000/actions/runs/52574947682) on self-hosted `win11-arm-h2k`; PR #25 was squash-merged as `4d1ea4c65416f5054c2ba49ab05dd6d61c6eed2f`.
-- Next, audit the remaining security/bruteforce responsibilities and their dependencies/test coverage before defining the next cohesive behavior-preserving extraction. Preserve established gameplay and classic-script integration.
+- **Required network regression gap:** add an explicit chained-SSH Playwright test: connect player → intermediate computer → third computer; verify active terminal/session context and stack at each hop; disconnect one hop and verify restoration of the intermediate session. Extend coverage to save/reload only if the current persistence model is expected to retain that session state. This is an existing gameplay capability and must not be removed or flattened by refactoring. **Not yet implemented or verified.**
+- Continue the foundation audit at the current authentication/network boundary; preserve established gameplay and classic-script integration.
 
 ## Priority policy
 
