@@ -453,7 +453,66 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(suProbe.rootCanWriteRootFile).toBe(true);
     expect(suProbe.nodeStack).toEqual([0]);
 
-    progress("Checking simulated SSH key generation, installation, and public-key login");\n    const sshKeyProbe = await page.evaluate(async () => {\n        const win = cast[0];\n        const remote = nodes[3];\n        const localPrivatePath = "C:\\Users\\root\\.ssh\\id_rsa";\n        const localPublicPath = "C:\\Users\\root\\.ssh\\id_rsa.pub";\n        const targetUsername = remote.accounts[1].user;\n        const targetPassword = remote.accounts[1].pwd;\n        const run = async commandText => {\n            const previousLineCount = win.displayLines.length;\n            win.inputStr = commandText;\n            await commandHandler(win);\n            const activeNode = nodes[player.nodeStack[player.nodeStack.length - 1]];\n            if (activeNode?.fileSystem?._savePromise) await activeNode.fileSystem._savePromise;\n            return win.displayLines.slice(previousLineCount).join("\\n");\n        };\n        const keygenOutput = await run("SSH-KEYGEN");\n        const privateContent = nodes[0].fileSystem.readFile(localPrivatePath, 0);\n        const publicContent = nodes[0].fileSystem.readFile(localPublicPath, 0);\n        const pair = JSON.parse(privateContent);\n        const copyPrompt = await run("SSH-COPY-ID " + targetUsername + "@" + remote.ip_address);\n        const copyPrompted = player.askedForPwd;\n        const copyOutput = await run(targetPassword);\n        const authorizedPath = "C:\\Users\\" + targetUsername + "\\.ssh\\authorized_keys";\n        const authorizedContent = remote.fileSystem.readFile(authorizedPath, 0);\n        await run("EXIT");\n        const keyLoginOutput = await run("SSH " + remote.ip_address);\n        const keyLogin = {\n            accountIndex: player.authAccountIndex,\n            stack: player.nodeStack.slice(),\n            logContainsPublicKey: remote.fileSystem.readFile(remote.logFile, 0).includes("using publickey")\n        };\n        await run("EXIT");\n        return {\n            keygenOutput,\n            privateFileCreated: privateContent !== "File not found",\n            publicFileMatchesPrivate: publicContent.trim() === pair.publicLine,\n            copyPrompt,\n            copyPrompted,\n            copyOutput,\n            authorizedKeyInstalled: authorizedContent.includes(pair.publicLine),\n            fingerprint: pair.fingerprint,\n            keyLoginOutput,\n            keyLogin,\n            finalStack: player.nodeStack.slice()\n        };\n    });\n    expect(sshKeyProbe.keygenOutput).toContain("Your identification has been saved");\n    expect(sshKeyProbe.privateFileCreated).toBe(true);\n    expect(sshKeyProbe.publicFileMatchesPrivate).toBe(true);\n    expect(sshKeyProbe.copyPrompt).toContain("Enter password to install the SSH public key");\n    expect(sshKeyProbe.copyPrompted).toBe(true);\n    expect(sshKeyProbe.copyOutput).toContain("Number of key(s) added: 1");\n    expect(sshKeyProbe.authorizedKeyInstalled).toBe(true);\n    expect(sshKeyProbe.keyLoginOutput).toContain("authenticated using SSH public key");\n    expect(sshKeyProbe.keyLogin.accountIndex).toBe(1);\n    expect(sshKeyProbe.keyLogin.stack).toEqual([0, 3]);\n    expect(sshKeyProbe.keyLogin.logContainsPublicKey).toBe(true);\n    expect(sshKeyProbe.finalStack).toEqual([0]);\n    progress("Authenticating to remote computer");
+    progress("Checking simulated SSH key generation, installation, and public-key login");
+    const sshKeyProbe = await page.evaluate(async () => {
+        const win = cast[0];
+        const remote = nodes[3];
+        const localPrivatePath = "C:\\Users\\root\\.ssh\\id_rsa";
+        const localPublicPath = "C:\\Users\\root\\.ssh\\id_rsa.pub";
+        const targetUsername = remote.accounts[1].user;
+        const targetPassword = remote.accounts[1].pwd;
+        const run = async commandText => {
+            const previousLineCount = win.displayLines.length;
+            win.inputStr = commandText;
+            await commandHandler(win);
+            const activeNode = nodes[player.nodeStack[player.nodeStack.length - 1]];
+            if (activeNode?.fileSystem?._savePromise) await activeNode.fileSystem._savePromise;
+            return win.displayLines.slice(previousLineCount).join("\\n");
+        };
+        const keygenOutput = await run("SSH-KEYGEN");
+        const privateContent = nodes[0].fileSystem.readFile(localPrivatePath, 0);
+        const publicContent = nodes[0].fileSystem.readFile(localPublicPath, 0);
+        const pair = JSON.parse(privateContent);
+        const copyPrompt = await run("SSH-COPY-ID " + targetUsername + "@" + remote.ip_address);
+        const copyPrompted = player.askedForPwd;
+        const copyOutput = await run(targetPassword);
+        const authorizedPath = "C:\\Users\\" + targetUsername + "\\.ssh\\authorized_keys";
+        const authorizedContent = remote.fileSystem.readFile(authorizedPath, 0);
+        await run("EXIT");
+        const keyLoginOutput = await run("SSH " + remote.ip_address);
+        const keyLogin = {
+            accountIndex: player.authAccountIndex,
+            stack: player.nodeStack.slice(),
+            logContainsPublicKey: remote.fileSystem.readFile(remote.logFile, 0).includes("using publickey")
+        };
+        await run("EXIT");
+        return {
+            keygenOutput,
+            privateFileCreated: privateContent !== "File not found",
+            publicFileMatchesPrivate: publicContent.trim() === pair.publicLine,
+            copyPrompt,
+            copyPrompted,
+            copyOutput,
+            authorizedKeyInstalled: authorizedContent.includes(pair.publicLine),
+            fingerprint: pair.fingerprint,
+            keyLoginOutput,
+            keyLogin,
+            finalStack: player.nodeStack.slice()
+        };
+    });
+    expect(sshKeyProbe.keygenOutput).toContain("Your identification has been saved");
+    expect(sshKeyProbe.privateFileCreated).toBe(true);
+    expect(sshKeyProbe.publicFileMatchesPrivate).toBe(true);
+    expect(sshKeyProbe.copyPrompt).toContain("Enter password to install the SSH public key");
+    expect(sshKeyProbe.copyPrompted).toBe(true);
+    expect(sshKeyProbe.copyOutput).toContain("Number of key(s) added: 1");
+    expect(sshKeyProbe.authorizedKeyInstalled).toBe(true);
+    expect(sshKeyProbe.keyLoginOutput).toContain("authenticated using SSH public key");
+    expect(sshKeyProbe.keyLogin.accountIndex).toBe(1);
+    expect(sshKeyProbe.keyLogin.stack).toEqual([0, 3]);
+    expect(sshKeyProbe.keyLogin.logContainsPublicKey).toBe(true);
+    expect(sshKeyProbe.finalStack).toEqual([0]);
+    progress("Authenticating to remote computer");
     const remoteLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(3));
     expect(remoteLogin.authenticated).toBe(true);
     expect(remoteLogin.accountIndex).toBe(1);
