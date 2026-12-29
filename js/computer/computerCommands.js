@@ -306,9 +306,9 @@ Mal90 Operations Manual
 
         HACKING & CRACKING
 
-        SCAN - Samples 100 existing simulated nodes. Undiscovered, non-nuked nodes in the selected map country are marked discovered and added to SCAN QUEUE. This does not establish network connections.
+        SCAN - Scans up to 100 undiscovered, non-nuked hosts in the selected country and reports simulated open services. Hosts are added to SCAN QUEUE; repeat SCAN to continue. No network connections are made.
 
-        SCAN REG - Displays registration information for matching nodes in SCAN QUEUE. Current behavior overwrites the terminal output for each match, so only the last matching record remains visible.
+        SCAN REG - Displays registration details for all hosts currently in SCAN QUEUE.
         
         BRUTE [USERNAME]@[IP] - Attempt to brute force crack the user account by cycling through the built-in 10k word password table (TNKS2 D4taL00v3r). Cracked accounts are automatically added 2 the cached SSH authentications so that SSH [IP] will now auto authenicate with the previously cracked credentials. If a match isn't found after trying all 10k passwords it cycles them again, but adding the cycle count number to the end of the password.
         
