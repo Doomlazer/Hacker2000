@@ -808,3 +808,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Implementation:** Added a dedicated catch boundary around `loadAllArrays()` in `init()`. Rejected saved-world restoration records `resume-startup-failed` with the originating error message and logs the original error. Successful resume phase markers and restoration order remain unchanged.
 - **Compatibility:** diagnostics only; no retry/recovery UI, persistence schema, gameplay, visual, or network changes.
 - **Verification:** **AUTOMATED-VERIFIED.** Full Playwright browser regression passed on self-hosted runner in Actions [#349](https://github.com/Doomlazer/Hacker2000/actions/runs/52583029251). The existing authentication end-to-end test exercises a real save/reload and verifies filesystem restoration and the welcome-back sequence. No dedicated injected resume-failure probe was added in this PR.
+
+
+## 2026-12-29 — Remaining startup persistence failure boundaries — VERIFIED / MERGED
+
+- **PR / merge:** [PR #31 — Cover remaining startup persistence failure boundaries](https://github.com/Doomlazer/Hacker2000/pull/31), squash merge `0e7a7746376c0f9066c57ccf6fb5bbf8b44d1f81`.
+- **Implementation:** Added failure boundaries around `ArrayStorage.exists("cities")` and fresh-world `ArrayStorage.delete("bruteJobs")` in `init()`. The first records `world-check-failed`; the second records `fresh-world-startup-failed`. Both retain the originating error message and log the error.
+- **Regression:** Added `verifyStartupPersistenceFailureBoundaries()` to the QA harness. It injects both errors through the real `init()` path, asserts both diagnostic markers/messages, and restores patched methods. The test reuses the already initialized world and does not run another 10,000-node generation.
+- **Verification:** **AUTOMATED-VERIFIED.** Full Playwright browser regression passed on self-hosted Windows x64 runner `win11-arm-h2k`, Actions [#354](https://github.com/Doomlazer/Hacker2000/actions/runs/52584596632), tested head `afdb8a969ffc859664ecc20d78be3501a829d29a`. The Playwright job and all steps succeeded.
+- **Compatibility:** Successful startup order and existing persistence behavior remain unchanged. No retry/recovery UI, schema, gameplay, visual or network changes.
+- **Lifecycle result:** Together with PR #29 (fresh-world generation/map/email failures) and PR #30 (saved-world restore failures), the saved-world existence check, fresh-world cleanup, fresh-world initialization and saved-world restore each have explicit diagnostic boundaries. Failure paths remain fatal/incomplete-startup; no recovery mechanism is claimed.
