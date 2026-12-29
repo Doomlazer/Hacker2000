@@ -358,6 +358,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             phoneMessage: player.phoneMessage,
             setText: terminal.setText,
             setProxyText: terminal.setProxyText,
+            node: terminal.node,
             spawnProxyWin,
             logSSH,
             attachNode,
@@ -416,6 +417,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.phoneMessage = originals.phoneMessage;
             terminal.setText = originals.setText;
             terminal.setProxyText = originals.setProxyText;
+            terminal.node = originals.node;
             spawnProxyWin = originals.spawnProxyWin;
             logSSH = originals.logSSH;
             attachNode = originals.attachNode;
