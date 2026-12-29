@@ -1,14 +1,14 @@
-# Current pickup — foundation restructuring (2026-12-29)
+# Current pickup — foundation restructuring (2026-12-29, end of session)
 
 ## Repository state
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `80de80e46c58c088bddb36789d0c18c96bf05b0b` (PR #19 handoff/roadmap refresh; application code includes verified PR #16).
-- **Latest verified full regression:** Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935), successful on self-hosted `win11-arm-h2k`; Playwright passed for PR #16 filesystem command extraction.
-- **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation; PR #15 mail-window runtime; PR #16 filesystem command handlers.
-- **Current work branch:** `refactor/extract-map-discovery-commands`; MAP/SCAN/REG handlers are extracted and browser regression coverage is implemented, awaiting CI verification.
-- **Latest completed batch:** PR #16 filesystem handlers are merged and automated-verified. Current batch moves `mapCommand()`, `scanCommand()` and `regCommand()` into `js/computer/mapCommands.js`; status is IMPLEMENTED — UNVERIFIED pending the browser regression.
+- **Current main HEAD:** `37b5d301c837acf82286103b743c26125aa3aae7` (PR #20 map/discovery command extraction merge).
+- **Latest verified full regression:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948), successful on self-hosted `win11-arm-h2k`; Playwright passed for PR #20 map/discovery command extraction.
+- **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation; PR #15 mail-window runtime; PR #16 filesystem command handlers; PR #20 map/discovery command handlers.
+- **Current work branch:** none; the session is at a clean stopping point after PR #20 merged.
+- **Latest completed batch:** PR #20 map/discovery handlers are merged and automated-verified. `mapCommand()`, `scanCommand()` and `regCommand()` now live in `js/computer/mapCommands.js`.
 - **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), MERGED.
 - **Merge commit:** `02c8a4e999a33659a85fc13055170516733382ed`.
 - **Verification status:** AUTOMATED-VERIFIED for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on `win11-arm-h2k`; the Playwright job and browser regression step passed. No application-code changes followed the tested revision in PR #10.
@@ -61,15 +61,19 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 - `getFileCommandTarget()`, `touchCommand()`, `writeCommand()`, `deleteFileCommand()`, `readCommand()`, `cdCommand()`, `lsCommand()` and `pwdCommand()` live in `js/computer/filesystemCommands.js`. Existing command names, dispatcher integration, path resolution, permissions, output and persistence calls are preserved.
 - The Playwright scenario now covers PWD/CD/LS navigation and invalid path/file targets. Existing successful filesystem persistence and save-failure coverage remains.
 
-## Current work — map and network-discovery command extraction
+## Latest completed work — map and network-discovery command extraction
 
-- **Branch:** `refactor/extract-map-discovery-commands`, based on main `80de80e46c58c088bddb36789d0c18c96bf05b0b`.
-- Moved `mapCommand()`, `scanCommand()` and `regCommand()` into `js/computer/mapCommands.js`; the command dispatcher and existing global function names remain unchanged.
-- Added the module as a classic script immediately after `computerCommands.js`.
-- Extended the Playwright fresh-world scenario to cover map toggles, centering/reset/zoom, deterministic SCAN discovery and SCAN REG output.
-- **Status: IMPLEMENTED — UNVERIFIED.** Actions must pass before merge. The extraction retains shared map/player/world globals; rendering and input ownership remain in their existing modules.
+- **PR:** [#20](https://github.com/Doomlazer/Hacker2000/pull/20), merged at `37b5d301c837acf82286103b743c26125aa3aae7`.
+- **Tested code revision:** `511ec66cf37aeeb336eb73f8250c82fdd83d49aa`.
+- Moved `mapCommand()`, `scanCommand()` and `regCommand()` into `js/computer/mapCommands.js`; dispatcher/global interfaces and classic-script integration are unchanged.
+- Playwright coverage includes map toggles, centering/reset/zoom, deterministic SCAN discovery and SCAN REG output.
+- **Verification:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948) passed on `win11-arm-h2k`. Status: AUTOMATED-VERIFIED and MERGED.
+- Function bodies were source-compared and moved unchanged. Existing map/player/world globals and rendering/input ownership remain as before.
 
 ## Next recommended work
+
+At the next session, re-audit the remaining computer/runtime responsibilities and select the next cohesive, behavior-preserving extraction. Candidate groups include network session commands (`sshCommand()`, `hangupCommand()`, `dialCommand()`) or a cohesive security/bruteforce group; inspect dependencies and current tests before choosing. Do not begin implementation until the next batch is scoped. No further code work was started after PR #20 merge.
+
 
 After this batch is verified and merged, continue auditing computer/runtime responsibility boundaries. Preserve existing command semantics and visual behavior; raise meaningful design or scope tradeoffs before implementation.
 
