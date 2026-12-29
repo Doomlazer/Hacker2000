@@ -54,3 +54,14 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Automation:** Updated the Playwright regression to authenticate through SSH, issue the three terminal commands on local node 0 and remote node 3, reload and verify file contents, delete both files through `DEL`, then reload again and verify both files are absent.
 - **Verification:** Implementation committed; automated workflow result pending. Do not consider this milestone passed until the self-hosted Windows runner completes the Playwright test.
 - **Release cleanup requirement:** QA accounts, test-mode bridge/credentials, Playwright QA scaffolding and related temporary documentation must still be removed before release or player registration.
+
+
+## 2026-12-28 — QA terminal output capture correction
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Starting commit:** `31c1bf67d1311060cf8f202f6d651cd01ee1b1f0`
+- **Goal:** Remove a test-harness false failure so the filesystem regression can exercise real terminal commands.
+- **Finding:** `aniRect.setText()` appends terminal output to `win.displayLines`; `win.text` contains the window's original text and is not the current terminal transcript. The previous test bridge returned `win.text`, so the test compared the welcome banner instead of the `TOUCH` command response.
+- **Change:** `runTerminalCommand()` now snapshots the display-line count before command dispatch and returns only the newly appended lines after the filesystem save promise resolves. No game command behavior, filesystem implementation, persistence schema, or reload sequence was changed.
+- **Verification:** Awaiting a new GitHub Actions run on the self-hosted Windows runner. The previous run `52447388479` is not evidence of a filesystem failure; its output assertion read the wrong property. Filesystem creation/content/deletion persistence remains unverified.
+- **Next step:** Run the full Playwright flow, including both reloads. Diagnose the next actual failing assertion if any; update this log and the handoff with the run URL, runner, timing, and exact outcome.
