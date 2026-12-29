@@ -802,7 +802,7 @@ function installDevelopmentTestBridge() {
             const authenticated =
                 !player.askedForName &&
                 !player.askedForPwd &&
-                node.compromisedAccounts.includes(1);
+                (node.compromisedAccounts.includes(1) || node.lastAuthAccount === 1);
             const accountIndex = node.lastAuthAccount;
             const compromisedAccounts = [...node.compromisedAccounts];
 
