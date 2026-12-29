@@ -336,6 +336,13 @@ function installDevelopmentTestBridge() {
                 recovered: true
             };
         },
+        setDnsServersForPersistenceProbe(servers) {
+            if (!Array.isArray(servers) || servers.length === 0) {
+                throw new Error("DNS persistence probe requires a non-empty server list.");
+            }
+            DNSServers = [...servers];
+            return [...DNSServers];
+        },
         getWorldStatePersistenceProbe() {
             return {
                 player: {
