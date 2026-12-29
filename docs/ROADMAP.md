@@ -100,3 +100,11 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 - **VERIFIED:** active brute-force work resumes and advances after reload; the complete existing persistence/save-failure suite also passed.
 - **Evidence:** [Actions #52466063471](https://github.com/Doomlazer/Hacker2000/actions/runs/52466063471), success on `win11-arm-h2k`, tested HEAD `cd40aad704b4f00940df998855ccca3c51ea934e`, one Playwright test passed in 1.8 minutes.
 - **Still outstanding:** owner-run manual fresh-world/resume and normal-browser smoke checks. Do not merge until explicitly authorized. QA accounts and harness remain temporary and must be removed before release/player registration.
+
+
+### Startup input during world generation/loading — IMPLEMENTED, awaiting verification
+
+- **User-reported behavior:** Enter pressed during fresh-world generation could dismiss the intro before the game became interactive, making the intro appear to be skipped when startup completed.
+- **Change on the maintenance branch:** doKeyDown() now discards all keyboard events while H2K_GAME_READY is false. It does not buffer or replay them. The paste handler applies the same startup gate. The gate opens on the first game frame, after fresh-world generation/email setup or saved-world restoration has scheduled the game loop.
+- **Regression added:** Playwright forces the startup state, dispatches Enter and an ordinary character key, and asserts the intro, terminal input, and transcript remain unchanged. It then verifies the existing post-startup intro-dismissal behavior still consumes the key.
+- **Status:** IMPLEMENTED — UNVERIFIED pending the next Actions run. This does not change mouse/title-screen behavior or intro dismissal after startup.
