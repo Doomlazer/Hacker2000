@@ -1059,7 +1059,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             path => window.__H2K_TEST__.runTerminalCommand(3, "READ " + path),
             remotePath
         );
-        expect(remoteRead.output).toContain(remoteUpdatedContent);
+        expect(remoteRead.output).toContain("Opening...");
+        expect(remoteRead.readerOutput).toContain(remoteUpdatedContent);
     }
 
     for (const nodeId of [0, 3]) {
