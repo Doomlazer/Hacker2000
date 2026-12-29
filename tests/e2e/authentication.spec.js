@@ -281,6 +281,14 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(arraySaveFailureResult.errorMessage).toBe("H2K injected array-storage open failure");
     expect(arraySaveFailureResult.recovered).toBe(true);
 
+    progress("Verifying an aborted multi-record world save leaves the previous snapshot intact");
+    const arrayBatchAtomicityResult = await page.evaluate(
+        () => window.__H2K_TEST__.verifyArraySaveBatchAtomicity()
+    );
+    expect(arrayBatchAtomicityResult.rejected).toBe(true);
+    expect(arrayBatchAtomicityResult.putCount).toBe(2);
+    expect(arrayBatchAtomicityResult.unchanged).toBe(true);
+
     progress("Verifying command-triggered background save failures are reported and recover");
     const commandSaveFailureResult = await page.evaluate(
         () => window.__H2K_TEST__.verifyCommandSaveFailureHandling()
