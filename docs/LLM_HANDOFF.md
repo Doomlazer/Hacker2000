@@ -1,12 +1,12 @@
 ## Current M1 persistence status — 2026-12-29
 
-### Background save rejection handling — implementation awaiting CI
+### Background save rejection handling — follow-up call-site audit awaiting CI
 - Added `handleBackgroundPersistence()` in `js/main.js`. It catches rejected background save promises and logs a contextual `[Hacker2000]` error; QA mode also retains structured diagnostics.
 - Routed `commandHandler()` world-state saves, brute-force authentication-log saves and `doCleanLogs()` filesystem saves through the helper.
-- Playwright injects an ArrayStorage open failure while invoking the actual `help` command through `commandHandler()`, checks the captured diagnostic and verifies a later awaited world save succeeds.
-- Existing direct FileSystem/ArrayStorage failure probes remain in place. Separate injected-failure execution of the brute-force and log-maintenance paths is not yet covered.
+- Follow-up audit routed TOUCH/WRITE/DEL saves, SSH connect/disconnect logs, failed-authentication logs, email deletion/read-state saves and nuclear-state saves through the same helper. SSH connect/disconnect now persist both filesystems they mutate; failed-authentication logs now explicitly save their filesystem.
+- Playwright injects an ArrayStorage open failure while invoking the actual `help` command through `commandHandler()`, checks the captured diagnostic and verifies a later awaited world save succeeds. Existing direct FileSystem/ArrayStorage failure probes remain. Individual failure injection for every newly routed call site is not yet covered.
+- Prior passing run #94 tested the shared-handler implementation before this follow-up call-site audit. The next full Actions run must verify these additional changes.
 - No schema, retry policy, command semantics or visible save UI changes.
-- Do not claim this iteration passes until the owner reports the Actions run result.
 
 - **Branch:** `maintenance/m1-test-harness`
 - **Base commit before this iteration:** `d7955013fc17aff492eb59e884e7beead2c7d620`.
