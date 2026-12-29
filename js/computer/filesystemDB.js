@@ -238,6 +238,110 @@ class H2KContentRepository {
     }
 
     /**
+     * Validate and defensively copy a stored immutable-content record.
+     * The digest is metadata for identity/deduplication, not authentication.
+     */
+    static validateRecord(record, expectedContentId = null) {
+        if (!record || typeof record !== "object" ||
+            record.recordVersion !== H2KContentRepository.RECORD_VERSION) {
+            throw new Error("Unsupported or malformed content record version.");
+        }
+        if (typeof record.contentId !== "string" || record.contentId.length === 0 ||
+            (expectedContentId !== null && record.contentId !== expectedContentId)) {
+            throw new Error("Content record identity does not match its reference.");
+        }
+        if (record.encoding !== "utf8" && record.encoding !== "bytes") {
+            throw new Error("Content record has an unsupported encoding.");
+        }
+
+        let payload;
+        let actualByteLength;
+        if (record.encoding === "utf8") {
+            if (typeof record.payload !== "string") {
+                throw new Error("UTF-8 content record payload is malformed.");
+            }
+            payload = record.payload;
+            actualByteLength = new TextEncoder().encode(payload).byteLength;
+        } else {
+            if (!(record.payload instanceof Uint8Array)) {
+                throw new Error("Binary content record payload is malformed.");
+            }
+            payload = new Uint8Array(record.payload);
+            actualByteLength = payload.byteLength;
+        }
+
+        if (!Number.isSafeInteger(record.byteLength) ||
+            record.byteLength < 0 || record.byteLength !== actualByteLength) {
+            throw new Error("Content record byte length does not match its payload.");
+        }
+        const hasHash = record.hash !== null && record.hash !== undefined;
+        const hasAlgorithm = record.hashAlgorithm !== null && record.hashAlgorithm !== undefined;
+        if (hasHash !== hasAlgorithm ||
+            (hasHash && (typeof record.hash !== "string" || record.hash.length === 0 ||
+                         typeof record.hashAlgorithm !== "string" || record.hashAlgorithm.length === 0))) {
+            throw new Error("Content record digest metadata is malformed.");
+        }
+
+        return {
+            contentId: record.contentId,
+            recordVersion: record.recordVersion,
+            encoding: record.encoding,
+            payload,
+            byteLength: actualByteLength,
+            hashAlgorithm: hasAlgorithm ? record.hashAlgorithm : null,
+            hash: hasHash ? record.hash : null
+        };
+    }
+
+    /**
+     * Read one content record from an active transaction's request callback
+     * chain. Missing or malformed references are explicit errors.
+     */
+    static readPrepared(store, contentId, onResolved, onError) {
+        if (!store || typeof store.get !== "function") {
+            throw new TypeError("A content object store is required.");
+        }
+        if (typeof contentId !== "string" || contentId.length === 0 ||
+            typeof onResolved !== "function" || typeof onError !== "function") {
+            throw new TypeError("A content ID and read callbacks are required.");
+        }
+
+        try {
+            const request = store.get(contentId);
+            request.onerror = () => onError(request.error || new Error("Content lookup failed."));
+            request.onsuccess = () => {
+                try {
+                    if (request.result === undefined) {
+                        throw new Error("Content record not found: " + contentId);
+                    }
+                    onResolved(H2KContentRepository.validateRecord(request.result, contentId));
+                } catch (error) {
+                    onError(error);
+                }
+            };
+        } catch (error) {
+            onError(error);
+        }
+    }
+
+    /**
+     * Materialize a validated immutable payload into a runtime file entry.
+     * Entry metadata remains local; only its content property is hydrated.
+     */
+    static hydrateEntry(entry, record) {
+        if (!entry || typeof entry !== "object" ||
+            typeof entry.contentId !== "string" || entry.contentId.length === 0) {
+            throw new TypeError("A filesystem entry with a contentId is required.");
+        }
+        const validated = H2KContentRepository.validateRecord(record, entry.contentId);
+        return Object.assign({}, entry, {
+            content: validated.encoding === "bytes"
+                ? new Uint8Array(validated.payload)
+                : validated.payload
+        });
+    }
+
+    /**
      * Resolve or insert a prepared record without awaiting inside the
      * IndexedDB transaction. Must be called while the transaction is active.
      * Result is delivered through onResolved; errors abort through onError.

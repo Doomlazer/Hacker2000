@@ -1,3 +1,9 @@
+## 2026-12-29 — isolated shared-content read and hydration primitives
+
+**Status: IMPLEMENTED — AUTOMATED VERIFICATION PENDING.** On branch `feature/shared-content-read-hydration`, extended `H2KContentRepository` with record validation, callback-based IndexedDB lookup and runtime file-entry hydration. Validation checks record version, content identity, encoding, payload type, byte length and digest-metadata consistency. Missing or malformed records reject explicitly. Hydration preserves local entry metadata and clones binary payloads so one runtime entry cannot mutate the stored payload or another entry's content.
+
+Added focused E2E coverage for UTF-8/binary round trips, multiple entries hydrating independently from one immutable record, binary mutation isolation, missing references, unsupported record versions and byte-length mismatch. This remains isolated: no production object store, database version, filesystem serialization, save/load integration or migration change. Full browser verification is pending the PR Actions run.
+
 
 ## Shared-content persistence and mutation design checkpoint (2026-12-29)
 

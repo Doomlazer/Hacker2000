@@ -6,14 +6,14 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Shared file-content repository and format-aware files — accepted architecture direction
 
-- **Status:** DESIGN PROPOSED — source audit and detailed persistence/mutation contract documented; no runtime/schema implementation yet.
+- **Status:** DESIGN PROPOSED — source audit and detailed persistence/mutation contract documented; isolated repository primitives are implemented, with browser verification in progress. No production schema or filesystem integration.
 - Current file objects embed complete string content inside each per-computer filesystem tree. Each filesystem is persisted separately, so repeated payloads are serialized repeatedly. No shared content repository, content-addressed references, binary representation or magic-number format registry exists today.
 - Target: store unique immutable content once in a shared local IndexedDB repository; keep per-computer filesystem entries independent and lightweight, with separate ownership, permissions, paths and attributes. Use immutable common content plus copy-on-write scoped to one file entry on one computer: editing an entry on computer A must leave every other entry (including matching paths on computer B and other references on A) attached to the original content. File metadata and namespace remain per-computer; this is not a shared writable filesystem.
 - Add format identification from defined magic/header bytes and a registry of safe inspectors (text, structured formats, generic binary/hex, simulated executable/bytecode). Filename extensions may assist presentation but must not be trusted as format or executable identity.
 - Commands must use trusted canonical executable identities mapped to internal handlers. Their simulated bytecode is inspectable but need not reproduce the JavaScript implementation. Copying a command file remains allowed and must not install/authorize it. Command availability is limited to the player's terminal-installed command set, including during remote sessions.
 - Stage 1: **PARTIALLY COMPLETE** — source audit and fresh-world exact-content profile completed in headed Edge E2E #479. The profile found 14,297 duplicate UTF-8 payload bytes out of 15,565,381 total; command files account for 10,363,588 bytes across 179,765 entries and 34 command names. One canonical payload per command name would reduce command payload strings by an estimated 10,360,090 bytes before reference overhead. IndexedDB physical usage and mutation/deletion/quota paths remain to be profiled.
 - Stage 2: **DESIGN PROPOSED** — logical content/file-entry/runtime record separation, collision-safe content identity, snapshot preparation, multi-store atomic save pipeline, synchronous hydration, complete mutation integration boundary, conservative GC and migration gates are documented in ARCHITECTURE.md. Exact schema field names, digest fallback, load memory strategy and GC transaction sizing remain implementation decisions. Prove copy-on-write isolation across computers and across multiple references on one computer.
-- Stage 3: implement isolated content repository primitives and focused tests without changing DB_VERSION or production save format; then add the compatibility adapter/migration with legacy string-file reads, save preservation and rollback tests.
+- Stage 3: **PARTIALLY COMPLETE** — isolated payload preparation, collision-safe insertion, record lookup/validation and runtime hydration primitives are implemented with focused E2E tests on a feature branch. Keep DB_VERSION and production save format unchanged. Next, verify the tests, then design/test atomic prepared batches before the compatibility adapter/migration.
 - Stage 4: migrate generated and player-created files to references; measure storage and load/save impact.
 - Stage 5: add format registry and safe inspection; migrate command representations to canonical verified executable identities.
 - Stage 6: add ordinary file-copy support if still absent, then SCP using simulated SSH authorization and chained-hop routing.
@@ -59,4 +59,11 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 - **IMPLEMENTED — AUTOMATED-VERIFIED:** added payload preparation and collision-safe immutable record insertion helpers, plus focused Playwright tests. The test database is temporary and separate from the production schema.
 - No production store creation, database version bump, filesystem serialization change or save/load integration.
-- Full Playwright regression passed in Actions [run #491](https://github.com/Doomlazer/Hacker2000/actions/runs/52634517795). Next gate: implement read/hydration primitives and lifecycle tests before migration or production integration.
+- Full Playwright regression passed in Actions [run #491](https://github.com/Doomlazer/Hacker2000/actions/runs/52634517795). Next gate: verify the read/hydration tests in the full browser regression, then design/test prepared atomic batches. No migration or production integration yet.
+
+
+### Shared content — read and hydration primitives
+
+- **IMPLEMENTED — AUTOMATED VERIFICATION PENDING:** added content record validation, callback-based IndexedDB lookup, and runtime file-entry hydration with defensive binary copies.
+- Missing/malformed references fail explicitly; hydration preserves each entry's independent metadata while materializing its own content value.
+- Focused tests cover UTF-8/binary reads, shared-reference metadata isolation, binary mutation isolation, missing IDs, unsupported versions and byte-length mismatch. No production schema/store/version/save/load changes.

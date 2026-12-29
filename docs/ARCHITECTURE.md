@@ -326,3 +326,14 @@ This inventory is not necessarily exhaustive of indirect/dynamic callers; repeat
 - Tests use a temporary test-only IndexedDB database/store. No production object store, database version, filesystem record format, save/load behavior or runtime mutation path changed.
 
 The helpers are a first primitive, not yet a complete content repository lifecycle: there is no read/hydration API, migration, reference tracking, garbage collection or filesystem integration. The full Playwright browser regression suite passed in GitHub Actions [run #491](https://github.com/Doomlazer/Hacker2000/actions/runs/52634517795), on PR head `a64ea04d108cff96377371af77a11043bf87c337`.
+
+ 
+## Content lookup and runtime hydration primitives — IMPLEMENTED / UNVERIFIED
+
+The isolated `H2KContentRepository` now includes `validateRecord()`, `readPrepared()` and `hydrateEntry()` in addition to payload preparation and insertion.
+
+- `readPrepared(store, contentId, onResolved, onError)` uses an IndexedDB request callback chain; it does not await while a transaction is active. Missing IDs and malformed records are explicit errors.
+- `validateRecord()` checks record version, exact content identity, encoding, payload type, byte length and digest-metadata consistency. It returns a defensive copy of binary payloads. Digest metadata remains a deduplication identity aid, not an authenticity/security check.
+- `hydrateEntry(entry, record)` requires the entry's content ID to match the validated record and returns a new runtime entry with its local metadata preserved and `content` materialized. Binary content is cloned again so mutating one hydrated entry cannot mutate the repository record or another entry. This keeps the intended synchronous runtime `file.content` contract.
+- Focused browser tests cover UTF-8 and binary reads, two independently hydrated entries referencing one immutable record, binary mutation isolation, missing references, unsupported record versions and byte-length mismatch.
+- These are still isolated primitives. No production `contents` store, database-version change, filesystem serialization, save/load integration or migration has been introduced. Automated verification is pending the PR browser run.
