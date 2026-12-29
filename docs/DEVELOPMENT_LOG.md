@@ -1,4 +1,14 @@
 
+## Shared-content persistence and mutation design checkpoint (2026-12-29)
+
+- **Status:** DESIGN PROPOSED; documentation only. No runtime, database-version, store-layout or save-format changes.
+- Documented the separation between immutable shared payload records, per-computer mutable filesystem entries and hydrated synchronous runtime file objects.
+- Specified collision-safe content identity, pre-transaction payload preparation, atomic content-plus-filesystem commits, synchronous load hydration, conservative mark-and-sweep, migration/rollback gates and the full mutation integration boundary.
+- Reinforced copy-on-write: an edit changes only the selected entry's content reference. Other computers and other entries sharing the original payload remain unchanged. Delete, rename and metadata changes are local filesystem operations.
+- Preserved the existing `file.size` string-length behavior for the initial compatibility phase while requiring a separate true byte length for stored content.
+- Next implementation boundary: isolated repository primitives and focused tests only; no DB version bump or production format migration until transaction, collision, isolation and failure tests pass.
+
+
 
 ## PR #36 — verify remote filesystem reads after SSH reconnects (2026-12-29)
 
