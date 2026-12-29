@@ -166,3 +166,12 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - Fixed the test by capturing its world-state baseline after QA authentication and terminal file operations, just before saving and reloading. No game behavior or persistence code changed.
 - This correction is committed on `maintenance/m1-test-harness`; the regression needs another run. Continue waiting for the owner to report Actions completion; do not poll.
 - Do not optimize first-world generation yet. Preserve correctness and profile generation versus IndexedDB write costs independently before proposing changes. Keep both full reloads and readiness checks.
+ 
+
+## 2026-12-28 — Intro click and empty terminal input fix
+
+- Current branch: `maintenance/m1-test-harness`.
+- Mouse-click dismissal now consumes the click by returning immediately from `doMouseDown()` after clearing `player.intro`.
+- Terminal Enter ignores whitespace-only input, preventing a blank command from reaching `commandHandler()` and producing `SYNTAX ERROR: No command`. Non-empty commands are unchanged.
+- Playwright now includes a focused regression assertion for both behaviors in addition to the existing authentication, filesystem, email, world-state, and reload checks.
+- Await the owner's report of the Actions result; do not poll. Manual title-screen confirmation in the user's normal browser remains useful.
