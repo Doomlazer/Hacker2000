@@ -86,10 +86,10 @@ The in-game manual is the player-facing command guide. This table is a source-le
 - Database: `VirtualFileSystemDB`
 - Current declared schema version: `2`
 - Object stores: `arrays`, `filesystems`
-- Array values are stored as JSON strings under named keys.
+- Array values are stored as JSON strings under named keys. Global world snapshots are written through `ArrayStorage.saveMany()` as one readwrite transaction on the `arrays` store; individual `ArrayStorage.save()` calls remain available for one-record writes.
 - Filesystems are saved/loaded by node ID through `FileSystem`.
 - Main save keys include `map`, `locations`, `passwords`, `cities`, `nodes`, `emailProviders`, DNS state, `gUsers` and `nukes`.
-- Player data is stored within `gUsers` alongside game timer and selected window text/voice data.
+- Player data is stored within `gUsers` alongside game timer and selected window text/voice data. Several serialized player fields reference live UI windows; the saved-world loader only recreates the main terminal and explicitly resets proxy/mail references. Other child-window fields have unresolved reload semantics (see the M1 handoff); do not assume they are restored correctly or safe to clear.
 - New-world filesystem generation runs in batches of 50.
 - The README's recovery command `indexedDB.deleteDatabase("VirtualFileSystemDB")` and in-game `DELETEALL` erase local save data.
 
@@ -124,3 +124,12 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 - The test-only `window.__H2K_TEST__` bridge exists only when test mode is explicitly enabled and drives the normal SSH/command-handler login path.
 - **Release cleanup requirement:** remove test-mode account injection, the test bridge, credentials, Playwright scaffolding and QA documentation before release or before implementing player registration. These accounts are temporary and must never become normal game content.
 - The Playwright authentication/reload test passed in GitHub Actions run `52427073806` on Ubuntu 24.04 / Chromium 141. It covers the local and remote QA account login paths and re-authentication after save/reload. Broader filesystem, email, failed-login and full gameplay regression coverage remains outstanding.
+
+
+### M1 atomic-save boundary
+
+- `saveAllArrays()` commits the ten existing world-array records in one transaction on the `arrays` object store using `ArrayStorage.saveMany()`.
+- Serialization is completed before opening the transaction; a serialization failure therefore writes none of the batch.
+- An IndexedDB transaction abort rolls back all writes in that batch.
+- This does **not** make per-computer filesystem records atomic with the world-array snapshot. Filesystem records are stored separately in the `filesystems` object store and retain their per-instance save queue.
+- Runtime verification status is tracked in `docs/ROADMAP.md` and `docs/LLM_HANDOFF.md`; implementation alone is not proof.
