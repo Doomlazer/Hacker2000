@@ -263,7 +263,7 @@ Mal90 Operations Manual
         
         CD [path or folder] - Change Directory. Paths in MalOS do not need to include C:\\ and default to the PWD. Use CD .. to move up one level.
         
-        EXIT - Close the last network connection on proxy node stack. Note that Mal90 itself should be closed by closing your browser. If EXIT is run with no network connections, Mal90 will automatically reopen it's terminal window.
+        EXIT - Disconnect the most recent SSH hop. If no remote SSH hop is active, EXIT closes the terminal window. Close the browser to exit the game.
 
         TOUCH [path] - Create an empty file. Does not overwrite existing files.
 
