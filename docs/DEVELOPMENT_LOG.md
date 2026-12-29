@@ -662,3 +662,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Result:** six procedural generation functions now live in `js/computer/computerGeneration.js`; `computerUtils.js` remains focused on interactive/runtime behavior. Existing global names, classic-script integration, generation algorithms and data formats are preserved.
 - **Next:** inspect the merged computer/runtime subsystem boundaries and plan the next cohesive, behavior-preserving architecture batch.
 - **Process clarification:** routine engineering refactors that stay within agreed scope are owned end-to-end by the assistant, including PR merging after successful validation. Owner input remains required before significant gameplay, visual, project-direction or material scope changes.
+
+
+## 2026-12-29 — Extract computer window factories
+
+- **Branch:** `refactor/extract-computer-window-factories`; based on `main` at `473110943c11c5ef105102a84e0334697058f2e9`.
+- **Scope:** move the existing reader, card, audio, proxy, mail, brute-force, clock and Minesweeper window constructors, along with the mail-window filesystem attachment/loading helpers, from `js/computer/computerUtils.js` into `js/computer/computerWindowFactories.js`.
+- **Integration:** load the new classic script after `computerGeneration.js` and before command/runtime consumers. Keep all existing global function names and function bodies; no module conversion or call-site API change.
+- **Remaining runtime ownership:** `computerUtils.js` retains `attachNode()`, `doBrute()`, `doCleanLogs()` and `setWindowPri()`.
+- **Regression evidence planned:** run the existing Playwright browser regression on the self-hosted runner. Its authentication/persistence scenario directly calls `spawnBruteWin()`; broader game startup and persistence flows exercise the existing window and mailbox call paths.
+- **Status:** IMPLEMENTED — UNVERIFIED until the branch's browser regression completes.
