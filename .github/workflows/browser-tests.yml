@@ -13,10 +13,11 @@ on:
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
+  # Validate when a PR is first opened/reopened. Subsequent same-repository
+  # branch updates are handled by the push trigger above, whose path filter
+  # evaluates only the newly pushed commits (not the PR's entire accumulated diff).
   pull_request:
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
+    types: [opened, reopened]
 
 jobs:
   playwright:
