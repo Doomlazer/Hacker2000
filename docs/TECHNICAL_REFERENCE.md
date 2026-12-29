@@ -120,4 +120,4 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 - Add `?testMode=1` to a fresh game URL to create temporary QA accounts on node 0 and node 3. Credentials are displayed in the game terminal and documented in the test README.
 - The test-only `window.__H2K_TEST__` bridge exists only when test mode is explicitly enabled and drives the normal SSH/command-handler login path.
 - **Release cleanup requirement:** remove test-mode account injection, the test bridge, credentials, Playwright scaffolding and QA documentation before release or before implementing player registration. These accounts are temporary and must never become normal game content.
-- Browser tests have been added but have not yet been run against a real browser in this implementation session. Treat them as unverified until a local run is recorded.
+- The Playwright authentication/reload test passed in GitHub Actions run `52427073806` on Ubuntu 24.04 / Chromium 141. It covers the local and remote QA account login paths and re-authentication after save/reload. Broader filesystem, email, failed-login and full gameplay regression coverage remains outstanding.
