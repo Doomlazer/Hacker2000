@@ -88,3 +88,13 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Scope preserved:** No game runtime behavior, filesystem implementation, persistence schema, QA login path, or reload/assertion sequence changed.
 - **Verification:** A new full Playwright run is triggered by this commit. Awaiting its result; do not mark the workflow green until the new run completes successfully.
 - **Next:** Inspect the complete run logs, record final status and timing, and resolve any further failure within the approved M1 test scope. Keep both reloads intact.
+
+
+## 2026-12-28 — M1 filesystem persistence regression passed (Actions run #47)
+
+- **Branch/commit tested:** `maintenance/m1-test-harness` at `c4e2c97500c9067f735e5d0966300df32bf4a73f`.
+- **Run:** [GitHub Actions #47](https://github.com/Doomlazer/Hacker2000/actions/runs/52449206402); completed successfully on the self-hosted Windows runner.
+- **Verification:** The full Playwright browser regression passed. It authenticated the temporary local and remote QA accounts, created and wrote files through the in-game `TOUCH` and `WRITE` commands on nodes 0 and 3, reloaded and verified both files and contents, deleted both through `DEL`, reloaded again and verified both files absent. The final page-error assertion also passed after it was corrected to inspect each error object's `.message`; only the exact known headless-Chromium `WebGL unavailable` error is excluded, while other page errors remain failures.
+- **Reload policy:** Both reloads remain in the test and are essential to the persistence proof.
+- **Scope:** This establishes the covered local/remote file create, content-write, delete and reload-persistence paths. It does not by itself complete every M1 acceptance criterion: email mutation persistence and detectable failed/incomplete-save behavior still need separate verification.
+- **Next:** Extend M1 coverage to the remaining agreed persistence criteria, without changing the DB schema or removing the reload checks. Keep the temporary QA-account/test-harness removal gate in force before release or player-registration work.
