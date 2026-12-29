@@ -313,3 +313,12 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - **Risk to investigate:** several async phases are started without being returned/awaited by their caller, leaving filesystem-generation and email-population failures outside a consistent startup error boundary. This is not yet a confirmed runtime defect.
 - **Compatibility constraints:** preserve the 9,986-location / 10,000-node distinction, index alignment, phase order, random-call consumption, batch size/concurrency, filesystem contents and persistence formats.
 - **Next test task:** extend the existing fresh-world QA probe and Playwright scenario to assert both dataset counts/index boundaries and exercise startup phase failure propagation. Reuse the existing fresh-world boot; do not add another expensive boot. No implementation refactor is authorized by this source audit alone.
+
+
+## 2026-12-29 — World initialization contract coverage — VERIFIED / MERGED
+
+- **PR #28:** [Lock world initialization contracts](https://github.com/Doomlazer/Hacker2000/pull/28), squash merge `71085702157a3a33f1e8e1d64b50027665cfd813`.
+- Full Playwright regression passed in [Actions #336](https://github.com/Doomlazer/Hacker2000/actions/runs/52579472483) against tested head `34d8d016f9b41f3c6fee51989c4fb895064d6e61` on the self-hosted Windows x64 runner.
+- Existing fresh-world scenario now asserts 10,000 nodes / 9,986 locations / 14 difference and the ordered startup phase transitions through first frame. Existing expensive boot reused.
+- Test-only instrumentation/assertions; no production behavior, gameplay, visuals, persistence schema or generated content changed.
+- **Next:** add focused startup error-boundary tests for filesystem generation/persistence, DNS filesystem save, and email population/provider persistence. The detached async transitions remain source-audited risk only; do not describe them as a confirmed runtime defect or change orchestration without test evidence.
