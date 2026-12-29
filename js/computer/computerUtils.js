@@ -879,7 +879,7 @@ function doCleanLogs() {
                 j = j.join('\n');
             }
             fs.writeFile("C:\\System\\logs\\logs.txt", j, 0);
-            fs.save();
+            handleBackgroundPersistence(fs.save(), "Log maintenance");
         }
     }
     player.cleanSegment += chunk;
