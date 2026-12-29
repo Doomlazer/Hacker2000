@@ -4,7 +4,7 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `37b5d301c837acf82286103b743c26125aa3aae7` (PR #20 map/discovery command extraction merge).
+- **Current main HEAD:** `310e0652633dcf9a9b2917e090fe9a22acd5377a` (PR #21 documentation-only handoff/roadmap/development-log refresh after PR #20).
 - **Latest verified full regression:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948), successful on self-hosted `win11-arm-h2k`; Playwright passed for PR #20 map/discovery command extraction.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation; PR #15 mail-window runtime; PR #16 filesystem command handlers; PR #20 map/discovery command handlers.
 - **Current work branch:** none; the session is at a clean stopping point after PR #20 merged.
