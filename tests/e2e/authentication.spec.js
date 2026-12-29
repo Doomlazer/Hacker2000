@@ -76,11 +76,6 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         return original;
     });
 
-    progress("Capturing player, map, DNS, and nuclear state before reload");
-    const worldStateBefore = await page.evaluate(
-        () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
-    );
-
     progress("Checking player email provider mailbox data");
     const emailBefore = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
     expect(emailBefore.password).toBe(emailBefore.expectedPassword);
@@ -138,6 +133,11 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         );
         expect(write.output).toContain("File updated");
     }
+
+    progress("Capturing player, map, DNS, and nuclear state after QA actions");
+    const worldStateBefore = await page.evaluate(
+        () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
+    );
 
     progress("Capturing game-clock time before save/reload");
     const gameClockBeforeReload = await page.evaluate(
