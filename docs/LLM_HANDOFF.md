@@ -4,14 +4,11 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `cebb2c66cfe20b1b31012a768f22f763516303ec` (PR #7 — world persistence orchestration extraction).
-- **Latest verified full regression:** Actions [#256](https://github.com/Doomlazer/Hacker2000/actions/runs/52486223570), successful on self-hosted `win11-arm-h2k`; Playwright job completed successfully for PR #7 code head `eaf8a61e8b370659f288d841f0e7597e8cde1524`.
-- **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary (Actions #250 passed); PR #7 world persistence orchestration extraction (Actions #256 passed).
-- **Current work branch:** `refactor/separate-world-initialization`
-- **Implementation code HEAD:** `e2d9a9ce6d6d73cb4120309051818056392f7093` (subsequent commits update project documentation; see PR #8 for the live branch tip).
-- **Current work:** extract fresh-world data loading/generation, map setup, filesystem/email population into `js/world/worldInitialization.js`; extract temporary QA account setup and `window.__H2K_TEST__` bridge into `js/testing/developmentTestHarness.js`. `main.js` retains global runtime state, startup entry, and frame loop. `index.html` loads both modules as classic scripts after their dependencies.
-- **Verification status:** AUTOMATED-VERIFIED. Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) completed successfully on `win11-arm-h2k`; the Playwright browser regression step passed for the PR code revision. Source boundaries and script order were also inspected. PR #8 remains open and requires owner approval before merge.
-- **Pull request:** [#8 — Separate world initialization and development QA harness](https://github.com/Doomlazer/Hacker2000/pull/8), OPEN. Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) completed successfully on `win11-arm-h2k`; the Playwright regression passed for the PR code revision. Later branch commits update documentation only. PR #8 remains open pending owner merge approval.
+- **Current main HEAD:** `51e47fb808a13199483667505175f8b7fe2c2ec7` (PR #8 — world initialization and development QA harness extraction).
+- **Latest verified full regression:** Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578), successful on self-hosted `win11-arm-h2k`; the Playwright browser regression step passed for the PR code revision.
+- **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary (Actions #250 passed); PR #7 world persistence orchestration extraction (Actions #256 passed); PR #8 world initialization and development QA harness extraction (Actions #262 passed).
+- **Current work:** no implementation PR is awaiting merge. The next planned batch is to extract the cohesive virtual-computer generation cluster from `js/computer/computerUtils.js` into `js/computer/computerGeneration.js`, preserving classic-script globals, generation order and random-number consumption.
+- **PR #8:** [Separate world initialization and development QA harness](https://github.com/Doomlazer/Hacker2000/pull/8) — CLOSED / MERGED at `51e47fb808a13199483667505175f8b7fe2c2ec7`. Its tested application-code revision was `e2d9a9ce6d6d73cb4120309051818056392f7093`; subsequent branch commits were documentation-only. Actions #262 passed.
 
 ## M1 disposition
 
@@ -38,12 +35,11 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 
 ## Next recommended work
 
-Continue foundation restructuring without changing established gameplay:
-
-1. Complete the automated Playwright regression for PR #7 on `win11-arm-h2k`.
-2. If green, merge the behavior-preserving world-persistence extraction.
-3. Inspect the remaining startup/world-generation responsibilities in `main.js` and select the next cohesive extraction.
-4. Keep architecture, roadmap, development log and this handoff synchronized so a new chat can resume from repository state.
+1. Start the next substantial architecture batch: move the six virtual-computer generation functions (`generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()`, and `populateEmailServers()`) from `computerUtils.js` into `js/computer/computerGeneration.js`.
+2. Before editing, inspect the current merged source, all references to those functions, script ordering in `index.html`, the QA bridge, and the existing Playwright scenario.
+3. Preserve generation order, random-number consumption, global function names, filesystem formats, IndexedDB schema and gameplay behavior. Add inexpensive structural generation-invariant assertions to the existing browser regression rather than booting a second fresh world.
+4. Implement the extraction, focused local checks and documentation as one coherent batch; run full Actions once at the batch boundary and report the URL without polling.
+5. Keep architecture, roadmap, development log and this handoff synchronized with verified repository state.
 
 ## Development constraints
 
