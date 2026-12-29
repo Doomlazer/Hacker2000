@@ -342,3 +342,11 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - **Verification:** Full Playwright regression passed on `win11-arm-h2k`, Actions [#354](https://github.com/Doomlazer/Hacker2000/actions/runs/52584596632), tested PR head `afdb8a969ffc859664ecc20d78be3501a829d29a`; all job steps succeeded. Merged as `0e7a7746376c0f9066c57ccf6fb5bbf8b44d1f81`.
 - **Combined lifecycle coverage:** PR #29 covers fresh-world generation, persistence, DNS and email failure propagation; PR #30 catches saved-world restore failures; PR #31 covers the initial saved-world existence check and fresh-world cleanup. Resume-specific injected failure is not separately tested, but the catch boundary is implemented; normal saved-world reload remains covered.
 - **Limits:** diagnostics only; fatal startup remains incomplete with no retry or recovery UI. No schema, gameplay, visual or network changes.
+
+
+## Completed — interactive authentication boundary (PR #32)
+
+- **AUTOMATED-VERIFIED / MERGED:** interactive terminal username/password handshake extracted to `js/computer/authentication.js`; `computerCommands.js` retains dispatch and delegates to the helper.
+- Full Playwright regression passed against PR head `44f1e891d1864c81eb1757a5783bc69ee7ed8073` on `win11-arm-h2k`, Actions [#360 attempt 2](https://github.com/Doomlazer/Hacker2000/actions/runs/52585905904). Squash merge: `e80c2809f20907f49089c730334f9f09e6afc0c0`.
+- Coverage includes wrong-username and wrong-password failure thresholds and successful interactive authentication state. Existing authentication quirks were intentionally preserved.
+- **Still outstanding:** explicit chained-SSH regression: connect player → intermediate → third computer, assert active terminal/session stack at each hop, then disconnect one hop and assert restoration of the intermediate session. This remains a test gap, not a missing gameplay feature.
