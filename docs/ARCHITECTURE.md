@@ -161,3 +161,16 @@ Filesystem operations and directory navigation are owned by `js/computer/filesys
 The `MAP`, `SCAN` and `REG` terminal handlers are grouped in `js/computer/mapCommands.js`. `computerCommands.js` retains the command parser, command availability check and switch dispatcher; its existing calls resolve the same global handler names. The new classic script is loaded immediately after `computerCommands.js` and before the filesystem command module.
 
 These handlers intentionally continue to use the existing shared runtime contract: player map preferences and selected country, the `cities`/`nodes`/`locations` datasets, map-render progress globals, marker canvas/context, and `getRandInt()`. The map renderer and input controller remain the owners of drawing and interaction; this extraction changes source ownership only. Command behavior, random scan selection, discovery state, registration output and persisted player fields are not intentionally changed.
+
+
+## Brute-force subsystem boundary — implemented, verification pending
+
+The brute-force command and simulation responsibilities are grouped in `js/computer/bruteForce.js`:
+
+- `brutecCommand()` handles direct `BRUTE user@ip`, `BRUTE SCAN` queue dispatch and `BRUTE QUIT`.
+- `spawnBruteWin()` creates and registers the live brute-force window.
+- `doBrute()` advances password candidates, updates successful-compromise state, and emits failed/successful authentication events.
+
+The module is loaded after `persistence/worldPersistence.js` and before the QA harness. Existing global function names remain unchanged for the command dispatcher, frame loop and QA harness. Authentication log writes remain owned by `logging.js` (`logFailedAuth()`); checkpoint persistence remains owned by `worldPersistence.js` (`persistBruteJobs()`). This is an ownership extraction, not a new security model or gameplay change.
+
+**Verification status:** IMPLEMENTED — UNVERIFIED. Playwright coverage has been added for direct job creation, scan-queue dispatch, a successful crack and quit behavior. The existing nuked-target isolation and save/reload checkpoint probes remain. Full browser regression is running; do not mark this boundary verified until it passes.
