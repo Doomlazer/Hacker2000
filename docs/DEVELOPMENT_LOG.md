@@ -637,3 +637,14 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Verification:** Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) completed successfully on the self-hosted `win11-arm-h2k` runner. The Playwright browser regression job and its browser regression step both passed.
 - **Result:** the world-initialization and development QA harness extraction is VERIFIED and MERGED. `main.js` retains runtime entry/frame responsibilities; world initialization and the temporary QA bridge live in their dedicated classic-script modules. No gameplay or persistence-format changes were part of this refactor.
 - **Next:** proceed with the researched computer-generation boundary as one coherent batch; preserve generation order and randomness, and add inexpensive invariants to the existing Playwright scenario.
+
+
+## 2026-12-29 — Extract virtual-computer generation boundary
+
+- **Branch/base:** `refactor/extract-computer-generation`, based on merged `main` at `35252caf099ca9cfa34c162c366647817fc7da59` (PR #9 documentation merge).
+- **Change:** moved `generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()`, and `populateEmailServers()` from `js/computer/computerUtils.js` into the new `js/computer/computerGeneration.js`. `computerUtils.js` is now focused on interactive/runtime behavior and shrank from 1,039 source lines to 387 lines.
+- **Integration:** added the new classic script after the filesystem, phone and email generator dependencies and before command/runtime utilities. Existing global function names and the world-initialization call sequence remain unchanged.
+- **Regression coverage:** extended the existing single Playwright fresh-world scenario through the development QA bridge. It checks account/node metadata across all generated locations; representative filesystem roots and standard commands; email-provider host/DNS mappings; DNS service files; mailbox folders/password consistency; and the special Mal90 account/content. No second fresh-world boot was added.
+- **Compatibility constraints:** the six function bodies were moved without algorithm edits. No intended change to random-number consumption, world data, filesystem/email formats, IndexedDB schema, or gameplay.
+- **Verification:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. Full browser regression must pass on self-hosted `win11-arm-h2k` before this batch is called verified. No merge yet.
+- **Next:** inspect the single full Actions run and any failure evidence; fix within this approved batch, then update verification status and open the implementation PR for owner review.
