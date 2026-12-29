@@ -198,7 +198,7 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 ### Current branch pickup point
 
 - **Branch:** maintenance/m1-test-harness
-- **Source/test baseline before the latest status-documentation commits:** keyboard-only source/test corrections are in commits e81fe594d594a3063f33275d1b1e99befa816759 and d36034ef6d17a9baebdd4e24f8347939158fa3f3. Status-documentation commits through f28d3b4742cf78b136b1351bc2e600f33b73a83b update the pickup notes. The final handoff commit is the current documentation tip; fetch PR #1 to confirm exact remote HEAD before further edits.
+- **Current branch HEAD:** `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0` (verified from PR #1). The keyboard-only source/test corrections, atomic world-array batch implementation, abort regression and status documentation are included.
 - **Base:** main remains unchanged; PR #1 is open and must not be merged without owner authorization.
 - **Last VERIFIED full M1 regression:** Actions #102 passed on self-hosted runner win11-arm-h2k, 1 Playwright test in 2.1 minutes, against commit 71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b. This proves the persistence suite at that commit, not later intro-test revisions.
 - **IMPLEMENTED — UNVERIFIED:** keyboard-only intro correction and revised Playwright test. doKeyDown() consumes the dismissal key. The test dispatches actual Enter and ordinary-key events and asserts terminal input/output are unchanged. The latest mouse-path correction restores original doMouseDown() behavior; mouse was already working and is not a changed/fixed behavior. A passing Actions run for this final revision has not yet been confirmed.
@@ -207,7 +207,9 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **Manual checks NOT YET REPORTED:** fresh-world startup, saved-world resume, ordinary email UI interactions, and title-screen dismissal using Enter and an ordinary key on the published GitHub Pages build.
 - **Performance evidence:** headless Playwright measured about 92.5 seconds fresh-world initialization and 9.1–9.6 seconds for resume. Owner-reported measurements are about 7 seconds locally and under 10 seconds in Edge on the runner. These are differing environments; do not infer a game performance defect or optimize from headless timing alone.
 - **Release cleanup gate — DEFERRED:** remove temporary QA accounts/credentials, ?testMode=1, window.__H2K_TEST__, and temporary test scaffolding before release or before player registration implementation, but not before the agreed human validation.
-- **Next action:** wait for the owner to report the latest Actions run complete; then inspect its result. If it passes, summarize M1 verification gaps and obtain explicit merge authorization. Do not poll Actions or merge autonomously.
+- **Latest Actions run:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) is queued for the current PR head. Per owner instruction, do not poll; inspect it when the owner reports completion.
+- **Next M1 priority after this run:** resolve expected saved-world behavior for active player activities/windows. The source audit identified serialized window/task objects with different semantics; do not blanket-clear them. Define expected behavior and test the affected activities before changing their reload lifecycle. Cross-store atomicity between global arrays and per-node filesystems is also not provided and must remain an explicit limitation unless separately designed.
+- If the current Actions run passes, update the exact verification evidence, review remaining M1 gaps, then obtain explicit merge authorization. Do not merge autonomously.
 
 
 ## M1 global array-save atomicity — IMPLEMENTED, UNVERIFIED
@@ -226,3 +228,11 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - Other serialized fields include `readerWindow`, `cardWindow`, `bruteWindow`, `audioPlayer`, and a dynamically assigned `minesweeperWindow`.
 - Their semantics differ: reader/card/audio fields primarily reference UI windows; `bruteWindow` is also used by `doBrute()` every frame; Minesweeper's window object contains board state. Clearing them indiscriminately could discard active work/game state; leaving plain deserialized objects may retain stale references to windows that are not reattached to `cast`.
 - **No runtime defect is confirmed and no code change has been made for these fields.** This remains an M1 lifecycle verification gap requiring explicit expected reload behavior and focused tests before normalization.
+
+
+### Current pickup update — atomic batch save
+
+- **Current PR head:** `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0`.
+- **Latest Actions:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) queued for this head; result not yet verified.
+- **Implemented — unverified:** atomic `saveAllArrays()` batch via `ArrayStorage.saveMany()`, plus a QA abort/rollback probe.
+- **Next priority:** player activity/window reload lifecycle audit; distinguish disposable UI references from active work/game state before deciding any code changes.
