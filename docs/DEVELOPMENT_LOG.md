@@ -301,3 +301,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Observed:** The resume path reconstructs the main terminal and explicitly clears proxy/mail window references. Reader/card/brute/audio/Minesweeper window fields are not similarly normalized. The application does not rebuild these child windows into `cast` on resume.
 - **Important distinction:** `bruteWindow` participates in the per-frame brute-force simulation, and the Minesweeper window object contains board state; these are not merely disposable UI handles. Reader/card/audio references have different roles. A blanket reset could alter gameplay.
 - **Status:** OBSERVED / SOURCE-AUDITED only. This does not establish a runtime failure or authorize a lifecycle change. Define expected reload behavior and add focused tests before changing these fields.
+
+
+## 2026-12-29 — Current M1 pickup point after atomic-save work
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Current PR head:** `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0`.
+- **Latest Actions:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) is queued for this head. No result is claimed. Per owner instruction, do not poll; wait for the owner to report completion.
+- **Implemented — unverified:** keyboard-only intro input regression; atomic global array batch save and its mid-transaction abort/rollback regression.
+- **Last verified full M1 regression:** Actions #102 at commit `71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b`; it predates both latest test revisions.
+- **Next source/design priority:** clarify saved-world behavior for player activities whose state contains live window objects. The audit found different semantics for reader/card/audio UI, active brute-force work, and Minesweeper board state. Do not blanket-reset or claim a defect without defining and testing intended reload behavior.
