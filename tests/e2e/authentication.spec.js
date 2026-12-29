@@ -491,6 +491,97 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     });
     expect(bruteIsolationProbe.nextJobAdvanced).toBe(true);
 
+    progress("Checking brute-force command creation, scan queue, successful cracking, and quit");
+    const bruteCommandProbe = await page.evaluate(() => {
+        const terminal = cast[0];
+        const originals = {
+            nodes,
+            cast,
+            bruteWindow: player.bruteWindow,
+            lastScanIP: player.lastScanIP,
+            compromisedComputers: player.compromisedComputers,
+            passwords,
+            setText: terminal.setText,
+            persistBruteJobs,
+            logFailedAuth,
+            handleBackgroundPersistence,
+            timerStart: gameTimer.timerStart,
+            timer: gameTimer.timer,
+            formatted: gameTimer.formatted
+        };
+        try {
+            const saved = [];
+            const makeNode = (id, ip, accounts) => ({
+                id, ip_address: ip, accounts, nuked: false,
+                compromisedAccounts: [], city: "Test City", country: "Test Country",
+                logFile: "C:\\System\\logs\\logs.txt",
+                fileSystem: {
+                    appendFile: (path, value) => saved.push({ path, value }),
+                    save: () => Promise.resolve()
+                }
+            });
+            const target = makeNode(1, "192.0.2.11", [
+                { user: "root", pwd: "unused" },
+                { user: "qa-user", pwd: "qa-password" }
+            ]);
+            const scanTarget = makeNode(2, "192.0.2.12", [
+                { user: "root", pwd: "not-in-password-list" }
+            ]);
+            nodes = [{ id: 0 }, target, scanTarget];
+            cast = originals.cast.slice();
+            player.bruteWindow = [];
+            player.lastScanIP = [];
+            player.compromisedComputers = [];
+            passwords = ["qa-password"];
+            terminal.setText = value => { terminal.text = value; };
+            persistBruteJobs = () => Promise.resolve();
+            logFailedAuth = () => {};
+            handleBackgroundPersistence = () => Promise.resolve();
+            gameTimer.timerStart = () => 0;
+            gameTimer.timer = () => ({ days: 0, hours: 0, minutes: 0, seconds: 1 });
+            gameTimer.formatted = () => "QA TIME";
+
+            brutecCommand(terminal, ["brute", "qa-user@192.0.2.11"]);
+            const directCreated = player.bruteWindow.length === 1 &&
+                player.bruteWindow[0].bNode === 1 &&
+                player.bruteWindow[0].authAccountIndex === 1;
+            doBrute();
+            const cracked = player.bruteWindow[0].cracked &&
+                target.compromisedAccounts.includes(1) &&
+                player.compromisedComputers.includes(target.ip_address) &&
+                saved.length === 1;
+
+            player.lastScanIP = [scanTarget.ip_address];
+            brutecCommand(terminal, ["brute", "scan"]);
+            const scanQueued = player.lastScanIP.length === 0 &&
+                player.bruteWindow.length === 2 &&
+                player.bruteWindow[1].bNode === 2 &&
+                player.bruteWindow[1].authAccountIndex === 0;
+
+            brutecCommand(terminal, ["brute", "quit"]);
+            const quitMarked = player.bruteWindow.every(win => win.delete === true && win.toOpen === false);
+            return { directCreated, cracked, scanQueued, quitMarked };
+        } finally {
+            nodes = originals.nodes;
+            cast = originals.cast;
+            player.bruteWindow = originals.bruteWindow;
+            player.lastScanIP = originals.lastScanIP;
+            player.compromisedComputers = originals.compromisedComputers;
+            passwords = originals.passwords;
+            terminal.setText = originals.setText;
+            persistBruteJobs = originals.persistBruteJobs;
+            logFailedAuth = originals.logFailedAuth;
+            handleBackgroundPersistence = originals.handleBackgroundPersistence;
+            gameTimer.timerStart = originals.timerStart;
+            gameTimer.timer = originals.timer;
+            gameTimer.formatted = originals.formatted;
+        }
+    });
+    expect(bruteCommandProbe.directCreated).toBe(true);
+    expect(bruteCommandProbe.cracked).toBe(true);
+    expect(bruteCommandProbe.scanQueued).toBe(true);
+    expect(bruteCommandProbe.quitMarked).toBe(true);
+
     progress("Checking log cleanup preserves the final 100 lines as newline-delimited text");
     const logCleanupProbe = await page.evaluate(() => {
         const originals = {
