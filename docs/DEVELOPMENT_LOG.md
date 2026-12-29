@@ -688,3 +688,14 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Regression added:** map node/city toggles, map centering/reset/zoom, deterministic SCAN discovery and SCAN REG registration output are exercised through the real terminal command path.
 - **Dependency audit:** handlers retain existing shared globals for player map settings, world datasets, map-render progress and marker canvas. Rendering/input code remains in `draw.js` and `control.js`; no new abstraction or gameplay change was introduced.
 - **Verification:** pending self-hosted browser regression. Do not mark verified or merge until CI passes.
+
+
+## 2026-12-29 — PR #20 merged: map and network-discovery command extraction
+
+- **PR:** [#20 — Extract map and network-discovery commands](https://github.com/Doomlazer/Hacker2000/pull/20).
+- **Branch:** `refactor/extract-map-discovery-commands`, based on main `80de80e46c58c088bddb36789d0c18c96bf05b0b`; tested code revision `511ec66cf37aeeb336eb73f8250c82fdd83d49aa`.
+- **Merge commit / new main HEAD:** `37b5d301c837acf82286103b743c26125aa3aae7`.
+- **Implementation:** moved `mapCommand()`, `scanCommand()` and `regCommand()` into `js/computer/mapCommands.js`; retained dispatcher calls, classic-script globals and script-order integration. Function bodies were source-compared and preserved unchanged.
+- **Regression:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948) passed on self-hosted `win11-arm-h2k`; Playwright browser regression passed. Coverage includes map toggles, centering/reset/zoom, deterministic scan discovery and registration output.
+- **Result:** AUTOMATED-VERIFIED and MERGED. This supersedes the prior IMPLEMENTED — UNVERIFIED entry. No intended gameplay, map algorithm, persistence-format or UI changes.
+- **Stopping point:** this is the completed work batch for the session. No further code refactor was started.
