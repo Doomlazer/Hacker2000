@@ -302,7 +302,7 @@ function installDevelopmentTestBridge() {
             if (player.askedForName || player.askedForPwd ||
                 player.nodeStack[player.nodeStack.length - 1] !== nodeId ||
                 win.node !== node || !win.fileSystem) {
-                throw new Error("QA terminal setup failed for node " + nodeId);
+                throw new Error("QA terminal setup failed for node " + nodeId + " (namePrompt=" + player.askedForName + ", passwordPrompt=" + player.askedForPwd + ", stackTop=" + player.nodeStack[player.nodeStack.length - 1] + ", expectedNodeId=" + nodeId + ", attachedNodeId=" + win.node?.id + ", hasFilesystem=" + Boolean(win.fileSystem) + ")");
             }
 
             const previousLineCount = win.displayLines.length;
