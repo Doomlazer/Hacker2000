@@ -19,5 +19,5 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - **Status:** IN PROGRESS — phase 1 source/documentation audit.
 - Audit baseline: `main` at `d87833dbbf738e4b2104484acece509d3804322e` (2026-12-29).
 - Confirmed documentation drift: README and Player Reference still described persistence as work in progress despite M1 automated persistence coverage and the later PR #37 reload optimization; Game Bible snapshot still claimed no automated test suite existed and referenced a stale 2026-10 source SHA; Feature Inventory repeated that stale persistence status and listed obsolete JSON script tags that are absent from current `index.html`.
-- Documentation corrections are being prepared on `docs/accuracy-audit-current-state`. No runtime/gameplay code changes are in scope for this pass.
+- Phase-1 documentation corrections were merged in [PR #39](https://github.com/Doomlazer/Hacker2000/pull/39) as `7538a4a356e975b7b224305c26954596d4445583`. No runtime/gameplay code changes were made in this pass.
 - Continue by comparing remaining player-facing status/help, startup diagnostics, command documentation and test claims against source and current test evidence. Record evidence-backed discrepancies and proposed corrections before expanding scope. This is not approval for gameplay redesign or broad architecture changes.
