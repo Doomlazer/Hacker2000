@@ -299,7 +299,7 @@ Mal90 Operations Manual
 
         MAL [COMMAND] - Mal90's terminal shell provides MAL to execute commands locally while connected over SSH. Example: MAL FULLSCREEN
 
-        DIAL[PHONENUMBER] - Call a phone number in the simulation.
+        DIAL [PHONENUMBER] - Call a phone number in the simulation. A phone number is required.
 
         HANGUP - Disconnect active phone call
         
