@@ -148,3 +148,8 @@ Files in `js/browser/` implement a DOM parsing/layout/rendering experiment. Thei
 ## Player mail window boundary
 
 Player mailbox setup and window construction are owned by `js/computer/mailWindow.js`: `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()`. The module retains the existing global function names and classic-script integration. It is loaded after `computerUtils.js`; command dispatch continues to call `spawnMailWin()` through the same global interface. Mailbox paths, provider lookup, filesystem attachment semantics, initial selection and error text are unchanged. This is a source-ownership extraction only; mail command behavior and persistence formats are not intentionally changed.
+
+
+## Filesystem command boundary
+
+Filesystem operations and directory navigation are owned by `js/computer/filesystemCommands.js`: `getFileCommandTarget()`, `touchCommand()`, `writeCommand()`, `deleteFileCommand()`, `readCommand()`, `cdCommand()`, `lsCommand()` and `pwdCommand()`. The module is loaded immediately after `computerCommands.js`; its functions remain classic-script globals used by the unchanged command dispatcher. This extraction preserves path resolution, permission checks, command output, and filesystem persistence calls. No filesystem data format or gameplay behavior is intentionally changed.
