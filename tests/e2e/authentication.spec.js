@@ -1,7 +1,19 @@
 const { test, expect } = require("@playwright/test");
 
-test("world, filesystem, and email persistence survive reloads", async ({ page }) => {
+test("world, filesystem, and email persistence survive reloads", async ({ page }, testInfo) => {
     const testStartedAt = Date.now();
+    const browser = page.context().browser();
+    const testEnvironment = {
+        project: testInfo.project.name,
+        browserName: testInfo.project.use.browserName || "unknown",
+        browserVersion: browser?.version() || null,
+        browserChannel: process.env.H2K_BROWSER_CHANNEL || "playwright-default",
+        headless: process.env.H2K_HEADLESS !== "0",
+        runner: process.env.RUNNER_NAME || null,
+        os: process.env.RUNNER_OS || process.env.OS || process.platform,
+        architecture: process.env.RUNNER_ARCH || process.env.PROCESSOR_ARCHITECTURE || null
+    };
+    console.log("[H2K TEST ENVIRONMENT]", JSON.stringify(testEnvironment));
     const progress = message => {
         const elapsed = ((Date.now() - testStartedAt) / 1000).toFixed(1);
         console.log(`[H2K TEST +${elapsed}s] ${message}`);
@@ -46,9 +58,28 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                     }))
             };
         });
-        console.log(`[H2K STARTUP DIAGNOSTICS] ${label}: ${JSON.stringify(report)}`);
+        console.log(`[H2K STARTUP DIAGNOSTICS] ${label}: ${JSON.stringify({ environment: testEnvironment, ...report })}`);
     };
 
+
+    const assertFilesystemRestorePerformance = async label => {
+        const result = await page.evaluate(() => {
+            const event = window.__H2K_STARTUP_DIAGNOSTICS__?.events.find(
+                entry => entry.name === "resume-filesystem-restore-complete"
+            );
+            return {
+                elapsedMs: event?.details?.elapsedMs ?? null,
+                filesystemCount: event?.details?.filesystemCount ?? null
+            };
+        });
+        expect(result.filesystemCount, label + " should restore every node filesystem").toBe(10000);
+        expect(result.elapsedMs, label + " should report filesystem restore timing").not.toBeNull();
+        // Headed Edge on the dedicated Windows x64 runner currently restores
+        // 10,000 filesystems in about 0.8s. Three seconds leaves wide variance
+        // while catching a return to the measured 3.3-4.2s sequential path.
+        expect(result.elapsedMs, label + " filesystem restore should stay below 3 seconds").toBeLessThan(3000);
+        progress(label + ": restored 10,000 filesystems in " + result.elapsedMs + "ms");
+    };
 
     const failedRequests = [];
     page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack }));
@@ -959,6 +990,31 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     progress(`First reload navigation completed in ${((Date.now() - firstReloadStartedAt) / 1000).toFixed(1)}s`);
     await waitForGameReady("First reload");
     await reportStartupDiagnostics("first reload");
+    await assertFilesystemRestorePerformance("First reload");
+
+    const filesystemRestoreShape = await page.evaluate(async () => {
+        const probe = await FileSystem.loadMany([3, 0, 9999]);
+        return {
+            nodeCount: nodes.length,
+            attachedCount: nodes.filter(node => node.fileSystem?.loaded).length,
+            persistedCount: nodes.filter(node => node.fileSystem?.existsOnDisk).length,
+            missingCount: nodes.filter(node => !node.fileSystem?.existsOnDisk).length,
+            probe: probe.map(fs => ({
+                nodeID: fs.nodeID,
+                loaded: fs.loaded,
+                existsOnDisk: fs.existsOnDisk
+            }))
+        };
+    });
+    expect(filesystemRestoreShape.nodeCount).toBe(10000);
+    expect(filesystemRestoreShape.attachedCount).toBe(10000);
+    expect(filesystemRestoreShape.persistedCount).toBe(9986);
+    expect(filesystemRestoreShape.missingCount).toBe(14);
+    expect(filesystemRestoreShape.probe).toEqual([
+        { nodeID: 3, loaded: true, existsOnDisk: true },
+        { nodeID: 0, loaded: true, existsOnDisk: true },
+        { nodeID: 9999, loaded: true, existsOnDisk: false }
+    ]);
 
     progress("Verifying real terminal command output was saved and restored before the welcome-back message");
     const terminalResumeProbe = await page.evaluate(marker => {
@@ -1084,6 +1140,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     progress(`Second reload navigation completed in ${((Date.now() - secondReloadStartedAt) / 1000).toFixed(1)}s`);
     await waitForGameReady("Second reload");
     await reportStartupDiagnostics("second reload");
+    await assertFilesystemRestorePerformance("Second reload");
 
     progress("Verifying deleted files remain absent");
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(0, path), localPath)).toBe(false);

@@ -182,12 +182,17 @@ async function loadAllArrays() {
     player.t2sVoice = gUsers[4];
     player.mailWindow = 0;
 
-    // Reload every computer filesystem before announcing that the session resumed.
+    // Restore the complete filesystem store in one readonly transaction,
+    // then attach each filesystem to its matching node. Missing records still
+    // produce empty in-memory filesystems, as FileSystem.load() did before.
+    const restoredFileSystems = await FileSystem.loadMany(
+        Array.from({ length: nodes.length }, (_, index) => index)
+    );
     for (let i = 0; i < nodes.length; i++) {
-        nodes[i].fileSystem = await FileSystem.load(i);
-        done++;
-        drawFSProgress(done, total);
+        nodes[i].fileSystem = restoredFileSystems[i];
     }
+    done += restoredFileSystems.length;
+    drawFSProgress(done, total);
 
     h2kStartupMark("resume-filesystem-restore-complete", {
         elapsedMs: Math.round(performance.now() - filesystemRestoreStartedAt),
