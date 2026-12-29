@@ -798,6 +798,7 @@ function doMouseUp(e) {
 function doKeyDown(e) {
     if (player.intro) {
         player.intro = false;
+        return; // Consume the intro-dismissal key so it cannot reach the terminal.
     }
     /*if (player.mailWindow != 0 && player.mailWindow.authMode) {
         //console.log(player.mailWindow)
