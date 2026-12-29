@@ -119,3 +119,15 @@ For each task, report:
 ## Temporary QA tooling — removal required
 
 The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?testMode=1` and Playwright browser tests. These are development-only. Before release or before player registration is implemented, remove the QA account setup, credentials, `window.__H2K_TEST__` bridge, Playwright package/config/tests, and QA docs. Never treat the QA accounts as the player-registration design or ship them as normal game accounts. The initial Playwright authentication/reload test passed in GitHub Actions run `52427073806` (Ubuntu 24.04 / Chromium 141). This does not establish full gameplay or persistence coverage; expand tests incrementally.
+
+
+## 2026-12-28 — M1 persistence test status after Actions run #47
+
+- **Current tested commit:** `c4e2c97500c9067f735e5d0966300df32bf4a73f` on `maintenance/m1-test-harness`.
+- **Successful run:** [GitHub Actions #47](https://github.com/Doomlazer/Hacker2000/actions/runs/52449206402), completed successfully on self-hosted runner `win11-arm-h2k` (Windows; Node 22; Playwright/Chromium).
+- **Verified paths:** QA local and remote authentication; in-game `TOUCH`, `WRITE`, and `DEL` commands on node 0 and node 3; file contents survive the first full reload; file deletions survive the second full reload; remote authentication remains available after reload.
+- **Timing:** Game readiness took approximately 81.8 seconds on this runner. The full browser test completed in approximately 1 minute 42 seconds. Retain both reloads; they are the point of this persistence regression.
+- **Diagnostics:** The only page error was the known `WebGL unavailable` constructor error in headless Chromium. The test excludes that exact message only; unexpected page errors and console errors still fail.
+- **M1 status:** The tested file create/write/delete persistence paths are now green. M1 is **not yet complete**: separately verify email mutation persistence and detectable failed/incomplete saves, and close any remaining acceptance criteria from the agreed M1 scope. Do not infer that every persistence path is covered by this test.
+- **Next action:** Continue M1 coverage for the remaining acceptance criteria on this branch. Preserve DB name/version/schema and player-visible behavior. Do not remove reloads or QA tooling during this work.
+- **Release/player-registration gate:** Before release or before implementing player registration, remove the temporary QA accounts and credentials, `?testMode=1` setup, `window.__H2K_TEST__` bridge, and test-only scaffolding as previously agreed.
