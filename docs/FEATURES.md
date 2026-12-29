@@ -49,7 +49,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | SSH remote connections | Implemented and automated-VERIFIED | `sshCommand()`, node stack and authentication; E2E covers cached-account auto-auth and explicit `USER@IP` account-object lookup, correct account-index selection and password prompt |
 | Chained SSH sessions / hop-by-hop EXIT | Implemented and automated-VERIFIED | E2E regression checks chained SSH and one-hop-at-a-time EXIT unwinding in `tests/e2e/authentication.spec.js` |
 | Cached remote credentials | Implemented (source) | Successful auth stored in compromised account/device state |
-| SCAN and SCAN REG | Implemented (source); pending browser verification | `scanCommand()`; deterministic batches of up to 100 undiscovered hosts, simulated service reporting and multi-record registration output |
+| SCAN and SCAN REG | Implemented and automated-VERIFIED | `scanCommand()`; deterministic batches of up to 100 undiscovered hosts, simulated service reporting and multi-record registration output |
 | BRUTE and BRUTE SCAN | Implemented (source) | `brutecCommand()`, brute window and password dataset |
 | Proxy/node routing visualization | Implemented (source) | Proxy stack and connection drawing routines |
 | Log cleaning | Implemented (source) | `doCleanLogs()` in active frame loop |
