@@ -303,3 +303,122 @@ test("content repository rejects missing and malformed content references", asyn
     expect(result.malformedError).toBe("Unsupported or malformed content record version.");
     expect(result.hydrationRejected).toBe(true);
 });
+
+
+test("filesystem content adapter round-trips a detached tree and preserves local metadata", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForFunction(() => typeof H2KContentRepository !== "undefined");
+
+    const result = await page.evaluate(async () => {
+        const dbName = "__h2k_filesystem_adapter_test__";
+        const openTestDatabase = () => new Promise((resolve, reject) => {
+            const request = indexedDB.open(dbName, 1);
+            request.onupgradeneeded = () => request.result.createObjectStore("contents");
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const root = {
+            type: "folder", name: "C:", owner: 0,
+            attributes: { hidden: false }, permissions: { "0": { read: true } },
+            folders: {
+                Docs: {
+                    type: "folder", name: "Docs", owner: 10,
+                    attributes: { hidden: true }, permissions: { "10": { read: true } },
+                    folders: {},
+                    files: {
+                        "readme.txt": {
+                            type: "file", name: "readme.txt", owner: 10, size: 9,
+                            content: "café 🌍", extension: "txt",
+                            attributes: { archive: true }, permissions: { "10": { write: true } }
+                        },
+                        "copy.txt": {
+                            type: "file", name: "copy.txt", owner: 20, size: 9,
+                            content: "café 🌍", extension: "txt",
+                            attributes: { archive: false }, permissions: { "20": { read: true } }
+                        }
+                    }
+                }
+            },
+            files: {
+                "asset.bin": {
+                    type: "file", name: "asset.bin", owner: 0, size: 3,
+                    content: new Uint8Array([0, 128, 255]), extension: "bin",
+                    attributes: { system: true }, permissions: { "0": { read: true } }
+                }
+            }
+        };
+        try {
+            const plan = await H2KContentRepository.prepareFilesystemSnapshot(root);
+            const saved = await H2KContentRepository.commitPreparedBatch(
+                "adapter-node", plan.preparedEntries, plan.buildSnapshot, openTestDatabase
+            );
+            const persisted = await H2KIndexedDB.withTransactionStores(
+                ["filesystems"], "readonly",
+                (stores, transaction, setResult) => {
+                    const request = stores.filesystems.get("adapter-node");
+                    request.onsuccess = () => setResult(request.result);
+                },
+                async () => {
+                    const db = await openTestDatabase();
+                    if (!db.objectStoreNames.contains("filesystems")) {
+                        db.close();
+                        throw new Error("Test filesystem store missing");
+                    }
+                    return db;
+                }
+            );
+            const hydrated = await H2KContentRepository.hydrateFilesystemSnapshot(
+                persisted, openTestDatabase
+            );
+            const legacy = await H2KContentRepository.hydrateFilesystemSnapshot(
+                { root: { type: "folder", name: "C:", folders: {}, files: {
+                    "legacy.txt": { type: "file", name: "legacy.txt", content: "legacy" }
+                } } },
+                openTestDatabase
+            );
+            const docs = hydrated.root.folders.Docs.files;
+            return {
+                originalStillInline: root.files["asset.bin"].content instanceof Uint8Array,
+                formatVersion: persisted.contentFormatVersion,
+                persistedFileHasNoInlineContent: !Object.prototype.hasOwnProperty.call(persisted.root.files["asset.bin"], "content"),
+                deduplicatedCopies: docs["readme.txt"].content === docs["copy.txt"].content,
+                idsShared: docs["readme.txt"].contentId === docs["copy.txt"].contentId,
+                textA: docs["readme.txt"].content,
+                textB: docs["copy.txt"].content,
+                binary: Array.from(hydrated.root.files["asset.bin"].content),
+                metadata: {
+                    owner: docs["copy.txt"].owner,
+                    size: docs["copy.txt"].size,
+                    attributes: docs["copy.txt"].attributes,
+                    permissions: docs["copy.txt"].permissions
+                },
+                runtimeRefsRemoved: !("contentId" in docs["readme.txt"]) && !("contentEncoding" in docs["readme.txt"]),
+                legacyContent: legacy.root.files["legacy.txt"].content,
+                contentIds: saved.contentIds
+            };
+        } finally {
+            await new Promise((resolve, reject) => {
+                const request = indexedDB.deleteDatabase(dbName);
+                request.onsuccess = resolve;
+                request.onerror = () => reject(request.error);
+                request.onblocked = () => reject(new Error("Test database deletion was blocked."));
+            });
+        }
+    });
+
+    expect(result.originalStillInline).toBe(true);
+    expect(result.formatVersion).toBe(1);
+    expect(result.persistedFileHasNoInlineContent).toBe(true);
+    expect(result.deduplicatedCopies).toBe(false);
+    expect(result.idsShared).toBe(true);
+    expect(result.textA).toBe("café 🌍");
+    expect(result.textB).toBe("café 🌍");
+    expect(result.binary).toEqual([0, 128, 255]);
+    expect(result.metadata).toEqual({
+        owner: 20, size: 9,
+        attributes: { archive: false },
+        permissions: { "20": { read: true } }
+    });
+    expect(result.runtimeRefsRemoved).toBe(true);
+    expect(result.legacyContent).toBe("legacy");
+});
