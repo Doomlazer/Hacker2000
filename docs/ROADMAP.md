@@ -68,3 +68,6 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 - [x] Run the Playwright QA authentication test in GitHub Actions; local/manual browser verification is still pending.
 - [ ] Expand automated coverage to filesystem mutations, email persistence, failed authentication and reload/resume.
 - [ ] Remove all temporary QA accounts, credentials, test-mode hooks, test tooling and related documentation before release / player-registration implementation.
+
+
+- [x] Fix intro-dismissal keypress leaking into terminal and producing an empty-command syntax error; manual fresh-start confirmation remains pending.
