@@ -163,7 +163,7 @@ The `MAP`, `SCAN` and `REG` terminal handlers are grouped in `js/computer/mapCom
 These handlers intentionally continue to use the existing shared runtime contract: player map preferences and selected country, the `cities`/`nodes`/`locations` datasets, map-render progress globals, marker canvas/context, and `getRandInt()`. The map renderer and input controller remain the owners of drawing and interaction; this extraction changes source ownership only. Command behavior, random scan selection, discovery state, registration output and persisted player fields are not intentionally changed.
 
 
-## Brute-force subsystem boundary — implemented, verification pending
+## Brute-force subsystem boundary — verified
 
 The brute-force command and simulation responsibilities are grouped in `js/computer/bruteForce.js`:
 
@@ -173,4 +173,4 @@ The brute-force command and simulation responsibilities are grouped in `js/compu
 
 The module is loaded after `persistence/worldPersistence.js` and before the QA harness. Existing global function names remain unchanged for the command dispatcher, frame loop and QA harness. Authentication log writes remain owned by `logging.js` (`logFailedAuth()`); checkpoint persistence remains owned by `worldPersistence.js` (`persistBruteJobs()`). This is an ownership extraction, not a new security model or gameplay change.
 
-**Verification status:** IMPLEMENTED — UNVERIFIED. Playwright coverage has been added for direct job creation, scan-queue dispatch, a successful crack and quit behavior. The existing nuked-target isolation and save/reload checkpoint probes remain. Full browser regression is running; do not mark this boundary verified until it passes.
+**Verification status:** **AUTOMATED-VERIFIED / MERGED.** PR [#26](https://github.com/Doomlazer/Hacker2000/pull/26) was squash-merged as `4c8635defaadf2916670c139111e96fdb8b9d5ba`. Full Playwright regression passed against final PR head `4dba4c5457097616b767a75dbaf366b2ce2f3520` in Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687), including direct job creation, SCAN dispatch, successful crack effects, QUIT behavior, nuked-target isolation and checkpoint persistence probes.
