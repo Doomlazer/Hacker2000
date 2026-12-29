@@ -289,3 +289,8 @@ This means replacing the filesystem snapshot writer alone is insufficient: the s
 **Status: IMPLEMENTED — UNVERIFIED.** Added H2KIndexedDB.withTransactionStores() on branch feat/indexeddb-multi-store-transaction. It creates one IndexedDB transaction over a validated, unique list of stores and supplies a name-keyed object-store map. The original single-store helper is unchanged to preserve existing callers and failure-injection behavior.
 
 Added tests/e2e/indexeddb-transactions.spec.js to verify two-store commit, explicit abort after writes (neither store should retain the aborted values), and duplicate-store validation. The test has not yet run in a browser. No production caller, schema, DB version, record format or filesystem save path was changed. Cross-instance save ordering and shared-content migration remain out of scope.
+
+
+## 2026-12-29 — filesystem save ordering across instances
+
+**Status: IMPLEMENTED — UNVERIFIED pending browser regression.** Source audit identified independent per-instance save queues allowing two `FileSystem` instances with the same node ID to persist out of invocation order. Added a shared per-node-ID persistence queue used by both `save()` and `delete()`. Snapshots remain immediate; database schema, stored record shape and synchronous mutation behavior are unchanged. Added `tests/e2e/filesystem-save-ordering.spec.js` to hold the first write while a second instance queues a newer snapshot, then verify final persisted content and deletion. Scope is same JavaScript realm; cross-tab logical ordering remains deferred.
