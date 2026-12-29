@@ -349,3 +349,12 @@ Added tests/e2e/indexeddb-transactions.spec.js to verify two-store commit, expli
 **Integration risks:** SSH operations can mutate multiple files and/or nodes across one logical operation; some currently issue multiple saves at different points. The production content coordinator must preserve existing synchronous in-memory APIs and PR #51's snapshot-at-invocation, same-realm per-node ordering. It must also join the DELETEALL barrier. Do not eagerly delete content on file/folder/filesystem deletion; content reclamation belongs to a later safe mark-and-sweep pass. No production code or schema changes were made in this audit.
 
 **Next:** define the production content-aware save coordinator boundary and its interaction with the per-node queue and DELETEALL barrier. Add focused integration tests before adding a production `contents` store or migrating saved filesystems.
+
+
+## 2026-12-29 — production content-aware save coordinator design
+
+**Status: DESIGN DEFINED; no implementation.** Defined the intended integration contract in ARCHITECTURE.md. Preserve FileSystem.save() snapshot-at-invocation, immediately enqueue by node ID through the existing PR #51 queue, and perform asynchronous payload preparation only after entering that queue. Then commit content records and the reference snapshot atomically. Production must use the existing per-node queue as its sole ordering authority; the isolated batch API's queue is not a second production queue.
+
+DELETEALL must disable admission synchronously, drain all filesystem per-node queue tails (which cover both preparation and transactions), drain the existing brute-force checkpoint promise, and only then request database deletion. Migration, repair and GC must later participate in the same coordinator gate. No legacy inline-save fallback after a content commit failure; no eager content deletion; no cross-tab ordering claim.
+
+Defined focused tests for snapshot timing/order, two-store atomicity, failure/quota rollback, cross-computer and same-computer copy-on-write, delete isolation, and reset races. No production code, DB_VERSION or record format changed. Next: implement the coordinator as an isolated injectable primitive with temporary-database browser tests.
