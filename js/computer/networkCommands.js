@@ -67,19 +67,19 @@ function sshCommand(win, command) {
                 win.setText(`Welcome, ${account}`);
                 node.lastAuthAccount = node.compromisedAccounts[0];
             } else {
-                // TESTING ONLY - DELETE
-                // Print the account info to console.log()
-                console.log("User: " + node.accounts[1].user + ", pwd: " + node.accounts[1].pwd);
-                // TESTING ONLY - DELETE
+                const accountIndex = node.accounts.findIndex(
+                    account => account.user === player.tryAuthName
+                );
 
-                if (node.accounts.includes(player.tryAuthName)) {
-                    // found the username, 
-                    // ask for password next input
+                if (accountIndex !== -1) {
+                    // Found the username; ask for its password next.
+                    player.authAccountIndex = accountIndex;
+                    player.askedForName = false;
                     player.askedForPwd = true;
                     win.setText(node.ip_address + ": Enter password");
                 } else {
-                    // Didn't find the account provided by player, 
-                    // so ask for a username again
+                    // No matching account; ask for a username.
+                    player.askedForPwd = false;
                     player.askedForName = true;
                     win.setText(node.ip_address + ": Enter username");
                 }

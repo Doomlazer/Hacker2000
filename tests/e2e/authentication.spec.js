@@ -541,7 +541,10 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             tryAuthName: player.tryAuthName,
             uName: player.uName,
             authAccountIndex: player.authAccountIndex,
+            askedForName: player.askedForName,
+            askedForPwd: player.askedForPwd,
             phoneMessage: player.phoneMessage,
+            consoleLog: console.log,
             setText: terminal.setText,
             setProxyText: terminal.setProxyText,
             node: terminal.node,
@@ -552,7 +555,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             playDTMF,
             getRandInt
         };
-        const calls = { proxy: 0, log: 0, attach: 0, audio: null, dtmf: null };
+        const calls = { proxy: 0, log: 0, attach: 0, audio: null, dtmf: null, console: [] };
         try {
             const target = {
                 id: 1,
@@ -565,6 +568,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.nodeStack = [0];
             player.proxyWindow = [];
             player.uName = "qa-user";
+            console.log = (...args) => { calls.console.push(args); };
             spawnProxyWin = () => { calls.proxy++; player.proxyWindow.push({}); };
             logSSH = () => { calls.log++; };
             attachNode = (win, node) => { calls.attach++; win.node = node; };
@@ -580,6 +584,22 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                 output: terminal.text
             };
 
+            // Explicit USER@IP must resolve the account object and select its
+            // index before requesting the password. This path must not leak
+            // generated credentials to the browser console.
+            target.compromisedAccounts = [];
+            player.nodeStack = [0];
+            player.askedForName = false;
+            player.askedForPwd = false;
+            sshCommand(terminal, ["ssh", "cached-user@" + target.ip_address]);
+            const explicitUser = {
+                askedForName: player.askedForName,
+                askedForPwd: player.askedForPwd,
+                authenticatedAccount: player.authAccountIndex,
+                output: terminal.text,
+                consoleCalls: calls.console.length
+            };
+
             setAudioSource = (path, audio) => { calls.audio = { path, audioMatches: audio === phoneAudio }; };
             hangupCommand(terminal);
             const hangup = { output: terminal.text, audio: calls.audio };
@@ -592,7 +612,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                 phoneMessage: player.phoneMessage,
                 dtmf: calls.dtmf
             };
-            return { ssh, hangup, dial };
+            return { ssh, explicitUser, hangup, dial };
         } finally {
             nodes = originals.nodes;
             player.nodeStack = originals.nodeStack;
@@ -600,7 +620,10 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.tryAuthName = originals.tryAuthName;
             player.uName = originals.uName;
             player.authAccountIndex = originals.authAccountIndex;
+            player.askedForName = originals.askedForName;
+            player.askedForPwd = originals.askedForPwd;
             player.phoneMessage = originals.phoneMessage;
+            console.log = originals.consoleLog;
             terminal.setText = originals.setText;
             terminal.setProxyText = originals.setProxyText;
             terminal.node = originals.node;
@@ -618,6 +641,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(networkCommandProbe.ssh.attached).toBe(1);
     expect(networkCommandProbe.ssh.authenticatedAccount).toBe(1);
     expect(networkCommandProbe.ssh.output).toContain("Welcome, cached-user");
+    expect(networkCommandProbe.explicitUser).toEqual({
+        askedForName: false,
+        askedForPwd: true,
+        authenticatedAccount: 1,
+        output: "192.0.2.55: Enter password",
+        consoleCalls: 0
+    });
     expect(networkCommandProbe.hangup.output).toBe("Disconnected...");
     expect(networkCommandProbe.hangup.audio.path).toBe("./sfx/phone/click.mp3");
     expect(networkCommandProbe.hangup.audio.audioMatches).toBe(true);
