@@ -1,39 +1,50 @@
 # LLM Handoff — Hacker2000
 
-## Current repository state — 2026-12-29
+**Read first:** [Documentation and Handoff Strategy](DOCUMENTATION_STRATEGY.md). It defines the evidence labels, source-of-truth hierarchy, benchmark provenance rules and required handoff format.
 
-- **Repository:** https://github.com/Doomlazer/Hacker2000
-- **Default branch:** `main` (read the live branch ref for the exact current HEAD; this document is updated on main).
-- **Latest merged application change:** PR #36, squash merge `18451660d51bc922c6b7b2af150dc686575473e8`. All commits after that merge are documentation-only; the latest game code is already on `main`.
-- **Latest verified application/test revision:** PR #36 head `56d76129166b3532c183f363de9d22ebd8736e13`; full Playwright browser regression passed on self-hosted `win11-arm-h2k` in [Actions run #380](https://github.com/Doomlazer/Hacker2000/actions/runs/52595208893).
-- **Playable deployment:** repository metadata declares GitHub Pages enabled and identifies https://doomlazer.github.io/Hacker2000/ as the homepage. The app is served from root `index.html`; no application-code commits have followed the tested PR #36 merge. The Pages build/status endpoint was not independently readable during this check, so do not claim a live deployment was verified from the API.
+## Current pickup — 2026-12-29
 
-## Latest verified work
+### Repository state
+- Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000)
+- Default branch: main.
+- Main HEAD immediately before this handoff refresh: 3dc195b355f2a4890c590c8b8c27d50b9f877937. This handoff commit will advance main; on the next session, resolve the live main HEAD before relying on any SHA.
+- Latest merged application change: PR #36, merge commit 18451660d51bc922c6b7b2af150dc686575473e8.
+- Latest verified application/test revision: PR #36 head 56d76129166b3532c183f363de9d22ebd8736e13. Full Playwright browser regression passed on self-hosted win11-arm-h2k in [Actions run #380](https://github.com/Doomlazer/Hacker2000/actions/runs/52595208893).
+- Documentation-only commits after PR #36 do not change the tested application revision. GitHub Pages is enabled and the repository homepage is https://doomlazer.github.io/Hacker2000/; live deployment status was not independently verified.
 
-- [PR #36 — Verify remote filesystem reads after SSH reconnects](https://github.com/Doomlazer/Hacker2000/pull/36) is merged. After reload, the test writes remote file content through authenticated SSH, then reads it through two independent SSH reconnects.
-- The helper asserts `win.fileSystem === node.fileSystem`. READ opens a separate reader window; its payload is captured from `originalText`, while the terminal transcript reports `Opening...`.
-- Full Playwright regression passed in Actions #380. The initial run #378 failure was a test-observation mistake (checking the terminal instead of the reader window), corrected before the passing run.
-- Chained SSH is supported: the player can connect through an intermediate computer, then use that computer as the origin for another SSH connection. Per-hop `EXIT` unwinds one session at a time. PR #33 provides automated handler-level coverage; this is not a live external-network test.
-- No production runtime, gameplay, visuals, network protocol or persistence schema changes were made in PR #36.
+### Current task and scope
+The owner requested a correction to the documentation/handoff strategy so technical knowledge remains accurate, reusable and current. The new authoritative process is in DOCUMENTATION_STRATEGY.md. This task changes documentation only; no runtime code or tests have been changed.
 
-## Next action — short human smoke check
+The prior user-facing requests remain open:
+1. Change the world-generation progress label from “Loading game data” to wording that accurately says the game/world is being created (suggested text: “Creating game world”).
+2. Investigate the reported saved-game reload slowdown without conflating it with fresh-world generation.
 
-Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) against the GitHub Pages URL. It is intentionally limited to about 5–10 minutes of hands-on checking, plus first-time world generation: fresh launch, reload/resume, terminal input, one SSH path only if credentials are immediately available, and basic desktop/map interaction.
+### Performance findings — keep workloads separate
+- **USER-REPORTED:** the approximately 70-second fresh-world generation figure predates the switch to headed Edge. The owner reports fresh-world generation time remained essentially unchanged after the switch. The 70-second historical figure is therefore not a headed-Edge baseline and is not evidence of a current fresh-world regression.
+- **OBSERVED / provenance incomplete:** an approximately 9.5-second saved-world restore figure, including approximately 9.2 seconds attributed to loading 10,000 filesystems, was previously repeated in conversation. Its exact app/test SHA, browser mode/version, runner and artifact have not yet been re-established. Do not use it as a comparable headed-Edge baseline until provenance is recovered.
+- **USER-REPORTED:** saved-game reload became suddenly much slower while fresh-world generation appeared unchanged. This has not yet been independently reproduced or diagnosed. No root cause is established.
+- SOURCE-AUDITED: tests/e2e/startup-performance.spec.js measures **fresh-world startup** only. It captures browser launch, navigation, startup phases and first-frame timing. It is not a saved-world reload benchmark.
+- SOURCE-AUDITED: tests/e2e/authentication.spec.js performs real reloads and checks restored persistence state, and logs startup diagnostics. Its functional assertions do not enforce a reload-time performance threshold. A passing persistence regression cannot establish acceptable reload performance.
 
-Do not repeat automated persistence, mailbox, brute-force checkpoint, save-failure, reconnect-read or chained-SSH regression cases manually. Mark unavailable checks SKIPPED rather than spending time setting up elaborate test conditions. Record concrete failures only. If this short smoke check passes, treat the M1 foundation stabilization acceptance as complete; defer QA-account/test-credential/harness cleanup to pre-release/player-registration work.
+### Branch / worktree note
+- Branch perf/batch-world-filesystem-restore exists. It was created during the interrupted reload-performance investigation. No code or documentation changes were committed to that branch during the interrupted work; verify its live tip and diff before reusing it. Do not assume it is current or merge-ready.
+- No active PR was created for that investigation.
 
-## Workflow notes
+### Next action
+First recover the provenance of the historical saved-world restore timing and identify the last comparable headed-Edge reload measurement (if one exists). Inspect relevant commit/test/workflow history before drawing conclusions. If no comparable baseline exists, establish one with a controlled reload diagnostic on the current main revision, recording browser mode/version, runner, app/test SHAs, workload and phase timings. Keep this separate from the fresh-world diagnostic. Then address the progress-label wording as a small independent UI correction and update the relevant docs with exact verification evidence.
 
-- `.github/workflows/browser-tests.yml` runs on branch `push` and on PR `opened`/`reopened`; later same-repository branch updates are tested by the push event.
-- Docs-only changes are excluded from the browser regression workflow.
-- Preserve the one-expensive-world-boot strategy and risk-based regression. Run focused checks for narrow changes and full Playwright at meaningful PR boundaries.
-- Code changes go on feature/maintenance branches, not directly on `main`. Docs-only updates may be committed directly to `main`.
-- Keep verified, implemented-but-unverified, source-audited, proposed and deferred work clearly distinguished.
-
-## Project guardrails
-
+### Relevant project invariants
 - Preserve established gameplay, visuals, save formats and player-visible behavior during foundation cleanup.
-- Do not introduce gameplay redesign, visual changes, persistence schema changes, or new external network/services without the required owner discussion.
-- Preserve simulated-network behavior, including chained SSH. Simulated SSH/DIAL do not connect to real computers or place real calls; Archive.org/user-selected audio streaming is the documented real network exception.
-- Do not implement DNS manipulation or cryptography/decryption mechanics without separate discussion and approval.
-- The user owns gameplay/visual decisions and jointly controls roadmap priorities. The assistant owns routine engineering, architecture, implementation, validation and documentation within the agreed scope.
+- SSH connections can be chained through intermediate computers; preserve the connection stack and hop-by-hop EXIT behavior.
+- Simulated SSH/DIAL do not connect to real systems or place real calls. Audio streaming is the documented real-network exception.
+- Do not introduce gameplay redesign, visual changes, persistence schema changes, DNS manipulation, cryptography/decryption mechanics or new external network services without the required owner discussion.
+- The assistant owns routine engineering execution, testing, documentation and merge within agreed scope. The owner controls gameplay/visual decisions and meaningful product/scope tradeoffs. Honor explicit stop/hold instructions.
+
+## Authoritative references
+- [Documentation and Handoff Strategy](DOCUMENTATION_STRATEGY.md) — rules and evidence requirements.
+- [Game Bible](GAME_BIBLE.md) — high-level project intent and design.
+- [Feature Inventory](FEATURES.md) — implemented behavior and verification status.
+- [Roadmap](ROADMAP.md) — open work and deferred decisions.
+- [Architecture](ARCHITECTURE.md) and [Technical Reference](TECHNICAL_REFERENCE.md) — current technical contracts.
+- [Development Log](DEVELOPMENT_LOG.md) — dated history, test evidence and corrections.
+- [Browser QA tests](../tests/README.md) — test setup and harness constraints.
