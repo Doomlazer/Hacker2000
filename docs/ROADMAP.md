@@ -53,3 +53,10 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - Before implementation, test collisions, binary/UTF-8 handling, copy-on-write isolation (two computers and multiple entries on one computer), atomic abort, delete/rename isolation, GC, queued-save ordering, migration resume/rollback, quota failure, and save/reload preservation. Exact record fields, manifest placement, in-memory hydration and migration batch size remain open engineering decisions.
 
 - **Additional source-audit checkpoint:** the in-memory file mutation methods are synchronous and do not persist by themselves. Persistence is distributed across terminal commands, SSH/auth logging, brute-force logging, SSH key operations, log grooming, email read-state, mail deletion and resume compatibility paths. Implementation must inventory all mutation callers and centralize content-aware snapshot persistence without changing synchronous read/write expectations. See the detailed call-site audit in ARCHITECTURE.md.
+
+
+### Shared content — isolated repository primitives
+
+- **IMPLEMENTED — VERIFICATION PENDING:** added payload preparation and collision-safe immutable record insertion helpers, plus focused Playwright tests. The test database is temporary and separate from the production schema.
+- No production store creation, database version bump, filesystem serialization change or save/load integration.
+- Next gate: run focused and full browser regression; fix any failures. After verification, proceed to read/hydration primitives and lifecycle tests before migration or production integration.
