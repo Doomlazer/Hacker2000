@@ -294,6 +294,28 @@ function restoreBruteForceWindows() {
     player.bruteWindow = restoredWindows;
 }
 
+let H2K_BRUTE_SAVE_PROMISE = Promise.resolve();
+let H2K_BRUTE_SAVE_LAST_AT = 0;
+
+// Brute-force progress changes every frame. Persist a compact snapshot at a
+// one-second cadence rather than rewriting the entire world snapshot each tick.
+function persistBruteJobs(force = false) {
+    if (!player || !Array.isArray(player.bruteWindow)) return Promise.resolve();
+
+    const now = Date.now();
+    if (!force && now - H2K_BRUTE_SAVE_LAST_AT < 1000) {
+        return H2K_BRUTE_SAVE_PROMISE;
+    }
+    H2K_BRUTE_SAVE_LAST_AT = now;
+
+    const snapshot = JSON.parse(JSON.stringify(player.bruteWindow));
+    H2K_BRUTE_SAVE_PROMISE = H2K_BRUTE_SAVE_PROMISE
+        .catch(() => {})
+        .then(() => ArrayStorage.save("bruteJobs", snapshot));
+
+    return handleBackgroundPersistence(H2K_BRUTE_SAVE_PROMISE, "Brute-force progress");
+}
+
 const H2K_PERSISTENCE_DIAGNOSTICS = [];
 
 function handleBackgroundPersistence(savePromise, context) {
@@ -319,7 +341,7 @@ function installDevelopmentTestBridge() {
         credentials: structuredClone(H2K_TEST_ACCOUNTS),
         isReady: () => H2K_GAME_READY && !!cast[0] && !!nodes[3]?.accounts?.[1],
         saveWorld: async () => await saveAllArrays(),
-        createBruteResumeProbe() {
+        async createBruteResumeProbe() {
             const node = nodes[3];
             const account = node?.accounts?.[1];
             if (!node || !account) throw new Error("QA brute-resume target is unavailable.");
@@ -333,9 +355,10 @@ function installDevelopmentTestBridge() {
             if (!win) throw new Error("Could not create the QA brute-resume job.");
 
             win.qaResumeProbe = true;
-            win.tryAuthPwd = 0;
-            win.loops = 0;
+            win.tryAuthPwd = Math.min(137, passwords.length - 1);
+            win.loops = 4;
             win.cracked = false;
+            await persistBruteJobs(true);
             return {
                 nodeId: node.id,
                 ip: win.ip,
@@ -345,7 +368,7 @@ function installDevelopmentTestBridge() {
                 loops: win.loops
             };
         },
-        verifyBruteResumeProbe() {
+        verifyBruteResumeProbe(expected) {
             const win = player.bruteWindow.find(entry => entry.qaResumeProbe);
             if (!win) throw new Error("The saved QA brute-force job was not restored.");
             const restoredAsAniRect = win instanceof aniRect &&
@@ -355,7 +378,19 @@ function installDevelopmentTestBridge() {
                 throw new Error("The QA brute-force window was not rehydrated into the live window list.");
             }
 
-            // Exercise a prototype method and one real simulation step.
+            const restoredProgress = {
+                tryAuthPwd: win.tryAuthPwd,
+                loops: win.loops
+            };
+            if (!expected ||
+                restoredProgress.tryAuthPwd !== expected.tryAuthPwd ||
+                restoredProgress.loops !== expected.loops) {
+                throw new Error("Brute-force search resumed at the wrong checkpoint: " +
+                    JSON.stringify({ expected, restored: restoredProgress }));
+            }
+
+            // Exercise a prototype method and one real simulation step only
+            // after proving that the saved password index and loop count match.
             win.setText("QA brute-force window restored", false);
             const before = { tryAuthPwd: win.tryAuthPwd, loops: win.loops };
             doBrute();
@@ -366,6 +401,7 @@ function installDevelopmentTestBridge() {
             return {
                 restoredAsAniRect,
                 attachedToCast: cast.includes(win),
+                restoredProgress,
                 before,
                 after: { tryAuthPwd: win.tryAuthPwd, loops: win.loops },
                 progressed
@@ -613,6 +649,18 @@ function installDevelopmentTestBridge() {
                     gotResponse: nuke.gotResponse,
                     responseThreshold: nuke.responseThreshold
                 }))
+            };
+        },
+        getMailWindowProbe() {
+            const win = player.mailWindow;
+            return {
+                open: !!win && win !== 0,
+                authMode: win && win !== 0 ? !!win.authMode : null,
+                host: win && win !== 0 ? win.host : null,
+                user: win && win !== 0 ? win.user : null,
+                inboxCount: win && win !== 0 ? win.inbox.length : 0,
+                sentCount: win && win !== 0 ? win.sent.length : 0,
+                filesystemAttached: !!(win && win !== 0 && win.fs)
             };
         },
         getPlayerEmailProbe() {
@@ -1020,6 +1068,10 @@ async function loadAllArrays() {
     //console.log("gUsers loaded", gUsers)
     drawFSProgress(++done, total);
     player = gUsers[0];
+    const savedBruteJobs = await ArrayStorage.load("bruteJobs");
+    if (Array.isArray(savedBruteJobs)) {
+        player.bruteWindow = savedBruteJobs;
+    }
     h2kStartupMark("resume-array-load-complete", {
         elapsedMs: Math.round(performance.now() - resumeStartedAt),
         nodeCount: nodes.length
