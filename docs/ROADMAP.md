@@ -73,7 +73,7 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 
 
 - [ ] IMPLEMENTED — UNVERIFIED: Consume the keyboard input used to dismiss the intro. Playwright dispatches actual Enter and ordinary-key keyboard events and asserts neither reaches the terminal; the revised test still needs a successful Actions run. Mouse-dismissal behavior is unchanged. Manual fresh-start confirmation also remains pending.
-- [ ] IMPLEMENTED — UNVERIFIED: Commit all named world-array records from `saveAllArrays()` in one IndexedDB readwrite transaction. A QA regression aborts after the second queued write and checks that the previous values remain intact. Await Actions before marking this verified; filesystem records remain separate transactions.
+- [ ] IMPLEMENTED — UNVERIFIED at PR head `e39fd41`: Commit all named world-array records from `saveAllArrays()` in one IndexedDB readwrite transaction. A QA regression aborts after the second queued write and checks that the previous values remain intact. Actions #52463086458 is queued; await owner completion signal before checking it. Filesystem records remain separate transactions.
 
 
 - [x] Add QA-only startup timing instrumentation to distinguish browser navigation/assets, fresh-world filesystem generation and writes, email population, and saved-world filesystem restoration. Analyze the next reported Actions run before considering performance changes.
