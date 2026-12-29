@@ -650,3 +650,15 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Verification:** AUTOMATED-VERIFIED. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on self-hosted `win11-arm-h2k`; the Playwright job and browser regression step passed. The tested application-code revision is `5cf667d9824fe7a037171da00a32f7adda020c98`; subsequent PR commits were documentation-only.
 - **PR status:** PR #10 remains OPEN and unmerged pending explicit owner approval.
 - **Next:** owner reviews the verified PR and decides whether to merge. After its disposition, re-audit the remaining computer/runtime boundary and plan the next coherent extraction.
+
+
+## 2026-12-29 — PR #10 merged: separate virtual-computer generation
+
+- **PR:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10).
+- **Disposition:** merged to `main`.
+- **Merge commit:** `02c8a4e999a33659a85fc13055170516733382ed`.
+- **Application-code revision:** `5cf667d9824fe7a037171da00a32f7adda020c98`; later PR commits were documentation-only.
+- **Verification:** Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) passed on self-hosted `win11-arm-h2k`; Playwright browser regression passed.
+- **Result:** six procedural generation functions now live in `js/computer/computerGeneration.js`; `computerUtils.js` remains focused on interactive/runtime behavior. Existing global names, classic-script integration, generation algorithms and data formats are preserved.
+- **Next:** inspect the merged computer/runtime subsystem boundaries and plan the next cohesive, behavior-preserving architecture batch.
+- **Process clarification:** routine engineering refactors that stay within agreed scope are owned end-to-end by the assistant, including PR merging after successful validation. Owner input remains required before significant gameplay, visual, project-direction or material scope changes.
