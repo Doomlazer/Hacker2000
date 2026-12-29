@@ -356,6 +356,8 @@ function installDevelopmentTestBridge() {
                     firstFeatureId: map[0]?.id ?? null,
                     firstFeatureGeometryType: map[0]?.geometry?.type ?? null
                 },
+                dnsServers: [...DNSServers],
+                dnsKeys: structuredClone(DNSKeys),
                 nukes: (nukes || []).map(nuke => ({
                     launchTime: nuke.launchTime,
                     city0: nuke.city0?.country || nuke.city0?.name || null,
