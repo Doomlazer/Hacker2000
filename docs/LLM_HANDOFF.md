@@ -7,7 +7,7 @@
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
 - Default branch: `main`.
-- Current `main` HEAD at the start of the 2026-12-29 shared-file audit: `b547b4a6751f8976d608547a95a067da80fab29d` (PR #45 and subsequent SSH/help accuracy corrections are merged on main). Latest feature merge: PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45), squash commit `2d1183f73701e8fc060a8800dd38103ae5ba9786`.
+- Current `main` HEAD after PR #46 shared-file architecture audit: `92146c8952f04bd0bba7d63f2201cc4815ae3680` (PR #45 and subsequent SSH/help accuracy corrections are merged on main). Latest feature merge: PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45), squash commit `2d1183f73701e8fc060a8800dd38103ae5ba9786`.
 - Latest merged player-facing help change: PR [#44](https://github.com/Doomlazer/Hacker2000/pull/44), squash merge `ea1aa2ad317cc7de2440e953e8f5a445becd60c6` (accurate MAP RESET and command-listing help). Latest runtime correctness fix: PR [#43](https://github.com/Doomlazer/Hacker2000/pull/43), merge `a434c761baaf002f7afc892ac43481f872104561` (explicit SSH username lookup and removal of credential logging).
 - Latest merged-main verification: PR #45 squash merge `2d1183f73701e8fc060a8800dd38103ae5ba9786` passed post-merge E2E in [run #467](https://github.com/Doomlazer/Hacker2000/actions/runs/52619706733). PR #45's source tests: [run #415](https://github.com/Doomlazer/Hacker2000/actions/runs/52612134167) passed MAP RESET scale 5 and deterministic SCAN; [run #462](https://github.com/Doomlazer/Hacker2000/actions/runs/52618071717) passed SU/session identity and SSH key workflow; [run #466](https://github.com/Doomlazer/Hacker2000/actions/runs/52619294411) passed exact-username public-key matching. Subsequent SSH help and one-shot `SSH-COPY-ID` corrections passed in [run #469](https://github.com/Doomlazer/Hacker2000/actions/runs/52620363073) and [run #471](https://github.com/Doomlazer/Hacker2000/actions/runs/52620833396). EXIT, DECK LOCK, DIAL and MAL manual accuracy checks passed in [run #474](https://github.com/Doomlazer/Hacker2000/actions/runs/52621528850) and [run #476](https://github.com/Doomlazer/Hacker2000/actions/runs/52621859755). All use headed Microsoft Edge on the configured self-hosted `win11-arm-h2k` Windows x64 runner.
 - PR #37 branch `perf/batch-world-filesystem-restore` is merged; no active PR remains for that work.
@@ -37,9 +37,12 @@
 - The owner reports saved-world reload is now “almost instant” in local use after PR #37. This is qualitative owner confirmation, not a measured local benchmark. Controlled headed-Edge CI evidence remains recorded above.
 
 ### Next actions
-1. Obtain owner direction on the source-audited MAL limitation before changing behavior: the command checks Mal90's local binary list but many handlers still use the attached remote node/account. Decide whether MAL should become a true local shell (including local SSH) or be limited to local filesystem/system commands.
-2. Obtain owner direction on a minimal visible startup-failure/retry presentation. Current initialization errors are logged to the console and leave a blank canvas; this player-visible UI change is recorded in ROADMAP.md and is not implemented.
-3. Continue the broader source/help accuracy audit and test-coverage review after those decisions. Keep on-demand filesystem generation as a separate accepted future architecture goal; do not implement it as part of this audit.
+1. Profile duplicate payload distribution on representative generated and saved worlds. Establish baseline unique-content count, repeated bytes, largest payloads and realistic potential savings; do not assume all repeated content is worth deduplicating.
+2. Specify the shared immutable content record model, per-filesystem references, binary/text encoding, magic-header namespace, format inspection registry, trusted command identity, reference garbage collection, transaction boundaries and save migration/rollback before changing IndexedDB.
+3. Keep implementation staged. The source audit found no general CP/COPY or SCP command; define and implement ordinary file copy before SCP. SCP must preserve simulated SSH authentication and chained SSH/hop-by-hop EXIT. Email attachments/downloads remain deferred.
+4. Implement the owner-approved player-visible startup initialization error state with safe phase/error information and non-destructive recovery guidance, plus E2E coverage.
+5. Reconcile MAL with the owner-decided terminal-installed command boundary; remote filesystem contents must not expand the available command set. Preserve existing chained SSH behavior.
+6. Keep on-demand filesystem generation/caching as a separate future lifecycle goal that must coexist with the shared content repository.
 
 ### Relevant project invariants
 - Preserve established gameplay, visuals, save formats and player-visible behavior during foundation cleanup.
