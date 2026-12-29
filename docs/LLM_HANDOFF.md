@@ -7,10 +7,10 @@
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
 - Default branch: `main`.
-- Main HEAD immediately before this handoff refresh: `f20f4a1dc8efcc23667676cb1226ae186f72cf79`. Resolve live `main` before relying on this SHA in a later session.
+- Main HEAD immediately before this handoff refresh: `656531a57057f1ec06ca7b93d915b82394ce562f`. Resolve live `main` before relying on this SHA in a later session.
 - Latest merged application change: PR [#37](https://github.com/Doomlazer/Hacker2000/pull/37), squash merge `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d).
 - Tested PR head: `8d0c84ec2c4b18efed38e416d5c1544992e3d054).
-- Latest verification: full `npm run test:e2e` passed on both push [run #388](https://github.com/Doomlazer/Hacker2000/actions/runs/52601281577) and PR [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577). Both used headed Microsoft Edge 159.0.4402.78 on self-hosted `win11-arm-h2k`, Windows x64.
+- Latest verification: full `npm run test:e2e` passed on PR [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577) and merged-main [run #390](https://github.com/Doomlazer/Hacker2000/actions/runs/52601717765). Run #390 tested main merge commit `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d`. Both used headed Microsoft Edge 159.0.4402.78 on self-hosted `win11-arm-h2k`, Windows x64.
 - PR #37 branch `perf/batch-world-filesystem-restore` is merged; no active PR remains for that work.
 
 ### Completed investigation — saved-world reload performance
@@ -23,7 +23,7 @@
 - Historical Actions [run #73](https://github.com/Doomlazer/Hacker2000/actions/runs/52455242588), commit `4c8a1d43639d3bc3f26458f62c799b1fabc7c2fd`, recorded 9,208 ms for 10,000 filesystem restores and 9,508 ms to first frame. It was headless Chromium on the old self-hosted Windows ARM64 UTM runner; exact browser version and runner name were not recorded. It predates the IndexedDB transaction refactor and is not comparable to current headed Edge. The run later failed a separate world-state assertion after timing was captured.
 - Before the batch fix, headed Edge [run #383](https://github.com/Doomlazer/Hacker2000/actions/runs/52599864831) measured 3,608/3,704 ms for two reloads on `win11-arm-h2k`.
 - A/B [run #387](https://github.com/Doomlazer/Hacker2000/actions/runs/52600880538): current sequential loader 3,796/4,224 ms; legacy request-success sequential loader 3,706/3,297 ms; production batch loader 796/898 ms.
-- After the fix, [run #388](https://github.com/Doomlazer/Hacker2000/actions/runs/52601281577) measured 816/801 ms and [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577) measured 808/797 ms. Both full E2E runs passed.
+- After the fix, [run #388](https://github.com/Doomlazer/Hacker2000/actions/runs/52601281577) measured 816/801 ms and [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577) measured 808/797 ms. Post-merge main [run #390](https://github.com/Doomlazer/Hacker2000/actions/runs/52601717765) measured 813/793 ms. All three full E2E runs passed.
 - The regression test verifies 10,000 attached filesystems, 9,986 persisted records, 14 correctly empty nodes, out-of-order IDs `[3, 0, 9999]`, and a restore threshold under 3,000 ms.
 
 **Regression-testing correction:** the workflow now explicitly sets `H2K_HEADLESS=0` with `H2K_BROWSER_CHANNEL=msedge`, and logs browser version/mode, runner, OS and architecture. The persistence test now has a reload performance assertion. `startup-performance.spec.js` remains a fresh-world diagnostic and is not a reload benchmark.
