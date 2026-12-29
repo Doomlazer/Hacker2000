@@ -140,6 +140,22 @@ function handleAuthenticationInput(win, command) {
             return true;
         }
 
+        if (pending.kind === "ssh-copy-id") {
+            setCurrentAuthAccount(accountIndex);
+            node.lastAuthAccount = accountIndex;
+            logSSHAuthentication(win, node, account, "password");
+            const installResult = installSSHAuthorizedKey(pending, node, accountIndex);
+            if (!installResult.success) {
+                win.setText(installResult.message);
+            } else if (installResult.alreadyInstalled) {
+                win.setText("Public key was already installed for " + account.user);
+            } else {
+                win.setText("Number of key(s) added: 1\\nNow try: ssh " + node.ip_address +
+                    " (public-key authentication: " + installResult.fingerprint + ")");
+            }
+            return true;
+        }
+
         setCurrentAuthAccount(accountIndex);
         if (player.nodeStack.length > 1) {
             logSSHAuthentication(win, node, account, "password");
