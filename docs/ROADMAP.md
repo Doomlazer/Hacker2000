@@ -350,3 +350,8 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - Full Playwright regression passed against PR head `44f1e891d1864c81eb1757a5783bc69ee7ed8073` on `win11-arm-h2k`, Actions [#360 attempt 2](https://github.com/Doomlazer/Hacker2000/actions/runs/52585905904). Squash merge: `e80c2809f20907f49089c730334f9f09e6afc0c0`.
 - Coverage includes wrong-username and wrong-password failure thresholds and successful interactive authentication state. Existing authentication quirks were intentionally preserved.
 - **Still outstanding:** explicit chained-SSH regression: connect player → intermediate → third computer, assert active terminal/session stack at each hop, then disconnect one hop and assert restoration of the intermediate session. This remains a test gap, not a missing gameplay feature.
+
+
+### Chained SSH regression — expanded requirement
+
+The regression must verify the complete unwind sequence, not merely one pop: connect player → intermediate → third computer; `EXIT` from the third computer returns to the intermediate; a second `EXIT` returns to the player machine; and `EXIT` at the local machine retains its existing terminal-close behavior. At every stage assert the connection stack, active terminal/node binding, and restored authentication context. `HANGUP` is the separate phone-call command and is not the SSH close operation. This is test coverage for existing behavior; no networking redesign is requested.
