@@ -127,3 +127,8 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 - CI compares bundled Chromium headless, bundled Chromium headed, and installed Microsoft Edge headless on the same self-hosted runner. Each diagnostic invocation uses a fresh browser context and isolated IndexedDB state. The startup-only spec is excluded from the normal `npm run test:e2e` persistence regression, so the normal suite does not pay for an extra fresh-world generation.
 - Diagnostic steps continue even if a browser mode cannot launch, so the ordinary M1 regression still runs. A failed diagnostic mode must be interpreted as unavailable/inconclusive, not as a performance result.
 - **Status:** IMPLEMENTED — UNVERIFIED. Wait for the owner to report the Actions result. Do not poll. No performance optimization is authorized or justified until the comparison identifies the slow phase and browser-specific difference.
+
+
+## Browser startup comparison — VERIFIED diagnostic evidence
+
+Actions #220 compared fresh-world startup in bundled Chromium headless/headed and installed Edge headless. First-frame times were 83.1 s, 77.5 s and 13.8 s respectively. In bundled Chromium headless, filesystem generation took 8.7 s while IndexedDB persistence took 71.9 s for 9,986 filesystems. This points to browser/runtime-specific IndexedDB write performance in the test environment; it does not prove an inherent world-generation algorithm problem. Do not optimize generation from Chromium-only timings. The one-off benchmark steps have been removed from routine CI; the normal persistence regression remains.
