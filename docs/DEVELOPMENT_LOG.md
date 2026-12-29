@@ -826,3 +826,16 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Compatibility invariant:** preserve the multi-hop connection stack and active terminal context. Disconnecting the most recent hop must restore the preceding session; do not treat chained sessions as unsupported or collapse them during network refactoring.
 - **Regression requirement:** add a Playwright test covering player → intermediate → third computer, stack/context at each stage, and one-hop disconnect restoration. Assess save/reload coverage against the existing session-persistence contract rather than assuming live SSH sessions are persisted.
 - **Status:** documented requirement only. No new chained-SSH test has been implemented or run as part of this documentation update.
+
+
+## PR #32 — extract interactive authentication handshake (2026-12-29)
+
+- **Status:** **AUTOMATED-VERIFIED / MERGED.**
+- **PR:** [#32](https://github.com/Doomlazer/Hacker2000/pull/32), branch `refactor/extract-authentication-handshake`.
+- **Tested HEAD:** `44f1e891d1864c81eb1757a5783bc69ee7ed8073`.
+- **Merge commit / main HEAD:** `e80c2809f20907f49089c730334f9f09e6afc0c0`.
+- **Verification:** Full Playwright browser regression passed on self-hosted `win11-arm-h2k`, Actions [run #360, attempt 2](https://github.com/Doomlazer/Hacker2000/actions/runs/52585905904). The first attempt was cancelled at job setup before tests ran; the successful retry completed setup, dependency/browser installation, regression tests and cleanup.
+- **Implementation:** extracted the interactive username/password prompt handler into `js/computer/authentication.js`; dispatcher delegates to `handleAuthenticationInput(win, command)`; added QA probes for username/password failure thresholds and successful login state.
+- **Preserved behavior:** prompt handling, attempt counters, disconnect/stack-pop behavior, account matching/coercion, logging, compromised-account tracking, `lastAuthAccount`, and filesystem-directory reset. Existing quirks were deliberately retained; no security cleanup was included.
+- **Scope:** source-ownership extraction and regression coverage only. No intended gameplay, visual, persistence-schema or external-network changes.
+- **Separate outstanding test gap:** chained SSH (player → intermediate → third computer, then one-hop disconnect restoring the intermediate session) remains required and is not claimed as covered by PR #32.
