@@ -479,5 +479,6 @@ async function loadAllArrays() {
         drawFSProgress(done, total);
     }
 
+    installDevelopmentTestBridge();
     requestAnimationFrame(frame);
 }
