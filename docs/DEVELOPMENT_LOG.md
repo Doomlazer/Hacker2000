@@ -54,14 +54,12 @@
 - This post-merge run confirms the PR #37 behavior on the actual main merge commit, in addition to PR-head runs #388 and #389.
 
 
-## Progress display accuracy issue and planned project review (2026-12-29)
+## Progress display report — source-audited and closed (2026-12-29)
 
-- **Status:** **USER-REPORTED / OPEN.** No source audit or fix has yet been performed for this report.
-- The owner reports that the fresh-world progress bar displayed a maximum of **10,009 items to load**. The owner states this total is inaccurate.
-- This is distinct from the already-recorded wording issue: the progress label currently says “Loading game data” even though this phase creates the game world. The requested wording is “Creating game world”.
-- Follow-up must inspect the actual progress producer and consumer, identify what each increment represents, and verify the denominator and completion behavior against the real generation workload. Do not assume 10,009 is correct, and do not simply change the text while leaving a misleading count.
-- Keep this task separate from the saved-world reload optimization in PR #37; do not conflate fresh-world generation with saved-world resume.
-- **Planned review:** the owner also wants a broader project accuracy review soonish. Scope it initially as an evidence-led audit of player-facing status/progress, diagnostics, tests and documentation against source/runtime behavior. Record discrepancies and recommendations before making broader changes. This is not authorization for gameplay redesign or an unapproved architecture expansion.
+- **Status:** **SOURCE-AUDITED / CLOSED.** The owner reported seeing a 10,009 maximum and asked for a source check.
+- The source audit established that 10,009 is the saved-world resume total (9 coarse saved-array progress increments plus 10,000 filesystem restores); fresh-world generation uses the 9,986-entry `locations` array. The two startup paths are distinct.
+- The owner confirmed the 10,009 calculation is acceptable and requested documentation only. No runtime count or label change was requested.
+- The broader project accuracy review is tracked separately below.
 
 
 ## Broader project accuracy review — phase 1 (2026-12-29)
