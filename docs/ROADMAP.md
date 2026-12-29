@@ -65,6 +65,6 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 
 ## Temporary development tasks
 
-- [ ] Run the Playwright QA authentication test locally and fix any failures.
+- [x] Run the Playwright QA authentication test in GitHub Actions; local/manual browser verification is still pending.
 - [ ] Expand automated coverage to filesystem mutations, email persistence, failed authentication and reload/resume.
 - [ ] Remove all temporary QA accounts, credentials, test-mode hooks, test tooling and related documentation before release / player-registration implementation.
