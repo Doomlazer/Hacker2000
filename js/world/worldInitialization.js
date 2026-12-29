@@ -65,7 +65,7 @@ function loadNodes() {
                 node.country = city.country;
                 node.latitude = city.lat;
                 node.longitude = city.lon;
-                node.dicovered = false;
+                node.discovered = false;
                 node.fileSystem = [];
                 node.dns = [];
                 node.dns.push(DNSServers[getRandInt(DNSServers.length-1)]);
