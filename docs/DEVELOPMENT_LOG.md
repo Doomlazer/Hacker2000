@@ -346,3 +346,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Expected environment diagnostic:** The exact `WebGL unavailable` page error was filtered as the known headless-browser condition; no unexpected console errors or failed requests were reported.
 - **Status update:** Active brute-job restoration and terminal transcript restoration move from IMPLEMENTED — UNVERIFIED to VERIFIED. The overall M1 automation suite is green at this commit. Manual fresh-world/resume testing by the owner remains pending before merge.
 - **Branch/merge:** PR #1 remains open on `maintenance/m1-test-harness`; `main` remains untouched.
+
+
+## 2026-12-29 — Final M1 readiness review
+
+- **Reviewed branch:** `maintenance/m1-test-harness`; PR #1 remains open and mergeable. The branch is 168 commits ahead of `main` and not behind it at this review. No changes were made to `main`.
+- **Latest full code/test evidence:** Actions [#52464050008](https://github.com/Doomlazer/Hacker2000/actions/runs/52464050008) passed on `win11-arm-h2k`, including atomic world-array rollback, keyboard-only intro key consumption, brute-force job restoration/continuation, terminal transcript ordering, and the broader persistence suite.
+- **Documentation reconciliation:** ROADMAP, LLM_HANDOFF, FEATURES and ARCHITECTURE now distinguish the passing automated regression from outstanding owner-run manual checks. Historical snapshots remain in the dated log/handoff but are superseded by the current pickup summary.
+- **Remaining before M1 closure:** Owner-run fresh-world startup, saved-world resume, and normal-browser interaction smoke test. Full email UI send/receive, active nuclear-event persistence, quota/corruption behavior, and independent injected failure coverage for every background save call site are not claimed as verified.
+- **Deferred cleanup gate:** QA credentials/accounts, `?testMode=1`, `window.__H2K_TEST__`, Playwright tooling and temporary QA documentation must be removed before release or player-registration implementation. Keep them for the agreed manual validation; do not remove them now.
+- **Merge status:** No merge performed. Obtain explicit owner authorization after the manual validation and review.
