@@ -297,3 +297,6 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - **SOURCE-AUDITED / PROPOSED:** `js/computer/computerGeneration.js` combines generic filesystem construction, account/network identity generation, special authored node content and email-server population.
 - Before extraction, map callers and initialization order and characterize random consumption and representative generated/persisted outputs. Avoid changing procedural generation or authored content as part of a structural refactor.
 - No code changes have been made; this is an engineering candidate, not an approved gameplay change.
+
+
+- [x] **Audit correction (2026-12-29):** the computer-generation module was already extracted and verified in PR #10. The later note proposing another extraction of the same functions is superseded; the next review is the distinct `worldInitialization.js` orchestration boundary. No gameplay or persistence behavior changed.
