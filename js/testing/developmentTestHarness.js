@@ -283,6 +283,9 @@ function installDevelopmentTestBridge() {
                 player.askedForName = false;
                 player.askedForPwd = false;
                 attachNode(win, node);
+                // The local player's filesystem is stored on the node record;
+                // remote computers are indexed through the FileSystem array.
+                win.fileSystem = node.fileSystem;
             } else {
                 win.inputStr = "ssh " + node.ip_address;
                 await commandHandler(win);
