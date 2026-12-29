@@ -236,3 +236,16 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **Latest known Actions:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) queued for code/test revision `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0`; latest docs-only tip is `37719ac2fcf020a96326677861340e213f9fda4d`. Result not yet verified.
 - **Implemented — unverified:** atomic `saveAllArrays()` batch via `ArrayStorage.saveMany()`, plus a QA abort/rollback probe.
 - **Next priority:** player activity/window reload lifecycle audit; distinguish disposable UI references from active work/game state before deciding any code changes.
+
+
+## Player activity/window persistence audit — deeper source trace (OBSERVED, not runtime-tested)
+
+- `gUsers[0]` serializes the `Player` object, including nested `aniRect` instances. JSON reload restores these as plain objects, not instances with `aniRect.prototype` methods.
+- `loadAllArrays()` recreates the main terminal and resets only `proxyWindow` and `mailWindow`. It does not reconstruct child windows into `cast`.
+- **Reader:** `readerWindow` tracks live reader windows for stacking and close cleanup. A stale list can affect offsets/cleanup after reload.
+- **Cards:** `cardWindow` tracks card-window objects used by input/drawing; solitaire card piles are separately held in `cColumns`, `cHoles`, `cStack`, and `cDiscard`. Do not clear or preserve blindly without a reload policy.
+- **Brute force:** `doBrute()` processes `player.bruteWindow` every animation frame and calls `c.setText()` when a job cracks. A deserialized plain object has no `setText` method. If a brute job is active at save time and remains in this array, a later successful crack may throw. This is a **source-level risk**, not yet reproduced in a browser.
+- **Audio:** `player.audioPlayer` is a serialized window reference used as the "already open" sentinel; audio playback resources themselves are not serialized. A stale nonzero object may prevent a fresh audio window from being spawned after reload.
+- **Minesweeper:** `player.minesweeperWindow` holds the live window and board data; it is not rebuilt into `cast`. Its board/window restoration policy is not defined.
+- **No code change made.** A blanket reset would cancel active brute work and discard any open Minesweeper session; rehydrating all windows would be a broader UI restoration feature. This needs an explicit reload policy before implementation.
+- **Design decision needed to close this gap:** Should active brute-force jobs continue after reload with their windows restored, or should reload cancel those jobs? Keep other child-window handling separate rather than assuming one policy fits all.
