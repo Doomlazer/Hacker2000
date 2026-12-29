@@ -972,6 +972,123 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     await waitForGameReady("First reload");
     await reportStartupDiagnostics("first reload");
 
+    progress("Comparing saved-filesystem restore strategies without changing the active world");
+    const filesystemLoadStrategyBenchmark = await page.evaluate(async () => {
+        const count = nodes.length;
+
+        const currentSequential = async () => {
+            for (let i = 0; i < count; i++) {
+                await FileSystem.load(i);
+            }
+        };
+
+        // Reproduce the pre-H2KIndexedDB FileSystem.load implementation:
+        // resolve on request success, then close the connection.
+        const legacyLoad = async nodeID => {
+            const fs = new FileSystem(nodeID);
+            const db = await FileSystem.openDatabase();
+            let data;
+            try {
+                data = await new Promise((resolve, reject) => {
+                    const transaction = db.transaction("filesystems", "readonly");
+                    const request = transaction.objectStore("filesystems").get(nodeID);
+                    request.onsuccess = () => resolve(request.result || null);
+                    request.onerror = () => reject(request.error);
+                });
+            } finally {
+                db.close();
+            }
+            fs.existsOnDisk = !!data;
+            if (data) fs.root = data.root;
+            fs.loaded = true;
+            return fs;
+        };
+
+        const legacySequential = async () => {
+            for (let i = 0; i < count; i++) {
+                await legacyLoad(i);
+            }
+        };
+
+        // One readonly transaction reads the complete store. Rehydrate the
+        // same FileSystem instances/flags after the records have been fetched.
+        const singleBatch = async () => {
+            const db = await FileSystem.openDatabase();
+            let values;
+            let keys;
+            try {
+                await new Promise((resolve, reject) => {
+                    const transaction = db.transaction("filesystems", "readonly");
+                    const store = transaction.objectStore("filesystems");
+                    const valuesRequest = store.getAll();
+                    const keysRequest = store.getAllKeys();
+                    let valuesDone = false;
+                    let keysDone = false;
+                    const finish = () => {
+                        if (valuesDone && keysDone) resolve();
+                    };
+                    valuesRequest.onsuccess = () => {
+                        values = valuesRequest.result;
+                        valuesDone = true;
+                        finish();
+                    };
+                    keysRequest.onsuccess = () => {
+                        keys = keysRequest.result;
+                        keysDone = true;
+                        finish();
+                    };
+                    valuesRequest.onerror = () => reject(valuesRequest.error);
+                    keysRequest.onerror = () => reject(keysRequest.error);
+                    transaction.onerror = () => reject(transaction.error);
+                    transaction.onabort = () => reject(transaction.error || new Error("Batch read aborted."));
+                });
+            } finally {
+                db.close();
+            }
+
+            const recordsByNode = new Map(keys.map((key, index) => [key, values[index]]));
+            for (let i = 0; i < count; i++) {
+                const fs = new FileSystem(i);
+                const data = recordsByNode.get(i) || null;
+                fs.existsOnDisk = !!data;
+                if (data) fs.root = data.root;
+                fs.loaded = true;
+            }
+            return { storedFilesystemCount: keys.length };
+        };
+
+        const measure = async (name, operation) => {
+            const startedAt = performance.now();
+            const details = await operation();
+            return {
+                strategy: name,
+                elapsedMs: Math.round(performance.now() - startedAt),
+                ...(details || {})
+            };
+        };
+
+        const results = [];
+        const rounds = [
+            [
+                ["current-sequential", currentSequential],
+                ["legacy-request-success-sequential", legacySequential],
+                ["single-transaction-getAll", singleBatch]
+            ],
+            [
+                ["single-transaction-getAll", singleBatch],
+                ["legacy-request-success-sequential", legacySequential],
+                ["current-sequential", currentSequential]
+            ]
+        ];
+        for (const round of rounds) {
+            for (const [name, operation] of round) {
+                results.push(await measure(name, operation));
+            }
+        }
+        return { nodeCount: count, results };
+    });
+    console.log("[H2K RELOAD STRATEGY BENCHMARK]", JSON.stringify(filesystemLoadStrategyBenchmark));
+
     progress("Verifying real terminal command output was saved and restored before the welcome-back message");
     const terminalResumeProbe = await page.evaluate(marker => {
         const lines = cast[0].displayLines;
