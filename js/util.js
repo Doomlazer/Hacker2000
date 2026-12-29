@@ -134,7 +134,7 @@ function createJSON(data, filename, mimeType = "application/json") {
     URL.revokeObjectURL(url);
 }
 
-function drawFSProgress(current, total, num = 0) {
+function drawFSProgress(current, total, num = 0, labelOverride = null) {
 
     const width = 400;
     const height = 30;
@@ -171,6 +171,10 @@ function drawFSProgress(current, total, num = 0) {
         case 1:
             str = `Populating email data: ${current}/${total}`
             break;
+    }
+
+    if (labelOverride) {
+        str = `${labelOverride}: ${current}/${total}`;
     }
 
     ctx.fillText(
