@@ -1,12 +1,14 @@
-## Current M1 test status (2026-12-28)
+## Current M1 test status (updated after Actions run #42)
 
-- Branch: `maintenance/m1-test-harness`.
-- Code commit: `47704cf8bc4293209c91cb498fc82e729de9c3c8`.
-- Latest run: [52447388479](https://github.com/Doomlazer/Hacker2000/actions/runs/52447388479). Startup and authentication completed; the first TOUCH assertion failed because the test bridge returned `win.text` instead of terminal output in `win.displayLines`. This is a test-harness capture defect, not evidence of a filesystem persistence failure.
-- Corrected `runTerminalCommand()` to return newly appended display lines after awaiting the filesystem save promise.
-- Still unverified: terminal TOUCH/WRITE/DEL behavior and persistence through both reloads.
-- Next: run the full Playwright regression on the self-hosted Windows runner; preserve both reloads and record the actual result here and in DEVELOPMENT_LOG.md.
-- Keep QA accounts, bridge, credentials and test scaffolding temporary; remove before release/player registration.
+- **Branch:** `maintenance/m1-test-harness`
+- **Latest documentation commit:** `c0266692d3fda0260b00a623997918b82b0d2503`.
+- **Latest test:** [Actions run #42](https://github.com/Doomlazer/Hacker2000/actions/runs/52448477912), tested code commit `208f82d384c5842ec44018ad08f9eb458690eced`, on the self-hosted Windows runner.
+- **Persistence checks completed successfully in run #42:** Local node 0 and remote node 3 authentication; terminal TOUCH and WRITE; both files and contents verified after the first page reload; terminal DEL on both nodes; both files verified absent after the second page reload. Initial readiness was about 65.9 seconds; first reload readiness at 77.8 seconds elapsed; second reload readiness at 85.3 seconds elapsed. Both reloads remain part of the test.
+- **Why workflow is still red:** Final unexpected-page-error assertion at `tests/e2e/authentication.spec.js:113` compares error objects to the string `"WebGL unavailable"`. The listener now stores `{message, stack}` objects, so the known WebGL error from each of the three page loads is incorrectly classified as unexpected. Logs show no other page errors or console errors.
+- **Assessment:** The persistence assertions themselves completed successfully, including persistence and removal across reloads. Overall test run is not yet green. Do not call the whole workflow passed until the stale error filter is fixed and a full clean run passes.
+- **Next action:** After approval, update the final filter to compare `error.message` against the exact expected WebGL error, preserve failures for all other errors, and rerun the unchanged full Playwright flow.
+- **Temporary QA accounts/bridge/test scaffolding:** Still subject to the documented removal gate before release or player-registration implementation.
+
 
 # LLM / Developer Handoff
 
