@@ -414,3 +414,12 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Concurrency correction VERIFIED by observed scheduling:** for the same source head, push run [#207](https://github.com/Doomlazer/Hacker2000/actions/runs/52469015288) was cancelled while PR run #208 completed successfully. This is the intended single-run behavior across push and pull-request events.
 - **Known limits remain:** manual fresh-world/resume and normal-browser smoke checks are still pending; synthetic email coverage is not a substitute for full email UI send/receive testing; no active nuclear event is generated; not every background save call site is independently failure-injected; reader/card/audio/Minesweeper child-window reload lifecycle remains unresolved.
 - **Next:** owner-run manual fresh-world/resume smoke test, then review remaining M1 gaps. PR #1 remains open; `main` is untouched and must not be merged without explicit authorization. Temporary QA accounts and harness remain a release/player-registration cleanup gate.
+
+
+## 2026-12-29 — Skip browser regression runs for documentation-only commits
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Change:** Added `paths-ignore` filters to both `push` and `pull_request` triggers in `.github/workflows/browser-tests.yml`. Changes limited to `docs/**` and Markdown files (`**/*.md`) no longer start the Playwright workflow.
+- **Mixed changes:** GitHub still starts the workflow if a commit also changes any non-ignored file. Changes to game source, tests, package/configuration files, workflow files, and other non-Markdown paths continue to trigger the browser regression suite.
+- **Verification status:** Workflow configuration is committed; a workflow-file change itself is not ignored, so this commit should trigger a run and exercise the updated workflow. The result is not yet verified. Per owner instruction, do not poll Actions; wait for the owner to report completion.
+- **Scope:** CI scheduling only. No game code or test behavior changed. Documentation-only updates after this commit should not consume the self-hosted Playwright runner.
