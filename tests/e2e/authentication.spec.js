@@ -50,8 +50,8 @@ test("local and remote file commands persist creation, contents, and deletion", 
         { timeout: 280000 }
     );
 
-    expect(await page.evaluate(() => window.__H2K_TEST__.readFilesystemProbe(0, localPath))).toBe(localContent);
-    expect(await page.evaluate(() => window.__H2K_TEST__.readFilesystemProbe(3, remotePath))).toBe(remoteContent);
+    expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(0, path), localPath)).toBe(localContent);
+    expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(3, path), remotePath)).toBe(remoteContent);
 
     const remoteLoginAfterReload = await page.evaluate(
         () => window.__H2K_TEST__.authenticate(3)
@@ -73,8 +73,8 @@ test("local and remote file commands persist creation, contents, and deletion", 
         null,
         { timeout: 280000 }
     );
-    expect(await page.evaluate(() => window.__H2K_TEST__.filesystemProbeExists(0, localPath))).toBe(false);
-    expect(await page.evaluate(() => window.__H2K_TEST__.filesystemProbeExists(3, remotePath))).toBe(false);
+    expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(0, path), localPath)).toBe(false);
+    expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(3, path), remotePath)).toBe(false);
 
     const unexpectedPageErrors = pageErrors.filter(message => message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
