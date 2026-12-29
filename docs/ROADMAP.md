@@ -17,6 +17,8 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 - [ ] Verify email generation, login, inbox/sent interactions and persistence; recent commit history includes "email still broken" and "readmail indicator", so email deserves focused regression testing.
 - [ ] Verify audio startup and user-provided URL behavior, including browser autoplay restrictions and failure handling.
 
+- [ ] Verify rejected background saves from terminal commands and routine filesystem logging are caught and reported. The M1 branch now routes these paths through a shared diagnostic handler; Playwright injects a failure through the real command dispatcher and checks recovery.
+
 ## P1 — Resolve known integration and usability debt
 
 - [ ] Fix or remove stale JSON script tags in `index.html`; retain the actual `fetch()` data-loading path.
