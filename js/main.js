@@ -192,6 +192,11 @@ function loadNodes() {
 
             // need to update node info for the time being. 
             // To Do: Update the json instead
+            const worldPreparationStartedAt = performance.now();
+            h2kStartupMark("world-record-preparation-start", {
+                nodeCount: nodes.length,
+                locationCount: locations.length
+            });
             for (let i = 0; i < locations.length; i++) {
                 let node = nodes[i];
                 let city = cities[i];
@@ -219,7 +224,11 @@ function loadNodes() {
 
             if (H2K_TEST_MODE) configureDevelopmentTestAccounts();
 
-            h2kStartupMark("world-records-prepared", { nodeCount: nodes.length, locationCount: locations.length });
+            h2kStartupMark("world-records-prepared", {
+                nodeCount: nodes.length,
+                locationCount: locations.length,
+                preparationMs: Math.round(performance.now() - worldPreparationStartedAt)
+            });
             createAllFS();
             
         })
@@ -741,6 +750,7 @@ function installDevelopmentTestBridge() {
 }
 
 async function loadMap() {
+    const mapSetupStartedAt = performance.now();
     h2kStartupMark("map-setup-start");
     h2kFetchJson('data/map.json', 'map')
         .then(data => data)
@@ -760,7 +770,11 @@ async function loadMap() {
             await nodes[1].fileSystem.save();
             fsDNS(nodes[2].fileSystem, DNSServers[1], 2);
             await nodes[2].fileSystem.save();
-            h2kStartupMark("map-and-dns-setup-complete");
+            h2kStartupMark("map-and-dns-setup-complete", {
+                mapFeatureCount: map.length,
+                dnsFilesystemsSaved: 2,
+                elapsedMs: Math.round(performance.now() - mapSetupStartedAt)
+            });
 
             if (!nodes[256].fileSystem.getFolder(`C:\\Email`)) {
                 console.log("creating all emails")
@@ -814,6 +828,8 @@ async function createAllFS() {
     const concurrency = 50;
     const filesystemGenerationStartedAt = performance.now();
     let batchIndex = 0;
+    let totalGenerationMs = 0;
+    let totalPersistenceMs = 0;
     h2kStartupMark("filesystem-generation-start", { computerCount: locations.length, batchSize: concurrency });
 
     for (let i = 0; i < locations.length; i += concurrency) {
@@ -845,6 +861,8 @@ async function createAllFS() {
             filesystemsToSave.map(fs => fs.save())
         );
         const batchSaveMs = performance.now() - batchSaveStartedAt;
+        totalGenerationMs += batchGenerationMs;
+        totalPersistenceMs += batchSaveMs;
         batchIndex++;
         if (batchIndex === 1 || end === locations.length || batchIndex % 10 === 0) {
             h2kStartupMark("filesystem-generation-batch", {
@@ -862,6 +880,8 @@ async function createAllFS() {
     h2kStartupMark("filesystem-generation-complete", {
         computerCount: locations.length,
         batchCount: batchIndex,
+        generationMs: Math.round(totalGenerationMs),
+        persistenceMs: Math.round(totalPersistenceMs),
         elapsedMs: Math.round(performance.now() - filesystemGenerationStartedAt)
     });
     console.log("ALL FILESYSTEMS CREATED");
