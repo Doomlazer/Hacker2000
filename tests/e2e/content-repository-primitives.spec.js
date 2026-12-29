@@ -162,3 +162,144 @@ test("content repository insertion participates in transaction rollback", async 
     expect(result.message).toBe("intentional content abort");
     expect(result.recordCount).toBe(0);
 });
+
+
+test("content repository reads and hydrates UTF-8 and binary entries without sharing mutable metadata", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForFunction(() => typeof H2KContentRepository !== "undefined");
+
+    const result = await page.evaluate(async () => {
+        const dbName = "__h2k_content_read_test__";
+        const openTestDatabase = () => new Promise((resolve, reject) => {
+            const request = indexedDB.open(dbName, 1);
+            request.onupgradeneeded = () => request.result.createObjectStore("contents");
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const textPrepared = await H2KContentRepository.preparePayload("café 🌍");
+        const binaryPrepared = await H2KContentRepository.preparePayload(new Uint8Array([0, 128, 255]), "bytes");
+
+        try {
+            await H2KIndexedDB.withTransactionStores(
+                ["contents"], "readwrite",
+                (stores, transaction, setResult, fail) => {
+                    H2KContentRepository.putPrepared(
+                        stores.contents, textPrepared,
+                        textId => H2KContentRepository.putPrepared(
+                            stores.contents, binaryPrepared,
+                            binaryId => setResult({ textId, binaryId }), fail
+                        ), fail
+                    );
+                },
+                openTestDatabase
+            );
+
+            return await H2KIndexedDB.withTransactionStores(
+                ["contents"], "readonly",
+                (stores, transaction, setResult, fail) => {
+                    H2KContentRepository.readPrepared(stores.contents, textPrepared.contentId, textRecord => {
+                        H2KContentRepository.readPrepared(stores.contents, binaryPrepared.contentId, binaryRecord => {
+                            const firstEntry = H2KContentRepository.hydrateEntry({
+                                contentId: textRecord.contentId, name: "readme.txt", owner: 10, permissions: "rw-"
+                            }, textRecord);
+                            const secondEntry = H2KContentRepository.hydrateEntry({
+                                contentId: textRecord.contentId, name: "copy.txt", owner: 20, permissions: "r--"
+                            }, textRecord);
+                            const binaryEntry = H2KContentRepository.hydrateEntry({
+                                contentId: binaryRecord.contentId, name: "asset.bin", owner: 30
+                            }, binaryRecord);
+                            binaryEntry.content[0] = 42;
+                            setResult({
+                                firstEntry, secondEntry,
+                                binaryEntryBytes: Array.from(binaryEntry.content),
+                                originalBinaryBytes: Array.from(binaryRecord.payload),
+                                firstAndSecondAreDistinct: firstEntry !== secondEntry
+                            });
+                        }, fail);
+                    }, fail);
+                },
+                openTestDatabase
+            );
+        } finally {
+            await new Promise((resolve, reject) => {
+                const request = indexedDB.deleteDatabase(dbName);
+                request.onsuccess = resolve;
+                request.onerror = () => reject(request.error);
+                request.onblocked = () => reject(new Error("Test database deletion was blocked."));
+            });
+        }
+    });
+
+    expect(result.firstEntry).toMatchObject({
+        name: "readme.txt", owner: 10, permissions: "rw-", content: "café 🌍"
+    });
+    expect(result.secondEntry).toMatchObject({
+        name: "copy.txt", owner: 20, permissions: "r--", content: "café 🌍"
+    });
+    expect(result.firstAndSecondAreDistinct).toBe(true);
+    expect(result.binaryEntryBytes).toEqual([42, 128, 255]);
+    expect(result.originalBinaryBytes).toEqual([0, 128, 255]);
+});
+
+test("content repository rejects missing and malformed content references", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForFunction(() => typeof H2KContentRepository !== "undefined");
+
+    const result = await page.evaluate(async () => {
+        const dbName = "__h2k_content_invalid_read_test__";
+        const openTestDatabase = () => new Promise((resolve, reject) => {
+            const request = indexedDB.open(dbName, 1);
+            request.onupgradeneeded = () => request.result.createObjectStore("contents");
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const readError = async contentId => {
+            try {
+                await H2KIndexedDB.withTransactionStores(
+                    ["contents"], "readonly",
+                    (stores, transaction, setResult, fail) =>
+                        H2KContentRepository.readPrepared(stores.contents, contentId, setResult, fail),
+                    openTestDatabase
+                );
+                return null;
+            } catch (error) {
+                return error.message;
+            }
+        };
+
+        try {
+            await H2KIndexedDB.withTransactionStores(
+                ["contents"], "readwrite",
+                (stores, transaction, setResult) => stores.contents.add({
+                    contentId: "bad-record", recordVersion: 99, encoding: "utf8",
+                    payload: "not valid", byteLength: 9, hashAlgorithm: null, hash: null
+                }, "bad-record"),
+                openTestDatabase
+            );
+            const missingError = await readError("missing-record");
+            const malformedError = await readError("bad-record");
+            let hydrationRejected = false;
+            try {
+                H2KContentRepository.hydrateEntry(
+                    { contentId: "bad-record", name: "bad.txt" },
+                    { contentId: "bad-record", recordVersion: 1, encoding: "utf8",
+                      payload: "wrong length", byteLength: 1, hashAlgorithm: null, hash: null }
+                );
+            } catch (error) {
+                hydrationRejected = /byte length/.test(error.message);
+            }
+            return { missingError, malformedError, hydrationRejected };
+        } finally {
+            await new Promise((resolve, reject) => {
+                const request = indexedDB.deleteDatabase(dbName);
+                request.onsuccess = resolve;
+                request.onerror = () => reject(request.error);
+                request.onblocked = () => reject(new Error("Test database deletion was blocked."));
+            });
+        }
+    });
+
+    expect(result.missingError).toBe("Content record not found: missing-record");
+    expect(result.malformedError).toBe("Unsupported or malformed content record version.");
+    expect(result.hydrationRejected).toBe(true);
+});
