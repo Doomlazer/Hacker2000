@@ -199,8 +199,21 @@ function configureDevelopmentTestAccounts() {
     }
 }
 
+function hasDevelopmentTestAccounts() {
+    return Object.values(H2K_TEST_ACCOUNTS).every(accountConfig => {
+        const account = nodes[accountConfig.nodeId]?.accounts?.[1];
+        return account &&
+            account.user === accountConfig.username &&
+            account.pwd === accountConfig.password;
+    });
+}
+
 function showDevelopmentTestCredentials() {
     if (!H2K_TEST_MODE || !cast[0]) return;
+    if (!hasDevelopmentTestAccounts()) {
+        cast[0].setText("QA TEST MODE NOT INITIALIZED\nStart a fresh world with ?testMode=1 in a clean browser profile.");
+        return;
+    }
     cast[0].setText(
         "DEVELOPMENT QA MODE - TEMPORARY TEST ACCOUNTS\n" +
         "Local computer: qa-local / H2K-local-2000\n" +
@@ -210,7 +223,10 @@ function showDevelopmentTestCredentials() {
 }
 
 function installDevelopmentTestBridge() {
-    if (!H2K_TEST_MODE) return;
+    if (!H2K_TEST_MODE || !hasDevelopmentTestAccounts()) {
+        if (H2K_TEST_MODE) console.warn("[Hacker2000 QA] Test mode requires a world initialized with ?testMode=1.");
+        return;
+    }
 
     window.__H2K_TEST__ = {
         credentials: structuredClone(H2K_TEST_ACCOUNTS),
