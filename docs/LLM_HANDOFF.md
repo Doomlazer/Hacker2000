@@ -68,3 +68,11 @@
 - Next: review the proposed schema against all filesystem mutators/deletion paths and command-installation semantics; then implement isolated repository primitives and compatibility tests before changing the database version.
 
 - Latest follow-on source audit: file mutation methods remain synchronous in-memory operations; persistence is distributed across terminal, SSH/auth, brute-force, key-management, log-maintenance and email call sites. Do not implement shared-content writes by changing only `FileSystem.save()`; audit each caller and centralize the content-aware snapshot coordinator while preserving existing synchronous API behavior.
+
+## Current work — multi-store transaction foundation
+
+- Working branch: feat/indexeddb-multi-store-transaction.
+- Added H2KIndexedDB.withTransactionStores() without modifying the existing single-store helper. It accepts a validated unique store-name list and provides a name-keyed store map to its enqueue callback.
+- Added a focused browser test for two-store commit, atomic abort and duplicate-store validation. **IMPLEMENTED — UNVERIFIED** until the branch's Playwright run completes.
+- No production code calls the helper. No DB version, store layout, save format, filesystem save ordering or migration behavior has changed.
+- Next: run the focused test and full browser suite on win11-arm-h2k; fix any failures, then update verification evidence. Do not start schema migration or content-aware filesystem saves as part of this primitive-only step.
