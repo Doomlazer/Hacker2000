@@ -473,7 +473,7 @@ function suCommand(win, command) {
 
     const username = command.length === 1 ? "root" : command[1];
     const targetIndex = node.accounts.findIndex(
-        account => account.user.toLowerCase() === username.toLowerCase()
+        account => account.user === username
     );
     if (targetIndex === -1) {
         win.setText("su: user '" + username + "' does not exist");
