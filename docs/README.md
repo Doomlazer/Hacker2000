@@ -14,6 +14,7 @@ Welcome to the Hacker2000 project reference. Start with [GAME_BIBLE.md](GAME_BIB
 
 ## Developer testing
 
+- [Ordinary-browser smoke check](ORDINARY_BROWSER_SMOKE_TEST.md) — short manual baseline check; excludes deferred filesystem persistence retests.
 - [Browser QA tests](../tests/README.md) — temporary QA credentials, Playwright setup and cleanup requirements.
 
 ## Documentation rules

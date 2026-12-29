@@ -9,7 +9,7 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 ## P0 — Establish a reliable baseline
 
 - [x] **Automated fresh-world and saved-world persistence regression — VERIFIED.** The merged M1 suite passed in Actions [#242](https://github.com/Doomlazer/Hacker2000/actions/runs/52480720193) on self-hosted `win11-arm-h2k`. Coverage includes local/remote filesystem mutations over real reloads, email-provider mailbox data, player/world/DNS state, game-clock continuity, terminal transcript restoration, exact brute-force checkpoint continuation, representative save-failure recovery, atomic array-batch rollback, and complete `DELETEALL` plus clean fresh-world database reconstruction. This is automated verification of covered paths, not human verification or a universal durability guarantee. The owner has deferred manual repetition of filesystem persistence tests.
-- [ ] **Ordinary-browser smoke check.** Verify fresh-world startup and saved-world resume, terminal input, the core SCAN → SCAN REG → SSH → authentication → filesystem-command loop, direct `MAIL` access, brute-window behavior, and basic focus/drag/scroll/map/window interactions. Do not repeat the deferred filesystem persistence tests. Record browser/OS and exact results.
+- [ ] **Ordinary-browser smoke check.** Follow [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) for fresh-world startup/resume, terminal input, the core SCAN → SCAN REG → SSH → authentication → read-only filesystem-command loop, direct `MAIL` access, brute-window behavior, and basic desktop interactions. Do not repeat the deferred filesystem persistence tests. Record browser/OS and exact results.
 - [ ] Reproduce and document persistence failures; define backup/reset behavior before changing the storage schema.
 - [ ] Verify active nuclear-event persistence; the M1 regression checks nuclear-state snapshots but does not create and resume an active event.
 - [ ] Verify full email UI send/receive behavior. Automated coverage of provider data and synthetic messages does not exercise the complete UI workflow.
@@ -213,3 +213,15 @@ The owner explicitly deferred human repetition of filesystem persistence tests; 
 - The filesystem count is 9,986 because `createAllFS()` iterates the 9,986-entry `locations` dataset; `nodes` has 10,000 entries. The test compares exact expected keys, not just counts.
 - Storage-layer guards block queued/background writes and deletes during the wipe. No database schema changes.
 - This supersedes the earlier IMPLEMENTED — UNVERIFIED entries for complete DELETEALL verification. Full wipe is automated-VERIFIED; no human verification is claimed.
+
+
+## 2026-12-29 — CI docs-only pull-request filtering corrected
+
+- **Cause:** the browser workflow excluded documentation paths on `push` but not on `pull_request`; opening a docs-only PR therefore started the full suite.
+- **Correction:** added the same `paths-ignore` patterns (`docs/**` and `**/*.md`) to the `pull_request` opened/reopened trigger.
+- **Verification:** PR #3 merged at `7b9bbbfeb5e9f3c6f39556a5034ac133bf28bfd9`. Actions [#246](https://github.com/Doomlazer/Hacker2000/actions/runs/52483067923) passed the full browser regression on `win11-arm-h2k`; push run #245 was cancelled by the shared concurrency rule. The docs-only skip is supported by the trigger configuration; it was not separately exercised by a docs-only test PR after the correction.
+- **Scope:** workflow configuration only; no game code or test behavior changed.
+
+## Next manual checkpoint
+
+Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal browser context. Use a private/incognito context for clean-world startup so an existing save is not disturbed. The checklist explicitly excludes manual filesystem create/write/delete retests and destructive `DELETEALL` use in the normal profile.
