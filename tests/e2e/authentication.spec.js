@@ -579,6 +579,90 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(networkCommandProbe.dial.phoneMessage).toContain("/sfx/phone/freesound_community-answering-machine-107318.mp3");
     expect(networkCommandProbe.dial.dtmf).toBe("5551234567rh");
 
+    // Verify each SSH hop can be closed independently, restoring the prior
+    // device and its authenticated account context until the local terminal.
+    progress("Checking chained SSH hop-by-hop EXIT unwinding");
+    const chainedSshExitProbe = await page.evaluate(() => {
+        const terminal = cast[0];
+        const originals = {
+            nodes,
+            nodeStack: player.nodeStack,
+            attachNode,
+            logSSHDisconnect,
+            setText: terminal.setText,
+            setProxyText: terminal.setProxyText,
+            node: terminal.node,
+            toOpen: terminal.toOpen,
+            delete: terminal.delete
+        };
+        const attached = [];
+        const disconnected = [];
+        try {
+            nodes = [
+                { id: 0, lastAuthAccount: 1, authAccountIndex: -1 },
+                { id: 1, lastAuthAccount: 2, authAccountIndex: -1 },
+                { id: 2, lastAuthAccount: 3, authAccountIndex: -1 }
+            ];
+            player.nodeStack = [0, 1, 2];
+            terminal.setText = value => { terminal.text = value; };
+            terminal.setProxyText = () => {};
+            attachNode = (win, node) => {
+                attached.push(node.id);
+                win.node = node;
+            };
+            logSSHDisconnect = win => disconnected.push(win.node.id);
+
+            exitCommand(terminal);
+            const afterThirdExit = {
+                stack: player.nodeStack.slice(),
+                activeNode: terminal.node.id,
+                restoredAccount: nodes[1].authAccountIndex
+            };
+
+            exitCommand(terminal);
+            const afterIntermediateExit = {
+                stack: player.nodeStack.slice(),
+                activeNode: terminal.node.id,
+                restoredAccount: nodes[0].authAccountIndex
+            };
+
+            exitCommand(terminal);
+            const afterLocalExit = {
+                stack: player.nodeStack.slice(),
+                toOpen: terminal.toOpen,
+                delete: terminal.delete
+            };
+            return { afterThirdExit, afterIntermediateExit, afterLocalExit, attached, disconnected };
+        } finally {
+            nodes = originals.nodes;
+            player.nodeStack = originals.nodeStack;
+            attachNode = originals.attachNode;
+            logSSHDisconnect = originals.logSSHDisconnect;
+            terminal.setText = originals.setText;
+            terminal.setProxyText = originals.setProxyText;
+            terminal.node = originals.node;
+            terminal.toOpen = originals.toOpen;
+            terminal.delete = originals.delete;
+        }
+    });
+    expect(chainedSshExitProbe.afterThirdExit).toEqual({
+        stack: [0, 1],
+        activeNode: 1,
+        restoredAccount: 2
+    });
+    expect(chainedSshExitProbe.afterIntermediateExit).toEqual({
+        stack: [0],
+        activeNode: 0,
+        restoredAccount: 1
+    });
+    expect(chainedSshExitProbe.afterLocalExit).toEqual({
+        stack: [0],
+        toOpen: false,
+        delete: true
+    });
+    expect(chainedSshExitProbe.attached).toEqual([1, 0]);
+    expect(chainedSshExitProbe.disconnected).toEqual([2, 1]);
+
     progress("Checking brute-force jobs continue past a nuked target");
     const bruteIsolationProbe = await page.evaluate(() => {
         const originals = {
