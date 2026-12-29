@@ -154,3 +154,26 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 - **Terminal — VERIFIED by Actions #52466063471:** `gUsers[3]` remains a JSON string containing the saved `displayLines` array. The earlier test's manual marker plus explicit save did not validate ordinary command persistence. Current code awaits the command-triggered save and tests an actual Enter-key command across reload. Resume now waits for all filesystem loads and compatibility migrations before appending/speaking `Welcome back...`; no save-record format change is made.
 - **Reader/card/audio/Minesweeper:** Their window and gameplay-state semantics differ. They are not restored by this change and must be handled separately after their intended reload behavior is defined.
 - Brute-job restoration was VERIFIED by Actions #52464050008; the stronger command-driven transcript persistence and filesystem-before-welcome ordering were VERIFIED by Actions #52466063471. Owner-run manual fresh-world/resume validation remains pending.
+
+
+## File storage, command identity and inspection — current source audit (2026-12-29)
+
+**Current implementation (SOURCE-AUDITED):**
+
+- `FileSystem.createFileObject()` stores the complete content as `String(content)` in each file object. `size` is `String(content).length`, not a binary byte count.
+- `FileSystem.save()` structured-clones the complete filesystem root and writes it to the `filesystems` store under the node ID. The store has one record per computer filesystem; there is no separate shared content store or cross-node deduplication.
+- The file object's `extension` is inferred from the filename. No file magic-number parser, type registry or binary inspector was found in the audited path.
+- `READ` opens a generic reader using the file's text content. It does not select a viewer based on format.
+- Generated command files contain generated gibberish placeholder strings. The terminal dispatcher checks whether the lowercased command name appears in the current `C:\\System\\bin` directory listing and then invokes a hard-coded handler. It does not validate file bytes or a trusted executable identity. This is a known gap against the owner's command security decision, not a verified exploit test.
+- The current command dispatcher has no general `CP`/`COPY` or `SCP` case. Existing file commands cover create, write, delete and read; ordinary copy and SCP are roadmap work.
+- **No duplication percentage or byte savings has been measured.** The source structure proves payloads are embedded per filesystem; actual savings require profiling representative generated and saved worlds.
+
+**Target design (ACCEPTED FOR DESIGN; not implemented):**
+
+- A shared, local-to-the-save content repository stores immutable payload records once. Per-computer filesystem entries reference content records but retain independent path/name, owner, permissions and attributes.
+- Editing creates a new content version/reference (copy-on-write). Deleting one filesystem entry must not delete content still referenced elsewhere; orphan collection must be safe and transactional.
+- A format registry identifies file types using defined magic/header bytes where applicable and selects format-aware inspectors. Unknown formats retain generic binary/hex inspection. Extension is advisory, not authoritative.
+- Simulated command bytecode is a player-inspectable representation and identity marker, not a faithful encoding of the JavaScript handler. Trusted canonical command metadata maps authorized executable IDs to internal handlers. Copying files is allowed; copying alone never installs or authorizes a command. The player's terminal-installed command set remains the availability boundary in local and remote sessions.
+- SCP is staged after shared content references and ordinary copy semantics. It must use simulated SSH authorization and preserve chained SSH/hop-by-hop EXIT behavior. Email attachments/downloads are explicitly deferred.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full source findings, design constraints and unresolved details.

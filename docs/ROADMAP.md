@@ -4,28 +4,36 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ## Open work
 
-### On-demand filesystem lifecycle — accepted future goal
+### Shared file-content repository and format-aware files — accepted architecture direction
 
-- **Status:** PLANNED — architecture/design work; not part of the current accuracy audit.
-- The accepted direction is to generate most computer filesystems on demand and persist each computer's state in IndexedDB.
-- Current implementation eagerly generates and persists 9,986 location-backed filesystems during fresh-world initialization and restores filesystem objects for all 10,000 node records on resume. Do not describe the on-demand lifecycle as implemented.
-- Before implementation, design how filesystem generation, persistence, caching/in-memory attachment, remote SSH access and session restoration preserve existing player-visible behavior and save compatibility. No code changes are authorized by this roadmap entry alone.
+- **Status:** PLANNED — source audit complete; detailed design and staged implementation remain.
+- Current file objects embed complete string content inside each per-computer filesystem tree. Each filesystem is persisted separately, so repeated payloads are serialized repeatedly. No shared content repository, content-addressed references, binary representation or magic-number format registry exists today.
+- Target: store unique immutable content once in a shared local IndexedDB repository; keep per-computer filesystem entries independent and lightweight, with separate ownership, permissions, paths and attributes. Use copy-on-write/versioned content so editing one entry does not alter other computers' files.
+- Add format identification from defined magic/header bytes and a registry of safe inspectors (text, structured formats, generic binary/hex, simulated executable/bytecode). Filename extensions may assist presentation but must not be trusted as format or executable identity.
+- Commands must use trusted canonical executable identities mapped to internal handlers. Their simulated bytecode is inspectable but need not reproduce the JavaScript implementation. Copying a command file remains allowed and must not install/authorize it. Command availability is limited to the player's terminal-installed command set, including during remote sessions.
+- Stage 1: benchmark actual duplicate payloads and audit serialization, file mutation, deletion and quota paths.
+- Stage 2: specify content IDs/hashes, immutable content records, filesystem references, file metadata, binary encoding, format headers, executable trust, garbage collection and atomicity.
+- Stage 3: add the repository and compatibility adapter/migration with legacy string-file reads, save preservation and rollback tests.
+- Stage 4: migrate generated and player-created files to references; measure storage and load/save impact.
+- Stage 5: add format registry and safe inspection; migrate command representations to canonical verified executable identities.
+- Stage 6: add ordinary file-copy support if still absent, then SCP using simulated SSH authorization and chained-hop routing.
+- **Not included in this phase:** email attachments or email downloads. On-demand filesystem generation/caching remains a separate future lifecycle goal and must be designed to coexist with this repository.
+- No runtime changes have been made; no storage savings are claimed until measured.
 
 
-### Startup failure presentation — owner UX decision
+### Startup failure presentation — owner decision recorded
 
-- **Status:** SOURCE-AUDITED; no user-visible recovery screen is implemented.
-- `init()` catches IndexedDB world-check, saved-world resume, fresh-world cleanup, and fresh-world generation failures, records test-mode diagnostics where enabled, and writes details to the browser console. The failing path returns without scheduling the game frame, leaving the canvas blank/inert.
-- Existing E2E checks verify selected diagnostic boundaries, not a player-visible explanation or recovery action.
-- A minimal startup error state could identify the failed phase, show a safe message and retry/reload guidance, and preserve saved data. Because this changes the startup UI, defer implementation until the owner chooses the presentation/behavior.
+- **Status:** ACCEPTED FOR IMPLEMENTATION; not yet implemented.
+- Startup failures must show a player-visible state clearly identified as an in-game initialization error, not a simulated terminal/computer error.
+- Show the failed phase and a safe error summary with recovery/retry guidance. Preserve saved-world data; do not automatically reset or delete it. Add E2E coverage for representative failure phases and non-destructive recovery.
 
 
-### MAL local execution semantics — owner decision
+### MAL and terminal command-availability boundary
 
-- **Status:** SOURCE-AUDITED; implementation is incomplete and the intended command scope needs owner direction before code changes.
-- `malCommand()` calls `commandHandler(win, true)`. The `mal` flag checks the local Mal90 `C:\\System\\bin` list, but it does not switch `win.node`, the active filesystem, or the effective account to the local computer.
-- Filesystem handlers such as `PWD`, `LS`, `TOUCH`, `WRITE`, and `DEL` therefore continue using the terminal's attached remote node/account. The previous manual claim that MAL fully executes locally was inaccurate; the manual and references now mark it experimental and describe the limitation.
-- A correct local execution context would need defined behavior for commands that manipulate SSH hops, authentication, or global UI. Do not silently change those gameplay semantics; obtain owner direction before implementation.
+- **Status:** OWNER DECISION RECORDED; implementation audit/fix remains.
+- Command availability is governed by the commands installed on the player's terminal itself, not by the remote computer's bin folder or files present on a remote filesystem. Remote filesystems must not expand the executable command set.
+- `MAL` must obey the same installed-command boundary. Its existing local-bin check and attached remote handler context are inconsistent and need a source-level correction plan. Preserve existing chained SSH behavior and avoid silently redefining MAL's filesystem/SSH context.
+- Command files remain ordinary copyable files; copying does not install or authorize them. Arbitrary same-named files must not satisfy executable identity checks.
 
 ### Broader project accuracy review
 
