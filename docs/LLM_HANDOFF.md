@@ -6,7 +6,7 @@
 
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
-- Default branch: `main`. Current main HEAD: `35401ff9a21a03135d19ae1c3799118cdb9a1311`. PRs #50–#53 are merged: multi-store transaction foundation, same-realm per-node save/delete ordering, isolated shared-content preparation/insertion, and read/hydration primitives. Full browser regression passed for PR #52 in Actions run #491 and PR #53 in run #495. No production schema/store/save-format integration has occurred.
+- Default branch: `main`. Current main HEAD before this feature branch: `d86fdfd685938325f133c64565f70d8a9a7e03ec`. PRs #50–#54 are merged: multi-store transaction foundation, same-realm per-node save/delete ordering, isolated shared-content preparation/insertion, read/hydration primitives, and atomic content/filesystem batches. Full browser regression passed for PR #52 (run #491), PR #53 (run #495), and PR #54 (run #498). No production schema/store/save-format integration has occurred.
 - Shared-file architecture audit: PR [#46](https://github.com/Doomlazer/Hacker2000/pull/46), squash commit `92146c8952f04bd0bba7d63f2201cc4815ae3680`. File-content duplication profiler and measured baseline: PR [#47](https://github.com/Doomlazer/Hacker2000/pull/47), squash commit `8036d6c54e53e7608f4f401ce79c53c8114472ab`; headed Edge E2E #479 passed. Current main before this handoff refresh: `8036d6c54e53e7608f4f401ce79c53c8114472ab`. Inspect the live `main` ref before creating new work.
 - Latest merged player-facing help change: PR [#44](https://github.com/Doomlazer/Hacker2000/pull/44), squash merge `ea1aa2ad317cc7de2440e953e8f5a445becd60c6` (accurate MAP RESET and command-listing help). Latest runtime correctness fix: PR [#43](https://github.com/Doomlazer/Hacker2000/pull/43), merge `a434c761baaf002f7afc892ac43481f872104561` (explicit SSH username lookup and removal of credential logging).
 - Latest merged-main verification: PR #45 squash merge `2d1183f73701e8fc060a8800dd38103ae5ba9786` passed post-merge E2E in [run #467](https://github.com/Doomlazer/Hacker2000/actions/runs/52619706733). PR #45's source tests: [run #415](https://github.com/Doomlazer/Hacker2000/actions/runs/52612134167) passed MAP RESET scale 5 and deterministic SCAN; [run #462](https://github.com/Doomlazer/Hacker2000/actions/runs/52618071717) passed SU/session identity and SSH key workflow; [run #466](https://github.com/Doomlazer/Hacker2000/actions/runs/52619294411) passed exact-username public-key matching. Subsequent SSH help and one-shot `SSH-COPY-ID` corrections passed in [run #469](https://github.com/Doomlazer/Hacker2000/actions/runs/52620363073) and [run #471](https://github.com/Doomlazer/Hacker2000/actions/runs/52620833396). EXIT, DECK LOCK, DIAL and MAL manual accuracy checks passed in [run #474](https://github.com/Doomlazer/Hacker2000/actions/runs/52621528850) and [run #476](https://github.com/Doomlazer/Hacker2000/actions/runs/52621859755). All use headed Microsoft Edge on the configured self-hosted `win11-arm-h2k` Windows x64 runner.
@@ -37,9 +37,8 @@
 - The owner reports saved-world reload is now “almost instant” in local use after PR #37. This is qualitative owner confirmation, not a measured local benchmark. Controlled headed-Edge CI evidence remains recorded above.
 
 ### Next actions
-1. Design and test a prepared atomic content+filesystem-reference batch API, including copy-on-write divergence, abort/quota handling, duplicate references and same-node save ordering. Re-audit all mutation/save call sites before integration.
-2. Design and test a prepared atomic batch API that commits content records and filesystem-reference snapshots together, including duplicate references, copy-on-write divergence, abort/quota failures and node save ordering. Re-audit all mutation/save call sites before integration.
-3. Design resumable migration and rollback against legacy inline-content saves; only then propose a database version/store change. Include conservative reference scanning and garbage collection tests.
+1. Finish verification of the isolated filesystem compatibility adapter (current feature branch), then perform the complete mutation/save call-site audit before any integration.
+2. Design resumable migration and rollback against legacy inline-content saves, including quota/interruption recovery; only then propose a database version/store change. Include conservative reference scanning and garbage collection tests.
 4. Prioritize canonical command representations (34 command names account for about 10.36 MB of current placeholder payloads) while keeping trusted command identity separate from inspectable simulated bytecode and file-format recognition.
 5. Reconcile MAL with the owner-decided terminal-installed command boundary; remote filesystem contents must not expand the available command set. Preserve existing chained SSH behavior.
 6. Define and implement ordinary file copy before SCP. SCP must preserve simulated SSH authentication and chained SSH/hop-by-hop EXIT. Email attachments/downloads remain deferred.
@@ -123,7 +122,16 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 
 ## Latest verified checkpoint — 2026-12-29
 
-- PR #54 merged: `35401ff9a21a03135d19ae1c3799118cdb9a1311`; main HEAD verified at that SHA.
+- PR #54 merged: `35401ff9a21a03135d19ae1c3799118cdb9a1311`; main HEAD after docs refresh is `d86fdfd685938325f133c64565f70d8a9a7e03ec`.
 - Full Playwright browser regression passed: [Actions run #498](https://github.com/Doomlazer/Hacker2000/actions/runs/52636851921), PR head `c00fcc9178552e1a2068e9885f6aa77ef905f017`.
 - The isolated atomic content/filesystem batch primitive is AUTOMATED-VERIFIED. It remains disconnected from production FileSystem save/load and has no production contents store/schema migration.
 - Next recommended step: design and test a compatibility adapter that serializes the existing filesystem tree into content references and hydrates it on load, while preserving synchronous runtime APIs. Before any integration, repeat the full mutation/save call-site audit and test failure/rollback, copy-on-write and legacy compatibility. Quota handling and garbage collection remain later gates.
+
+
+## Current feature work — filesystem content compatibility adapter
+
+- Branch: `feature/shared-content-filesystem-adapter`, based on main `d86fdfd685938325f133c64565f70d8a9a7e03ec`.
+- **IMPLEMENTED — UNVERIFIED:** `H2KContentRepository.prepareFilesystemSnapshot(root)` produces detached prepared content entries and a synchronous version-1 reference-snapshot builder for the existing nested folder/file tree. `hydrateFilesystemSnapshot(snapshot, openDatabase)` supports legacy inline snapshots and hydrates version-1 references while retaining local metadata and removing storage-only fields from runtime entries.
+- E2E round-trip coverage has been added for nested folders, UTF-8/binary payloads, duplicate references, metadata preservation, non-mutation of the source root, and legacy compatibility. Full browser regression has not yet run.
+- No production `contents` store, DB_VERSION change, `FileSystem.save/load/loadMany` integration, migration, or mutation path changes. This adapter is a compatibility test surface only.
+- After browser verification, repeat the mutation/save call-site audit and define migration/recovery/quota and GC gates before integrating anything into production.
