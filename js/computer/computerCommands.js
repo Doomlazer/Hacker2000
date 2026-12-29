@@ -317,7 +317,7 @@ Mal90 Operations Manual
 
         SSH-KEYGEN - Generate a simulated SSH public/private key pair for the current account in its .ssh directory.
 
-        SSH-COPY-ID [USERNAME@IP] - Authenticate with the target account's password and install your public key in its authorized_keys file. Later SSH logins can use public-key authentication.
+        SSH-COPY-ID [USERNAME@IP] - Authenticate with the target account's password, install your public key in its authorized_keys file, then return to the source computer. Later SSH logins can use public-key authentication.
 
         SU [username] - Switch to another account on the current computer. Defaults to root. Root may switch without a password; other users must enter the target account's password. Filesystem permissions follow the active account.\n\n        MAL [COMMAND] - Mal90's terminal shell provides MAL to execute commands locally while connected over SSH. Example: MAL FULLSCREEN
 
