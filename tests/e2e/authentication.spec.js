@@ -123,6 +123,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(fileContentProfile.uniqueContentCount).toBeGreaterThan(0);
     expect(fileContentProfile.totalUtf8Bytes).toBeGreaterThanOrEqual(fileContentProfile.uniqueUtf8Bytes);
     expect(fileContentProfile.theoreticalDuplicateUtf8Bytes).toBeGreaterThanOrEqual(0);
+    expect(fileContentProfile.commandTypeCount).toBeGreaterThan(0);
+    expect(fileContentProfile.oneExistingPayloadPerCommandNameBytes).toBeLessThan(fileContentProfile.commandUtf8Bytes);
 
     expect(computerGeneration.nodeCount).toBe(10000);
     expect(computerGeneration.locationCount).toBe(9986);

@@ -283,6 +283,7 @@ function installDevelopmentTestBridge() {
             let totalUtf8Bytes = 0;
             let commandFileCount = 0;
             let commandUtf8Bytes = 0;
+            const commandPayloads = new Map();
             let emptyContentFileCount = 0;
 
             for (const node of nodes) {
@@ -306,6 +307,13 @@ function installDevelopmentTestBridge() {
                         if (isCommandPath) {
                             commandFileCount++;
                             commandUtf8Bytes += bytes;
+                            let command = commandPayloads.get(file.name);
+                            if (!command) {
+                                command = { name: file.name, count: 0, totalBytes: 0, onePayloadBytes: bytes };
+                                commandPayloads.set(file.name, command);
+                            }
+                            command.count++;
+                            command.totalBytes += bytes;
                         }
 
                         let record = contents.get(content);
@@ -324,6 +332,8 @@ function installDevelopmentTestBridge() {
             }
 
             let uniqueUtf8Bytes = 0;
+            const oneExistingPayloadPerCommandNameBytes = Array.from(commandPayloads.values())
+                .reduce((total, command) => total + command.onePayloadBytes, 0);
             let duplicateContentGroups = 0;
             let duplicateFileOccurrences = 0;
             let crossNodeDuplicateBytes = 0;
@@ -361,6 +371,11 @@ function installDevelopmentTestBridge() {
                 emptyContentFileCount,
                 commandFileCount,
                 commandUtf8Bytes,
+                commandTypeCount: commandPayloads.size,
+                oneExistingPayloadPerCommandNameBytes,
+                estimatedCommandPayloadBytesSaved: commandUtf8Bytes - oneExistingPayloadPerCommandNameBytes,
+                commandPayloadsByName: Array.from(commandPayloads.values())
+                    .sort((a, b) => b.totalBytes - a.totalBytes),
                 filesByExtension: Array.from(extensionCounts, ([extension, count]) => ({ extension, count }))
                     .sort((a, b) => b.count - a.count),
                 largestRepeatedPayloads: largestRepeatedPayloads.slice(0, 10)
