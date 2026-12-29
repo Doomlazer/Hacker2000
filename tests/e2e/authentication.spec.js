@@ -385,6 +385,47 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(emailAfterDeletion.firstInboxContent).toBe(emailBefore.firstInboxContent);
     expect(emailAfterDeletion.firstSentContent).toBe(emailBefore.firstSentContent);
 
+    progress("Creating two active brute-force windows before exercising DELETEALL");
+    const bruteJobsBeforeDeleteAll = await page.evaluate(async () => {
+        const node = nodes[3];
+        const account = node.accounts[1];
+        spawnBruteWin(
+            cast[0],
+            ["brute", account.user + "@" + node.ip_address],
+            node.ip_address,
+            account.user,
+            node
+        );
+        await persistBruteJobs(true);
+        return {
+            windowCount: player.bruteWindow.length,
+            savedCount: (await ArrayStorage.load("bruteJobs") || []).length
+        };
+    });
+    expect(bruteJobsBeforeDeleteAll.windowCount).toBeGreaterThanOrEqual(2);
+    expect(bruteJobsBeforeDeleteAll.savedCount).toBeGreaterThanOrEqual(2);
+
+    progress("Running the actual DELETEALL terminal command");
+    await page.evaluate(async () => {
+        cast[0].inputStr = "DELETEALL";
+        await commandHandler(cast[0]);
+    });
+    await page.waitForFunction(
+        () => cast[0]?.displayLines?.some(line => line.includes("Database deleted")),
+        null,
+        { timeout: 15000 }
+    );
+
+    progress("Refreshing into a new game and checking that no old brute windows return");
+    await page.reload();
+    await waitForGameReady("Fresh game after DELETEALL");
+    const freshGameBruteState = await page.evaluate(async () => ({
+        windowCount: player.bruteWindow.length,
+        savedJobs: await ArrayStorage.load("bruteJobs")
+    }));
+    expect(freshGameBruteState.windowCount).toBe(0);
+    expect(freshGameBruteState.savedJobs).toBeNull();
+
     const unexpectedPageErrors = pageErrors.filter(error => error.message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
     progress("All authentication, filesystem, email, world-state, game-clock, and save-failure checks passed");
