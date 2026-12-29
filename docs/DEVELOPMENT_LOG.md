@@ -671,3 +671,11 @@ Historical entries remain chronological, but when a later investigation corrects
 **Implemented — UNVERIFIED:** moved `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` from `js/computer/computerUtils.js` into new `js/computer/mailWindow.js`. Added its classic-script include immediately after `computerUtils.js`. Existing function names, global call sites, mailbox paths/provider resolution, initial inbox/sent selection and error handling were moved without intentional behavior changes. `computerUtils.js` decreased from 387 to 304 lines; the new module contains 83 lines.
 
 **Verification:** no browser regression has yet been run for this branch. Do not describe this extraction as verified until the self-hosted Actions browser suite passes.
+
+
+## 2026-12-29 — Filesystem command extraction verified and merged
+
+- **PR:** [#16 — Extract filesystem command handlers](https://github.com/Doomlazer/Hacker2000/pull/16), merged at `d9b4b4b919f38eeaf428a7d990aa189943b1d03e`.
+- **Verification:** Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935) completed successfully on self-hosted `win11-arm-h2k`; Playwright browser regression passed.
+- **Result:** shared file-target resolution and TOUCH/WRITE/DEL/READ/CD/LS/PWD handlers now live in `js/computer/filesystemCommands.js`. Existing command-dispatch integration and globals are preserved. New browser checks cover navigation and invalid path/file cases; existing successful filesystem persistence and failure-recovery checks remain in the suite.
+- **Status:** AUTOMATED-VERIFIED. The earlier IMPLEMENTED — UNVERIFIED entry records status at implementation time and is superseded by this entry.
