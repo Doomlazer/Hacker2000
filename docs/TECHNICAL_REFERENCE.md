@@ -75,7 +75,7 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `MAIL` | Open email client |
 | `DECK` / `DECK LOCK` / `DECK QUIT` | Solitaire controls |
 | `MS [size]` / `MS QUIT` | Minesweeper controls |
-| `NUKE` | Nuclear simulation command; inspect in-game help/source for exact arguments |
+| `NUKE` | Invoke the experimental nuclear simulation; the in-game manual does not document it and the handler does not define a documented argument syntax |
 | `SETParam` | Set supported runtime parameters; exact parameter list requires further inspection |
 | `DELETEALL` | Destructively delete the local IndexedDB game database |
 
