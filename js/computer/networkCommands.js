@@ -44,7 +44,7 @@ function hasAuthorizedSSHKey(node, accountIndex, pair) {
     try {
         const content = node.fileSystem.readFile(paths.authorizedKeys, 0);
         if (content === "File not found") return false;
-        return String(content).split(/\\r?\\n/).some(line => line.trim() === pair.publicLine);
+        return String(content).split(/\r?\n/).some(line => line.trim() === pair.publicLine);
     } catch (error) {
         return false;
     }
@@ -103,16 +103,16 @@ function sshKeygenCommand(win) {
         publicLine
     };
     fs.createFile(paths.privateKey, 0, accountIndex, JSON.stringify(pair), accountIndex);
-    fs.createFile(paths.publicKey, 0, accountIndex, publicLine + "\\n", accountIndex);
+    fs.createFile(paths.publicKey, 0, accountIndex, publicLine + "\n", accountIndex);
     if (!fs.exists(paths.privateKey) || !fs.exists(paths.publicKey)) {
         win.setText("ssh-keygen: failed to write the key pair");
         return;
     }
     handleBackgroundPersistence(fs.save(), "SSH key pair save");
     win.setText("Your identification has been saved in " + paths.privateKey +
-        "\\nYour public key is " + paths.publicKey +
-        "\\nKey fingerprint: " + fingerprint +
-        "\\nThis is a simulated SSH key pair for the Hacker2000 world.");
+        "\nYour public key is " + paths.publicKey +
+        "\nKey fingerprint: " + fingerprint +
+        "\nThis is a simulated SSH key pair for the Hacker2000 world.");
 }
 
 function installSSHAuthorizedKey(pending, targetNode, targetAccountIndex) {
@@ -130,19 +130,19 @@ function installSSHAuthorizedKey(pending, targetNode, targetAccountIndex) {
     }
     if (fs.exists(paths.authorizedKeys)) {
         const existing = fs.readFile(paths.authorizedKeys, targetAccountIndex);
-        if (String(existing).split(/\\r?\\n/).some(line => line.trim() === pair.publicLine)) {
+        if (String(existing).split(/\r?\n/).some(line => line.trim() === pair.publicLine)) {
             return { success: true, alreadyInstalled: true, fingerprint: pair.fingerprint };
         }
-        fs.appendFile(paths.authorizedKeys, pair.publicLine + "\\n", targetAccountIndex);
+        fs.appendFile(paths.authorizedKeys, pair.publicLine + "\n", targetAccountIndex);
     } else {
-        fs.createFile(paths.authorizedKeys, 0, targetAccountIndex, pair.publicLine + "\\n", targetAccountIndex);
+        fs.createFile(paths.authorizedKeys, 0, targetAccountIndex, pair.publicLine + "\n", targetAccountIndex);
     }
     if (!fs.exists(paths.authorizedKeys)) {
         return { success: false, message: "ssh-copy-id: unable to write authorized_keys" };
     }
     handleBackgroundPersistence(fs.save(), "SSH authorized_keys save");
     fs.appendFile(targetNode.logFile, gameTimer.formatted() + " - ssh-copy-id installed public key " + pair.fingerprint +
-        " for account " + targetNode.accounts[targetAccountIndex].user + "\\n", 0);
+        " for account " + targetNode.accounts[targetAccountIndex].user + "\n", 0);
     handleBackgroundPersistence(fs.save(), "SSH key installation log save");
     return { success: true, alreadyInstalled: false, fingerprint: pair.fingerprint };
 }
@@ -203,7 +203,7 @@ function sshCommand(win, command) {
     win.setText("Connecting...", false);
 
     if (command.length < 2) {
-        win.setText(`ssh - OpenSSH remote login client\\n\\n\\tssh [ip address]\\n\\tssh [user]@[ip address]\\n\\nex. ssh jdoe@198.51.100.5`);
+        win.setText(`ssh - OpenSSH remote login client\n\n\\tssh [ip address]\n\\tssh [user]@[ip address]\n\nex. ssh jdoe@198.51.100.5`);
         return;
     }
 
