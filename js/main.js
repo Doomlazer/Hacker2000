@@ -242,7 +242,7 @@ function installDevelopmentTestBridge() {
             }
 
             // Enter through the real SSH and username/password command path.
-            win.inputStr = "ssh " + accountConfig.username + "@" + node.ip_address;
+            win.inputStr = "ssh " + node.ip_address;
             commandHandler(win);
             win.inputStr = accountConfig.username;
             commandHandler(win);
@@ -302,7 +302,7 @@ function installDevelopmentTestBridge() {
             const node = nodes[nodeId];
             if (!win || !node) throw new Error("Game terminal or QA node is not ready.");
 
-            win.inputStr = `ssh ${accountConfig.username}@${node.ip_address}`;
+            win.inputStr = `ssh ${node.ip_address}`;
             commandHandler(win);
             win.inputStr = accountConfig.username;
             commandHandler(win);
