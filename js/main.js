@@ -301,9 +301,15 @@ async function createAllEmails() {
         );
         drawFSProgress(end, locations.length, 1);
     }
-    // saving one node !!!should!!! save all file systems 
-    // and doing it after population is fastest
-    await nodes[0].fileSystem.save();
+    // Persist each email-provider filesystem after all accounts and
+    // messages have been populated. Each provider has one server node.
+    const emailServerFileSystems = emailProviders
+        .map((_, index) => nodes[(index + 1) * 256]?.fileSystem)
+        .filter(Boolean);
+
+    await Promise.all(
+        emailServerFileSystems.map(fs => fs.save())
+    );
 
     const quota = await navigator.storage.estimate();
     console.log('Approx total allocated space:', formatBytes(quota.quota));
