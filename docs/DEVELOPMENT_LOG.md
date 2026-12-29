@@ -191,3 +191,14 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Playwright diagnostics:** Logs navigation response/DOMContentLoaded/load timings, relevant JavaScript and JSON/map resource durations and transfer sizes, and the game's startup timeline after initial startup and each of the two reloads. Existing readiness waits, heartbeats, and persistence assertions remain unchanged.
 - **Scope:** Diagnostics only; no startup ordering, generation strategy, readiness condition, persistence behavior, or gameplay behavior changed. Instrumentation is gated by `?testMode=1`.
 - **Verification:** Commit triggers the existing browser regression. Await the owner's report of the Actions result; do not poll. Compare fresh-world startup with reload timings to determine whether the dominant cost is asset loading, filesystem generation/writes, email population, or saved-filesystem restoration.
+
+
+## 2026-12-29 — Analyze first startup timing and correct world-state test baseline
+
+- **Diagnostic run:** [GitHub Actions #56](https://github.com/Doomlazer/Hacker2000/actions/runs/52455242588), tested commit `4c8a1d43639d3bc3f26458f62c799b1fabc7c2fd`, self-hosted runner `win11-arm-h2k` (Windows, Node 22, Playwright/Chromium).
+- **Fresh-world timing:** navigation 0.4 s; JSON/data preparation completed within roughly 0.7 s; generation and IndexedDB persistence of 9,986 filesystems took 69.1 s; map/DNS setup about 0.1 s; email-provider population and persistence about 0.9 s; first game frame at about 70.9 s.
+- **Resume timing:** array restore about 0.15 s; restoring 10,000 filesystems about 9.2 s; first game frame at about 9.5 s after reload navigation. This confirms that first-run filesystem generation and persistence, rather than Playwright installation or asset download, dominate runner startup.
+- **Test failure:** the expanded world-state equality assertion failed because its baseline was captured before the test authenticated to QA computers. Those intentional SSH logins added the two QA computer IPs to `player.compromisedComputers`; the after-reload snapshot therefore correctly contained those changes. This was a test-baseline ordering issue, not evidence of lost persistence.
+- **Correction:** moved the world-state baseline capture to after QA authentication and terminal file operations, immediately before the save/reload. This preserves the assertion while including intentional test mutations in the expected state.
+- **Scope:** no game startup, filesystem generation, persistence, or gameplay behavior was changed. Both reloads and real readiness checks remain.
+- **Next:** rerun the browser regression and inspect the next owner-reported result. Do not optimize generation until the timing data and correctness tests are stable; later performance work should profile the cost of generating and persisting the 9,986 filesystems separately.
