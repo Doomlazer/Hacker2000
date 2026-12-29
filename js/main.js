@@ -101,6 +101,8 @@ async function init() {
     window.addEventListener('resize', doResize);
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener("paste", (event) => {
+        // Match keydown behavior: discard paste input until startup is complete.
+        if (!H2K_GAME_READY) return;
         let text = event.clipboardData.getData("text");
         for (let i = 0; i < text.length; i++) {
             let e = {
