@@ -39,7 +39,7 @@ function showDevelopmentTestCredentials() {
 async function verifyWorldInitializationFailurePropagation() {
     const originals = {
         locations, nodes, emailProviders, map, cast,
-        createFS, loadMap, h2kFetchJson, fsDNS, populateEmailServers,
+        createFS, loadMap, createAllEmails, h2kFetchJson, fsDNS, populateEmailServers,
         drawFSProgress, formatBytes, getRetaliationOptions,
         installDevelopmentTestBridge, aniRect, attachNode,
         showDevelopmentTestCredentials, getWidth, getHeight,
@@ -135,6 +135,7 @@ async function verifyWorldInitializationFailurePropagation() {
         cast = originals.cast;
         createFS = originals.createFS;
         loadMap = originals.loadMap;
+        createAllEmails = originals.createAllEmails;
         h2kFetchJson = originals.h2kFetchJson;
         fsDNS = originals.fsDNS;
         populateEmailServers = originals.populateEmailServers;
