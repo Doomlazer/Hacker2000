@@ -46,8 +46,8 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Discovered node markers | Implemented (source) | `MAP NODE`; player state stores map display preferences |
 | Node/IP generation and simulated network | Implemented (source) | `loadNodes()`, `generateIPs()` |
 | DNS lookup | Implemented (source) | `DNSLOOKUP` command and DNS data |
-| SSH key authentication | Implemented and automated-VERIFIED (Actions run #462) | `SSH-KEYGEN`, `SSH-COPY-ID`, virtual `.ssh`/`authorized_keys`, simulated `publickey` login, private-key permissions, legacy-save command migration and reload persistence; no real cryptography |
-| SSH remote connections | Implemented and automated-VERIFIED (Actions run #462) | `sshCommand()`, per-hop `player.authAccountStack`, password/cached-credential/public-key logging, chained SSH restoration and public-key persistence |
+| SSH key authentication | Implemented and automated-VERIFIED (Actions run #466) | `SSH-KEYGEN`, `SSH-COPY-ID`, virtual `.ssh`/`authorized_keys`, simulated `publickey` login, private-key permissions, legacy-save command migration and reload persistence; no real cryptography |
+| SSH remote connections | Implemented and automated-VERIFIED (Actions run #466) | `sshCommand()`, per-hop `player.authAccountStack`, password/cached-credential/public-key logging, chained SSH restoration and public-key persistence |
 | Chained SSH sessions / hop-by-hop EXIT | Implemented and automated-VERIFIED | E2E regression checks chained SSH and one-hop-at-a-time EXIT unwinding in `tests/e2e/authentication.spec.js` |
 | Cached remote credentials | Implemented (source) | Successful auth stored in compromised account/device state |
 | SCAN and SCAN REG | Implemented and automated-VERIFIED (Actions run #462) | `scanCommand()`; deterministic country-scoped batches of up to 100 undiscovered hosts, simulated service reporting and multi-record registration output |
