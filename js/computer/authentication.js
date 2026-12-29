@@ -74,6 +74,7 @@ function handleAuthenticationInput(win, command) {
         if (accountIndex !== -1) {
             player.pendingAuth = player.pendingAuth || { kind: "ssh" };
             player.pendingAuth.accountIndex = accountIndex;
+            player.authAccountIndex = accountIndex;
             player.askedForName = false;
             player.askedForPwd = true;
             win.authTries = 0;
