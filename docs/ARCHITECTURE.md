@@ -114,6 +114,16 @@ Global event listeners are installed during `init()`: click, keydown, mousemove,
 - SSH authentication updates node/player compromised-account caches.
 - The map visualizes geography and discovered nodes/connections; it is an in-game representation, not a real network scanner.
 
+## Regression test organization and coverage boundaries
+
+The Playwright regression intentionally reuses one expensive fresh-world startup rather than booting a new world for every subsystem. Keep that cost-saving design. Organize assertions and progress output into clear behavioral sections (startup/generation, authentication/network sessions, terminal commands, persistence/reload, failure handling and database reset); use focused QA bridge methods for setup and observation, not extra world boots.
+
+Network coverage has two complementary responsibilities: the isolated command-handler probe verifies SSH setup plus distinct DIAL/HANGUP behavior, while the chained-session probe calls `sshCommand()` twice and `exitCommand()` repeatedly to verify player → intermediate → third traversal and hop-by-hop restoration. Avoid testing SSH setup twice with separate synthetic stack-only probes.
+
+M1 filesystem persistence coverage already creates, writes and deletes files on local and remote QA computers through terminal commands, reloads the page, reconnects to the remote QA computer and verifies persisted content/deletions. The remote helper uses real SSH/authentication, but then explicitly binds the target node's `fileSystem` to the terminal for the filesystem command probe; it does not independently prove that production `attachNode()` resolves the correct filesystem on every remote hop. Treat that as a distinct integration boundary if future evidence warrants a test; do not duplicate the existing reload-persistence test.
+
+When a full snapshot equality assertion already covers nested fields (for example DNS servers and keys), avoid immediately repeating those same field assertions unless they provide a separate diagnostic or contract boundary. Preserve distinct checks when they validate separate behavior.
+
 ## Persistence model
 
 Two IndexedDB object stores are created under database `VirtualFileSystemDB` version 2:

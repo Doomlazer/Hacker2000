@@ -1,3 +1,15 @@
+## Current regression review pickup — PR #33 (2026-12-29)
+
+- **Active PR:** [#33 — Chained SSH hop-by-hop regression](https://github.com/Doomlazer/Hacker2000/pull/33), branch `test/chained-ssh-unwind-regression`.
+- **Corrected code/test revision:** `51268557ba929f6e14145eb1d62b9f92a67e2b16`; documentation commits follow this revision, so query the branch for its live HEAD before further work.
+- **Current status:** AUTOMATED-VERIFIED. Earlier Actions run [#364](https://github.com/Doomlazer/Hacker2000/actions/runs/52588039803) failed on the first version of the chained-session probe. The corrected code/test revision `51268557ba929f6e14145eb1d62b9f92a67e2b16` passed the full Playwright regression in Actions [#365](https://github.com/Doomlazer/Hacker2000/actions/runs/52590144367) on self-hosted `win11-arm-h2k`; the Playwright job and all steps succeeded.
+- **Test change:** the revised chained probe calls `sshCommand()` twice against controlled in-memory nodes, checks both active session contexts and account indices, then exercises each `EXIT` through return to local terminal. `attachNode`, proxy creation and logging side effects are controlled stubs; this isolates session-stack semantics while using the real command handlers.
+- **Existing persistence coverage:** M1 already exercises local and remote filesystem create/write/delete through terminal commands and real reloads, reconnecting to the remote QA node after reload. The remote QA helper uses real SSH/authentication but explicitly assigns the node's `fileSystem` to the terminal after attachment. Do not add a duplicate remote persistence test. If warranted later, separately test production `attachNode()` filesystem resolution.
+- **Overlap cleanup:** removed redundant DNS subfield assertions after full world-state equality. Retained the separate network command probe because DIAL and HANGUP are distinct behaviors from chained SSH unwind.
+- **Suite efficiency policy:** retain one expensive fresh-world boot, reuse it for focused probes, and use real reloads only for persistence contracts. Prefer named progress/test-step boundaries and targeted QA helpers over multiple redundant full boots.
+- **Documentation:** ARCHITECTURE, DEVELOPMENT_LOG, ROADMAP and this handoff record the coverage boundaries and rationale.
+- **Next:** PR #33 is ready for squash merge. No runtime or persistence changes are included.
+
 
 ## Owner-confirmed network compatibility invariant — 2026-12-29
 

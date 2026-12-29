@@ -68,7 +68,7 @@ These are candidate design topics, not confirmed commitments:
 ## Immediate next work
 
 - **PR #25 — AUTOMATED-VERIFIED and MERGED:** network session and telephone handlers `sshCommand()`, `hangupCommand()` and `dialCommand()` now live in `js/computer/networkCommands.js`; classic-script loading and global command names are preserved. The complete Playwright regression passed in Actions [#52574947682](https://github.com/Doomlazer/Hacker2000/actions/runs/52574947682) on self-hosted `win11-arm-h2k`; PR #25 was squash-merged as `4d1ea4c65416f5054c2ba49ab05dd6d61c6eed2f`.
-- **Required network regression gap:** add an explicit chained-SSH Playwright test: connect player → intermediate computer → third computer; verify active terminal/session context and stack at each hop; disconnect one hop and verify restoration of the intermediate session. Extend coverage to save/reload only if the current persistence model is expected to retain that session state. This is an existing gameplay capability and must not be removed or flattened by refactoring. **Not yet implemented or verified.**
+- **Chained SSH regression — IMPLEMENTED, AWAITING VERIFICATION (PR #33):** calls the actual `sshCommand()` twice, checks player → intermediate → third computer stack/active-node/authentication context, then verifies each `EXIT` restores the preceding node and local `EXIT` closes the terminal. This is an existing gameplay capability, not a new feature. No SSH session save/reload expectation is assumed. The full Playwright regression passed in Actions [#365](https://github.com/Doomlazer/Hacker2000/actions/runs/52590144367) against tested code revision `51268557ba929f6e14145eb1d62b9f92a67e2b16`.
 - Continue the foundation audit at the current authentication/network boundary; preserve established gameplay and classic-script integration.
 
 ## Priority policy
@@ -355,3 +355,11 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 ### Chained SSH regression — expanded requirement
 
 The regression must verify the complete unwind sequence, not merely one pop: connect player → intermediate → third computer; `EXIT` from the third computer returns to the intermediate; a second `EXIT` returns to the player machine; and `EXIT` at the local machine retains its existing terminal-close behavior. At every stage assert the connection stack, active terminal/node binding, and restored authentication context. `HANGUP` is the separate phone-call command and is not the SSH close operation. This is test coverage for existing behavior; no networking redesign is requested.
+
+
+## Regression efficiency review — 2026-12-29
+
+- Preserve the single expensive fresh-world Playwright boot; use the existing scenario for subsystem probes and real reload checks.
+- Do not add another remote-filesystem persistence test: M1 already verifies local and remote file create/write/delete across reloads, using the real SSH/authentication route. Its QA helper explicitly binds the remote node filesystem after connecting, so production `attachNode()` filesystem resolution remains a separate, narrower integration boundary.
+- Keep the isolated SSH/DIAL/HANGUP command probe for their individual handler contracts, and use one chained-SSH probe for repeated SSH setup plus multi-hop `EXIT` restoration. Avoid a second synthetic stack-only test.
+- Remove assertions duplicated by an immediately preceding full snapshot equality check; retain independent assertions that prove separate behavior.

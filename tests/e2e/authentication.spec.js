@@ -579,6 +579,121 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(networkCommandProbe.dial.phoneMessage).toContain("/sfx/phone/freesound_community-answering-machine-107318.mp3");
     expect(networkCommandProbe.dial.dtmf).toBe("5551234567rh");
 
+    // Exercise the real SSH handler twice, then unwind one hop at a time.
+    // This complements the existing isolated SSH/HANGUP/DIAL handler probe:
+    // here the important contract is the live connection stack and restoration.
+    progress("Checking chained SSH hop-by-hop EXIT unwinding");
+    const chainedSshExitProbe = await page.evaluate(() => {
+        const terminal = cast[0];
+        const originals = {
+            nodes,
+            nodeStack: player.nodeStack,
+            proxyWindow: player.proxyWindow,
+            tryAuthName: player.tryAuthName,
+            uName: player.uName,
+            authAccountIndex: player.authAccountIndex,
+            attachNode,
+            spawnProxyWin,
+            logSSH,
+            logSSHDisconnect,
+            setText: terminal.setText,
+            setProxyText: terminal.setProxyText,
+            node: terminal.node,
+            toOpen: terminal.toOpen,
+            delete: terminal.delete
+        };
+        const attached = [];
+        const disconnected = [];
+        try {
+            nodes = [
+                { id: 0, ip_address: "192.0.2.10", lastAuthAccount: 1, authAccountIndex: 1, compromisedAccounts: [1], accounts: [{ user: "root" }, { user: "local" }] },
+                { id: 1, ip_address: "192.0.2.11", lastAuthAccount: 2, authAccountIndex: -1, compromisedAccounts: [2], accounts: [{ user: "root" }, { user: "unused" }, { user: "intermediate" }] },
+                { id: 2, ip_address: "192.0.2.12", lastAuthAccount: 3, authAccountIndex: -1, compromisedAccounts: [3], accounts: [{ user: "root" }, { user: "unused" }, { user: "unused2" }, { user: "third" }] }
+            ];
+            player.nodeStack = [0];
+            player.proxyWindow = [];
+            player.uName = "qa-user";
+            player.tryAuthName = "";
+            player.authAccountIndex = 1;
+            terminal.node = nodes[0];
+            terminal.setText = value => { terminal.text = value; };
+            terminal.setProxyText = () => {};
+            spawnProxyWin = () => { player.proxyWindow.push({}); };
+            logSSH = () => {};
+            attachNode = (win, node) => {
+                attached.push(node.id);
+                win.node = node;
+            };
+            logSSHDisconnect = win => disconnected.push(win.node.id);
+
+            sshCommand(terminal, ["ssh", nodes[1].ip_address]);
+            const atIntermediate = {
+                stack: player.nodeStack.slice(),
+                activeNode: terminal.node.id,
+                authenticatedAccount: player.authAccountIndex
+            };
+            sshCommand(terminal, ["ssh", nodes[2].ip_address]);
+            const atThird = {
+                stack: player.nodeStack.slice(),
+                activeNode: terminal.node.id,
+                authenticatedAccount: player.authAccountIndex
+            };
+
+            exitCommand(terminal);
+            const afterThirdExit = {
+                stack: player.nodeStack.slice(),
+                activeNode: terminal.node.id,
+                restoredAccount: nodes[1].authAccountIndex
+            };
+            exitCommand(terminal);
+            const afterIntermediateExit = {
+                stack: player.nodeStack.slice(),
+                activeNode: terminal.node.id,
+                restoredAccount: nodes[0].authAccountIndex
+            };
+            exitCommand(terminal);
+            const afterLocalExit = {
+                stack: player.nodeStack.slice(),
+                toOpen: terminal.toOpen,
+                delete: terminal.delete
+            };
+            return { atIntermediate, atThird, afterThirdExit, afterIntermediateExit, afterLocalExit, attached, disconnected };
+        } finally {
+            nodes = originals.nodes;
+            player.nodeStack = originals.nodeStack;
+            player.proxyWindow = originals.proxyWindow;
+            player.tryAuthName = originals.tryAuthName;
+            player.uName = originals.uName;
+            player.authAccountIndex = originals.authAccountIndex;
+            attachNode = originals.attachNode;
+            spawnProxyWin = originals.spawnProxyWin;
+            logSSH = originals.logSSH;
+            logSSHDisconnect = originals.logSSHDisconnect;
+            terminal.setText = originals.setText;
+            terminal.setProxyText = originals.setProxyText;
+            terminal.node = originals.node;
+            terminal.toOpen = originals.toOpen;
+            terminal.delete = originals.delete;
+        }
+    });
+    expect(chainedSshExitProbe.atIntermediate).toEqual({
+        stack: [0, 1], activeNode: 1, authenticatedAccount: 2
+    });
+    expect(chainedSshExitProbe.atThird).toEqual({
+        stack: [0, 1, 2], activeNode: 2, authenticatedAccount: 3
+    });
+    expect(chainedSshExitProbe.afterThirdExit).toEqual({
+        stack: [0, 1], activeNode: 1, restoredAccount: 2
+    });
+    expect(chainedSshExitProbe.afterIntermediateExit).toEqual({
+        stack: [0], activeNode: 0, restoredAccount: 1
+    });
+    expect(chainedSshExitProbe.afterLocalExit).toEqual({
+        stack: [0], toOpen: false, delete: true
+    });
+    expect(chainedSshExitProbe.attached).toEqual([1, 2, 1, 0]);
+    expect(chainedSshExitProbe.disconnected).toEqual([2, 1]);
+
     progress("Checking brute-force jobs continue past a nuked target");
     const bruteIsolationProbe = await page.evaluate(() => {
         const originals = {
@@ -887,8 +1002,6 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
     );
     expect(worldStateAfter).toEqual(worldStateBefore);
-    expect(worldStateAfter.dnsServers).toEqual(worldStateBefore.dnsServers);
-    expect(worldStateAfter.dnsKeys).toEqual(worldStateBefore.dnsKeys);
 
     progress("Verifying game-clock continuity across reload");
     const gameClockAfterReload = await page.evaluate(
