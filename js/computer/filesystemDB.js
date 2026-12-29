@@ -1,3 +1,5 @@
+var H2K_PERSISTENCE_DISABLED = false;
+
 class ArrayStorage {
 
     static DB_NAME = "VirtualFileSystemDB";
@@ -58,8 +60,17 @@ class ArrayStorage {
 
     static async save(name, array) {
 
+        if (H2K_PERSISTENCE_DISABLED) {
+            throw new Error("Persistence is disabled because DELETEALL is in progress.");
+        }
+
         const db =
             await ArrayStorage.openDatabase();
+
+        if (H2K_PERSISTENCE_DISABLED) {
+            db.close();
+            throw new Error("Persistence is disabled because DELETEALL is in progress.");
+        }
 
 
         try {
@@ -120,6 +131,9 @@ class ArrayStorage {
     // Values are serialized before opening the transaction so serialization
     // failures cannot leave a partially updated set of records.
     static async saveMany(entries) {
+        if (H2K_PERSISTENCE_DISABLED) {
+            throw new Error("Persistence is disabled because DELETEALL is in progress.");
+        }
         if (!Array.isArray(entries) || entries.length === 0) {
             throw new TypeError("ArrayStorage.saveMany requires at least one entry.");
         }
@@ -138,6 +152,10 @@ class ArrayStorage {
         });
 
         const db = await ArrayStorage.openDatabase();
+        if (H2K_PERSISTENCE_DISABLED) {
+            db.close();
+            throw new Error("Persistence is disabled because DELETEALL is in progress.");
+        }
         try {
             await new Promise((resolve, reject) => {
                 const transaction = db.transaction(
@@ -534,6 +552,10 @@ class FileSystem {
 
     save() {
 
+        if (H2K_PERSISTENCE_DISABLED) {
+            return Promise.reject(new Error("Persistence is disabled because DELETEALL is in progress."));
+        }
+
         /*
          * Take the snapshot immediately.
          *
@@ -567,8 +589,17 @@ class FileSystem {
                 })
                 .then(async () => {
 
+                    if (H2K_PERSISTENCE_DISABLED) {
+                        throw new Error("Persistence is disabled because DELETEALL is in progress.");
+                    }
+
                     const db =
                         await FileSystem.openDatabase();
+
+                    if (H2K_PERSISTENCE_DISABLED) {
+                        db.close();
+                        throw new Error("Persistence is disabled because DELETEALL is in progress.");
+                    }
 
 
                     try {
