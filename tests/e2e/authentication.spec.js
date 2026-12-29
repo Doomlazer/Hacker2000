@@ -1269,12 +1269,19 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         emailProbe.path
     )).toBe(true);
 
-    progress("Rechecking remote authentication after reload");
+    progress("Rechecking public-key authentication after reload");
+    const publicKeyLogCountBeforeReloadLogin = await page.evaluate(() =>
+        nodes[3].fileSystem.readFile(nodes[3].logFile, 0).split("using publickey").length - 1
+    );
     const remoteLoginAfterReload = await page.evaluate(
         () => window.__H2K_TEST__.authenticate(3)
     );
+    const publicKeyLogCountAfterReloadLogin = await page.evaluate(() =>
+        nodes[3].fileSystem.readFile(nodes[3].logFile, 0).split("using publickey").length - 1
+    );
     expect(remoteLoginAfterReload.authenticated).toBe(true);
     expect(remoteLoginAfterReload.accountIndex).toBe(1);
+    expect(publicKeyLogCountAfterReloadLogin).toBe(publicKeyLogCountBeforeReloadLogin + 1);
 
     progress("Verifying remote filesystem writes and reads through authenticated SSH after reload");
     const remoteUpdatedContent = "H2K remote filesystem was modified after reload over SSH.";
