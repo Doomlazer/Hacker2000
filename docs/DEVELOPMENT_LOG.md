@@ -478,3 +478,12 @@ Historical entries remain chronological, but when a later investigation corrects
 - **IMPLEMENTED — UNVERIFIED:** the browser regression now invokes the normal `MAIL` terminal command and asserts that the window opens with authentication mode disabled and the player's mailbox folders loaded.
 - **Filesystem persistence status:** local/remote TOUCH, WRITE, and DEL across real page reloads, email-provider filesystem/message persistence, and representative save-failure/atomicity checks are **VERIFIED by automated testing** in Actions [#222](https://github.com/Doomlazer/Hacker2000/actions/runs/52474256598) on `win11-arm-h2k`. The owner has explicitly deferred repeating the manual file-persistence checks for now. Record this as automated verification, **not human verification**; no claim is made about every browser/device/storage-failure scenario.
 - **Current status of the two new changes:** both code paths and their stronger regressions are implemented but remain **UNVERIFIED** until a successful Actions run on this revision. Do not describe the brute-force checkpoint fix or direct mail access as verified before that result.
+
+
+## 2026-12-29 — Mail body click behavior recorded; M1 remains the priority
+
+- **User-observed issue:** clicking inside the email body/content area unexpectedly changes the currently selected email. This is recorded as a known mail-UI defect for later investigation; it is not being changed as part of the current direct-mailbox-access work.
+- **Scope decision:** keep the current mail UI/storage implementation otherwise intact. Do not begin the deferred mail-app overhaul. Revisit this click/selection behavior after the M1 stabilization work, unless it proves to block the agreed M1 acceptance path.
+- **Brute-force checkpoint tolerance:** the owner explicitly accepts that a reload may repeat up to roughly the last second of search due to periodic checkpointing. The required behavior is to resume near the saved position rather than restart from the beginning.
+- **Verification boundary:** the new brute-force exact-checkpoint and direct-player-mailbox changes remain **IMPLEMENTED — UNVERIFIED** pending Actions #233 at the last known status. Do not promote them to VERIFIED until the owner reports completion and the run is inspected.
+- **Next:** finish verification of the current changes, then close remaining M1 gaps using the roadmap. Keep the file-persistence human retest deferred; its covered paths are automated-verified only.
