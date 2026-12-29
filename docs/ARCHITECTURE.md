@@ -168,3 +168,11 @@ Persistence is performed by callers after mutation, which means a future content
 This inventory is not necessarily exhaustive of indirect/dynamic callers; repeat repository-wide call-site searches when implementation begins. It demonstrates that file payload mutation, filesystem snapshot persistence, and world-array persistence are separate layers today.
 
 **Implementation consequence:** retain the synchronous in-memory contract or introduce an explicit, staged API migration. The preferred first compatibility step is to let existing callers continue mutating an in-memory tree, but route every persisted snapshot through a single content-aware save coordinator that can atomically commit the new content records and the filesystem snapshot. Ensure queued saves capture a consistent tree/content view and that later snapshots cannot be overwritten by stale work. Multi-node operations such as SSH logging need explicit ordering/failure semantics. Do not assume every mutation has an immediately adjacent save call; audit each caller and its enclosing operation.
+
+## Multi-store transaction primitive — IMPLEMENTED / UNVERIFIED
+
+- Added H2KIndexedDB.withTransactionStores(storeNames, mode, enqueue, openDatabase) as a separate compatibility surface. It creates one native IndexedDB transaction spanning the requested stores and exposes a name-keyed store map plus the existing set-result/fail callback pattern.
+- The original single-store withTransaction() method and its callback signature/injection point are unchanged. Store names must be a non-empty array of unique non-empty strings; callback validation occurs before opening the database.
+- Added a browser regression for a two-store commit, explicit abort after writes (both stores must retain their previous values), and duplicate-store rejection.
+- NOT YET VERIFIED: no browser run has executed this branch yet. No production caller uses the new primitive; DB version 2, object stores, serialized records and save behavior remain unchanged.
+- This is only the transaction foundation. It does not solve stale cross-instance saves, snapshot coordination, migration ordering or content garbage collection. Those remain separate design/implementation gates.
