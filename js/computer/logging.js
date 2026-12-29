@@ -59,9 +59,13 @@ function logSSHAuthentication(win, node, account, method) {
     node.fileSystem.appendFile(node.logFile, message, 0);
     if (sourceNode && sourceNode.fileSystem) {
         sourceNode.fileSystem.appendFile(sourceNode.logFile, message, 0);
-        handleBackgroundPersistence(sourceNode.fileSystem.save(), "SSH authentication source log save");
+        if (typeof sourceNode.fileSystem.save === "function") {
+            handleBackgroundPersistence(sourceNode.fileSystem.save(), "SSH authentication source log save");
+        }
     }
-    handleBackgroundPersistence(node.fileSystem.save(), "SSH authentication destination log save");
+    if (typeof node.fileSystem.save === "function") {
+        handleBackgroundPersistence(node.fileSystem.save(), "SSH authentication destination log save");
+    }
 }
 
 function logSUSwitch(node, previousAccount, nextAccount) {
@@ -71,5 +75,7 @@ function logSUSwitch(node, previousAccount, nextAccount) {
         " switched to " + nextUser + "\n";
 
     node.fileSystem.appendFile(node.logFile, message, 0);
-    handleBackgroundPersistence(node.fileSystem.save(), "SU session switch log save");
+    if (typeof node.fileSystem.save === "function") {
+        handleBackgroundPersistence(node.fileSystem.save(), "SU session switch log save");
+    }
 }
