@@ -58,7 +58,7 @@
 
 - **Status:** **SOURCE-AUDITED / CLOSED.** The owner reported seeing a 10,009 maximum and asked for a source check.
 - The source audit established that 10,009 is the saved-world resume total (9 coarse saved-array progress increments plus 10,000 filesystem restores); fresh-world generation uses the 9,986-entry `locations` array. The two startup paths are distinct.
-- The owner confirmed the 10,009 calculation is acceptable and requested documentation only. No runtime count or label change was requested.
+- The owner confirmed the 10,009 calculation is acceptable and requested documentation only; no counter change was requested. The separate earlier request to label fresh-world generation “Creating game world” remains open and is tracked in ROADMAP.md.
 - The broader project accuracy review is tracked separately below.
 
 
