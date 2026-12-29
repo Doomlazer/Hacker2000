@@ -117,7 +117,7 @@ function scanCommand(win, command) {
         for (let i = 0; i < 100; i++) {
             const r = getRandInt(nodes.length);
             const n = nodes[r];
-            if (n.country == player.selCountry && !n.discoverd && !n.nuked) {
+            if (n.country == player.selCountry && !n.discovered && !n.nuked) {
                 n.discovered = true;
                 win.text += `Found...${n.ip_address}\n`;
                 win.setText(win.text);
