@@ -57,6 +57,7 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 ## Current work — filesystem command extraction
 
 - Branch: `refactor/extract-filesystem-commands`, based on PR #15 merge commit `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`.
+- PR: [#16 — Extract filesystem command handlers](https://github.com/Doomlazer/Hacker2000/pull/16); current branch tip `98f74dfef9b79fb4bd9430bd5a4fa0e1252bdac1`.
 - Moved shared file-target resolution plus TOUCH, WRITE, DEL, READ, CD, LS and PWD handlers into `js/computer/filesystemCommands.js`; command handler bodies are moved without intended behavior changes.
 - Added a classic-script include immediately after `computerCommands.js` and expanded the existing Playwright scenario for directory navigation and invalid paths/targets. Existing persistence coverage already exercises successful TOUCH/WRITE/DEL and reload.
 - **Status: IMPLEMENTED — UNVERIFIED.** Run self-hosted Actions before merge; do not claim verification until it passes.
