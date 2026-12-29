@@ -1,6 +1,6 @@
 # Ordinary-browser smoke check
 
-**Goal:** catch obvious player-facing or browser/deployment problems that automated regression cannot. Target: **5–10 minutes**. This is not a full QA pass.
+**Goal:** catch obvious player-facing or browser/deployment problems that automated regression cannot. Target: **about 5–10 minutes of hands-on checking**, plus the one-time world-generation wait. This is not a full QA pass.
 
 **Test URL:** [GitHub Pages playable alpha](https://doomlazer.github.io/Hacker2000/)
 
@@ -12,7 +12,7 @@
 
 ## The short checklist
 
-- [ ] **1. Fresh launch:** Open the GitHub Pages URL. Confirm the intro/startup completes and the game becomes interactive. Note any long stall, missing assets, blank canvas or obvious console error.
+- [ ] **1. Fresh launch:** Open the GitHub Pages URL. Let initial world generation finish; confirm the intro/startup completes and the game becomes interactive. Note a blank canvas, missing assets, obvious console errors or a genuine stall (not just slow first-time generation).
 - [ ] **2. Resume:** Reload that same tab. Confirm the saved world loads and the desktop/terminal becomes usable again.
 - [ ] **3. Terminal:** Dismiss the intro normally. Run `HELP` and one simple local command such as `DIR`. Confirm input, output and scrolling work.
 - [ ] **4. Network, if credentials are already available:** Run `SCAN`, connect to a reachable target with `SSH`, authenticate, run a read-only command such as `DIR`, then `EXIT`. Confirm you return to the expected local terminal. **Do not spend time grinding for credentials**; mark this step SKIPPED if no suitable account is readily available. Chained SSH and its per-hop `EXIT` behavior already have automated handler-level regression coverage.
