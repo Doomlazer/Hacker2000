@@ -179,3 +179,10 @@
 - Updated the in-game manual, Player Reference and Technical Reference. Reworked the existing E2E coverage to isolate two targets and assert service output, multi-record registration, and repeat-scan behavior without stubbing randomness.
 - This is fictional-world simulation only; it does not perform network requests or establish SSH connections.
 - Work is on `feature/unix-scan-su-ssh-keys` / draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45); E2E verification is pending.
+
+
+## 2026-12-29 — SCAN and MAP RESET verification
+
+- **VERIFIED:** updated browser regression suite passed in GitHub Actions [run #415](https://github.com/Doomlazer/Hacker2000/actions/runs/52612134167), commit `9d4e93f00104fe04a09e427c381b76c698020d23`. The test covers the scale-5 MAP RESET behavior, deterministic SCAN discovery, service output, multi-record SCAN REG results and repeat-scan behavior.
+- The run includes the SCAN source and E2E test commits. Subsequent commits on this branch through the current documentation refresh change documentation only.
+- **Limit:** this verifies the implemented behavior in the automated browser suite; it is not a manual visual review.
