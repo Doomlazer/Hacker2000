@@ -1,5 +1,13 @@
 ## Current M1 persistence status — 2026-12-29
 
+### Player activity and terminal session reload — IMPLEMENTED — UNVERIFIED
+
+- Saved-world loading now rehydrates each valid saved brute window with `aniRect.prototype`, reattaches it to `cast`, and keeps it in `player.bruteWindow`. The saved job's own search fields (target, account index, candidate index, loop count, elapsed-time origin, and visible text/state) remain intact, allowing `doBrute()` to continue after reload.
+- The terminal's saved `displayLines` are restored before `Welcome back...` is appended. The existing `gUsers[3]` string-encoded transcript format is unchanged.
+- Playwright now creates an active QA brute job and a unique terminal transcript marker, performs a real page reload, checks transcript ordering, verifies the restored brute window has live `aniRect` methods and is present in `cast`, then executes another brute-search step.
+- **Status:** IMPLEMENTED — UNVERIFIED until the owner reports a passing Actions run for the new code/test revision. No runtime result is claimed yet.
+- Reader/card/audio/Minesweeper window restoration remains separate and unresolved; this change does not clear or rehydrate those fields.
+
 ### Background save rejection handling — follow-up call-site audit awaiting CI
 - Added `handleBackgroundPersistence()` in `js/main.js`. It catches rejected background save promises and logs a contextual `[Hacker2000]` error; QA mode also retains structured diagnostics.
 - Routed `commandHandler()` world-state saves, brute-force authentication-log saves and `doCleanLogs()` filesystem saves through the helper.
@@ -15,7 +23,7 @@
 - **DNS persistence correction and coverage:** `saveAllArrays()` previously wrote the `DNSServers` array to the `DNSKeys` key and then overwrote it with the actual DNS key object. The save key and backward-compatible load fallback were corrected. The QA world-state probe snapshots both `DNSServers` and `DNSKeys`. Playwright temporarily replaces the DNS server list with a non-default test list, verifies that exact value survives the first reload, then restores the original list and verifies that restoration survives the second reload. It also compares `DNSKeys` across the first reload. An earlier revision of the probe omitted DNS despite the log describing an assertion; this follow-up closes that coverage gap.
 - **Broader state paths:** `gUsers[0]` stores the player object; `map` stores the map feature array; `nukes` stores nuclear-event objects; `gUsers[1]` stores the game-clock origin. Commit `d2bf68d` adds a read-only player/map/nuke snapshot and DNS assertion to the Playwright regression. Run #53 was started for that commit; the owner will report when it finishes, so do not poll it. An empty nuke list only verifies preservation of the empty state; it does not prove persistence of an active nuclear event.
 - **Additional targeted probes added:** Playwright now compares the game clock's elapsed time with wall-clock elapsed time across the first full reload and injects an IndexedDB open failure into `ArrayStorage`/`saveAllArrays()`, then verifies a subsequent global save succeeds. This supplements the existing `FileSystem.save()` failure test. It exercises the awaited `saveAllArrays()` API directly; it does not fix or establish safe rejection handling for the fire-and-forget `saveAllArrays()` call in `commandHandler()`.
-- **Remaining source-audit gap:** `Player` contains runtime window-reference arrays (`proxyWindow`, `readerWindow`, `cardWindow`, `bruteWindow`); resume explicitly clears `proxyWindow` and resets `mailWindow`, but the other arrays are not normalized in the visible load path. This remains a targeted verification item, not proof of a user-visible defect.
+- **Remaining separate source-audit gap:** Reader/card/audio/Minesweeper window state is not restored by this M1 change. Their semantics differ, so do not clear or rehydrate them as a blanket operation. Brute-force jobs and terminal transcript are now addressed in code/test but remain IMPLEMENTED — UNVERIFIED pending Actions.
 - **Manual verification still required:** fresh-world startup and ordinary saved-world resume in a normal browser profile. Use the checklist in `docs/DEVELOPMENT_LOG.md`; do not delete an existing valued save to perform the clean-start test. The agent cannot truthfully claim this user-browser check has been performed.
 - **Preserve:** existing IndexedDB database name/version/stores/record format; both full reloads in Playwright; normal player-visible behavior. No nuclear launch should be triggered solely to create test data.
 - **QA cleanup gate:** temporary accounts/credentials, `?testMode=1`, `window.__H2K_TEST__`, Playwright QA tooling and temporary docs must be removed before release or player-registration implementation.
@@ -238,14 +246,9 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **Next priority:** player activity/window reload lifecycle audit; distinguish disposable UI references from active work/game state before deciding any code changes.
 
 
-## Player activity/window persistence audit — deeper source trace (OBSERVED, not runtime-tested)
+## Player activity/window persistence — current implementation status
 
-- `gUsers[0]` serializes the `Player` object, including nested `aniRect` instances. JSON reload restores these as plain objects, not instances with `aniRect.prototype` methods.
-- `loadAllArrays()` recreates the main terminal and resets only `proxyWindow` and `mailWindow`. It does not reconstruct child windows into `cast`.
-- **Reader:** `readerWindow` tracks live reader windows for stacking and close cleanup. A stale list can affect offsets/cleanup after reload.
-- **Cards:** `cardWindow` tracks card-window objects used by input/drawing; solitaire card piles are separately held in `cColumns`, `cHoles`, `cStack`, and `cDiscard`. Do not clear or preserve blindly without a reload policy.
-- **Brute force:** `doBrute()` processes `player.bruteWindow` every animation frame and calls `c.setText()` when a job cracks. A deserialized plain object has no `setText` method. If a brute job is active at save time and remains in this array, a later successful crack may throw. This is a **source-level risk**, not yet reproduced in a browser.
-- **Audio:** `player.audioPlayer` is a serialized window reference used as the "already open" sentinel; audio playback resources themselves are not serialized. A stale nonzero object may prevent a fresh audio window from being spawned after reload.
-- **Minesweeper:** `player.minesweeperWindow` holds the live window and board data; it is not rebuilt into `cast`. Its board/window restoration policy is not defined.
-- **No code change made.** A blanket reset would cancel active brute work and discard any open Minesweeper session; rehydrating all windows would be a broader UI restoration feature. This needs an explicit reload policy before implementation.
-- **Design decision needed to close this gap:** Should active brute-force jobs continue after reload with their windows restored, or should reload cancel those jobs? Keep other child-window handling separate rather than assuming one policy fits all.
+- **Brute-force jobs:** IMPLEMENTED — UNVERIFIED. Saved brute windows are restored as live `aniRect` instances and reattached to `cast`; `player.bruteWindow` remains the active simulation list. A focused Playwright test exercises a resumed job after reload.
+- **Terminal transcript:** IMPLEMENTED — UNVERIFIED. Saved `displayLines` are restored first, then `Welcome back...` is appended. Existing `gUsers[3]` string format is retained. Playwright checks that a unique pre-reload output marker remains above the welcome-back line.
+- **Other child windows:** Reader/card/audio/Minesweeper restoration remains unresolved and out of scope for this change. Their state semantics differ; do not blanket-reset them.
+- **Verification:** Await the owner-reported Actions result for the new code/test revision. No runtime pass is claimed yet.
