@@ -91,7 +91,7 @@ function attachNode(window, node) {
     window.node = node;
     window.promptChar = node.promptChar;
     window.text = node.text;
-    window.fileSystem = FileSystem[node.id];
+    window.fileSystem = node.fileSystem;
 }
 
 function doCleanLogs() {

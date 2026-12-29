@@ -69,7 +69,7 @@ These are candidate design topics, not confirmed commitments:
 
 - **PR #25 — AUTOMATED-VERIFIED and MERGED:** network session and telephone handlers `sshCommand()`, `hangupCommand()` and `dialCommand()` now live in `js/computer/networkCommands.js`; classic-script loading and global command names are preserved. The complete Playwright regression passed in Actions [#52574947682](https://github.com/Doomlazer/Hacker2000/actions/runs/52574947682) on self-hosted `win11-arm-h2k`; PR #25 was squash-merged as `4d1ea4c65416f5054c2ba49ab05dd6d61c6eed2f`.
 - **Chained SSH regression — IMPLEMENTED, AWAITING VERIFICATION (PR #33):** calls the actual `sshCommand()` twice, checks player → intermediate → third computer stack/active-node/authentication context, then verifies each `EXIT` restores the preceding node and local `EXIT` closes the terminal. This is an existing gameplay capability, not a new feature. No SSH session save/reload expectation is assumed. The full Playwright regression passed in Actions [#365](https://github.com/Doomlazer/Hacker2000/actions/runs/52590144367) against tested code revision `51268557ba929f6e14145eb1d62b9f92a67e2b16`.
-- Continue the foundation audit at the current authentication/network boundary; preserve established gameplay and classic-script integration.
+- [x] **Terminal filesystem attachment reference — AUTOMATED-VERIFIED pending PR CI.** `attachNode()` now assigns the terminal's filesystem from `node.fileSystem`, the authoritative per-node instance. The existing local and remote QA terminal paths no longer overwrite the attachment and assert exact object identity after attachment. This reuses the existing world boot and filesystem persistence scenario; it does not add a duplicate persistence test.
 
 ## Priority policy
 

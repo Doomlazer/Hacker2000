@@ -437,9 +437,6 @@ function installDevelopmentTestBridge() {
                 player.askedForName = false;
                 player.askedForPwd = false;
                 attachNode(win, node);
-                // The local player's filesystem is stored on the node record;
-                // remote computers are indexed through the FileSystem array.
-                win.fileSystem = node.fileSystem;
             } else {
                 win.inputStr = "ssh " + node.ip_address;
                 await commandHandler(win);
@@ -451,16 +448,20 @@ function installDevelopmentTestBridge() {
                     win.inputStr = accountConfig.password;
                     await commandHandler(win);
                 }
-                // The QA node record owns the generated filesystem instance;
-                // attachNode's legacy FileSystem[node.id] lookup is not the
-                // authoritative reference for this persistence probe.
-                win.fileSystem = node.fileSystem;
+
             }
 
             if (player.askedForName || player.askedForPwd ||
                 player.nodeStack[player.nodeStack.length - 1] !== nodeId ||
-                win.node !== node || !win.fileSystem) {
-                throw new Error("QA terminal setup failed for node " + nodeId + " (namePrompt=" + player.askedForName + ", passwordPrompt=" + player.askedForPwd + ", stackTop=" + player.nodeStack[player.nodeStack.length - 1] + ", expectedNodeId=" + nodeId + ", attachedNodeId=" + win.node?.id + ", hasFilesystem=" + Boolean(win.fileSystem) + ")");
+                win.node !== node || win.fileSystem !== node.fileSystem) {
+                throw new Error("QA terminal setup failed for node " + nodeId +
+                    " (namePrompt=" + player.askedForName +
+                    ", passwordPrompt=" + player.askedForPwd +
+                    ", stackTop=" + player.nodeStack[player.nodeStack.length - 1] +
+                    ", expectedNodeId=" + nodeId +
+                    ", attachedNodeId=" + win.node?.id +
+                    ", terminalFilesystemNodeId=" + win.fileSystem?.nodeID +
+                    ", expectedFilesystemNodeId=" + node.fileSystem.nodeID + ")");
             }
 
             const previousLineCount = win.displayLines.length;
