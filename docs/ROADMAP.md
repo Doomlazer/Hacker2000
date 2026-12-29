@@ -24,8 +24,11 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 The owner has redirected post-M1 work toward major foundation restructuring and future-proofing. Use incremental, behavior-preserving changes backed by the automated browser regression; do not make owner-run smoke tests a gate for routine work.
 
 - [ ] Reduce persistence/global-state/script-order coupling in measured slices; avoid a broad rewrite.
-- [ ] **World persistence orchestration extraction — IMPLEMENTED, awaiting automated verification (PR #7).** Save/load snapshots, brute-force checkpoints and background-save diagnostics have moved from `main.js` to `js/persistence/worldPersistence.js`; the existing classic-script integration and public function names are preserved.
+- [ ] Continue extracting cohesive runtime responsibilities from `main.js` while preserving classic-script compatibility.
+- [x] **World persistence orchestration extraction — VERIFIED and merged (PR #7).** Save/load snapshots, brute-force checkpoints and background-save diagnostics moved from `main.js` to `js/persistence/worldPersistence.js`; classic-script integration and public function names are preserved. Actions [#256](https://github.com/Doomlazer/Hacker2000/actions/runs/52486223570) passed on `win11-arm-h2k`.
 - [x] **Shared IndexedDB transaction boundary — VERIFIED and merged (PR #5).** `H2KIndexedDB` owns database opening, existing-store setup, transaction completion/error/abort handling and connection closure for both `ArrayStorage` and `FileSystem`. Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) passed on `win11-arm-h2k`. The v2 database schema and stored record formats are unchanged.
+
+**Current batch — IMPLEMENTED, awaiting automated verification:** startup/world initialization and development QA harness have been extracted from `main.js` on branch `refactor/separate-world-initialization`. See the development log and handoff for exact scope and verification status.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -61,9 +64,9 @@ These are candidate design topics, not confirmed commitments:
 
 ## Immediate next work
 
-1. Complete the automated regression for PR #7.
-2. If it passes, merge the behavior-preserving extraction and inspect the remaining `main.js` responsibilities.
-3. Select the next structural refactor based on coupling, testability and future feature impact—not cosmetic reorganization.
+1. Complete review and automated regression for the current startup-boundary batch: `js/world/worldInitialization.js` owns fresh-world loading/generation, map/DNS setup, filesystem and email population; `js/testing/developmentTestHarness.js` owns temporary QA account setup and the browser test bridge. `main.js` retains runtime globals, startup entry and frame loop.
+2. Confirm the existing Playwright persistence suite passes without changing gameplay, persistence formats, world-generation order or QA behavior.
+3. After this batch is merged, audit the remaining global-state and script-order dependencies and choose the next high-value boundary; do not split files cosmetically.
 
 ## Priority policy
 
