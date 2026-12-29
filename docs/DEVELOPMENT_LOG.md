@@ -562,3 +562,19 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Scope:** documentation only. Updated the LLM pickup point, P0 roadmap status and development log to reflect the merged M1 state and the exact Actions #242 verification boundary.
 - **No application code, QA credentials, test hooks, test accounts or Playwright scaffolding were changed.**
 - **Next:** ordinary-browser smoke checklist and evidence, then reassess remaining P0 work before new feature development.
+
+
+## 2026-12-29 — Correct docs-only pull-request workflow filtering
+
+- **Cause:** `.github/workflows/browser-tests.yml` had documentation path exclusions for `push` but not for `pull_request`. As a result, opening a docs-only PR still triggered the full Playwright regression.
+- **Fix:** added matching `paths-ignore` patterns for `docs/**` and `**/*.md` to the PR opened/reopened trigger.
+- **PR:** [#3 — Skip browser regression for docs-only pull requests](https://github.com/Doomlazer/Hacker2000/pull/3), merged to `main` at `7b9bbbfeb5e9f3c6f39556a5034ac133bf28bfd9`.
+- **Verification:** Actions [#246](https://github.com/Doomlazer/Hacker2000/actions/runs/52483067923) passed the full browser regression on self-hosted `win11-arm-h2k`. The concurrent push run #245 was cancelled by the shared concurrency group. The new docs-only PR skip is source-confirmed but has not yet been independently exercised by a docs-only PR after the fix.
+- **Scope:** CI workflow configuration only; no game code, test behavior, QA accounts or scaffolding changed.
+
+## 2026-12-29 — Prepare ordinary-browser smoke checklist
+
+- Added `docs/ORDINARY_BROWSER_SMOKE_TEST.md` for the next P0 manual checkpoint.
+- Covers fresh-world startup, reload/resume, terminal input, read-only primary network/filesystem loop, direct `MAIL`, brute-window behavior and basic desktop interactions.
+- Explicitly excludes manual filesystem create/write/delete persistence retests and destructive `DELETEALL` in the user's normal browser profile.
+- **Status:** checklist prepared; no owner-run ordinary-browser results are claimed. See the roadmap for the next step.
