@@ -523,3 +523,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Verification:** IMPLEMENTED — UNVERIFIED at documentation time. Actions [#236](https://github.com/Doomlazer/Hacker2000/actions/runs/52478433587) was pending on self-hosted runner `win11-arm-h2k`; per owner instruction, do not poll. Await owner completion report before marking verified.
 - **Commits:** implementation `8c02b1d2a5a9f61a541f4aceef59fb85e5904f06`; command cleanup `edd488acceb28d8ba08b6147aec045a00b8a3eb9`; regression `e0a7395a9da09b9ce1c2e105256ba24b189a6de3`.
 - **Next:** wait for the owner to report Actions completion, inspect the result, then update status accurately. No merge; `main` untouched.
+
+
+## 2026-12-29 — Expand DELETEALL verification to the complete saved game
+
+- **Owner clarification:** DELETEALL must wipe all persistence, not just the newly introduced brute-job checkpoint.
+- **Storage audit:** the current database `VirtualFileSystemDB` contains two object stores: `arrays` and `filesystems`. The arrays store contains named world/player records; the filesystems store contains per-node filesystem snapshots.
+- **Expanded regression:** after creating two brute jobs and invoking the real terminal `DELETEALL` command, the test asserts the database is absent from `indexedDB.databases()` before reload. After fresh-world startup it checks that the arrays store contains exactly the ten expected baseline records (`map`, `locations`, `passwords`, `cities`, `nodes`, `emailProviders`, `DNSServers`, `DNSKeys`, `gUsers`, `nukes`), with no extra `bruteJobs` record, and that the filesystems store has exactly one record per newly generated node. It also asserts zero restored brute windows.
+- **Earlier narrow test:** Actions #236 passed the prior brute-only test but did not prove the entire database was removed; it is superseded for this acceptance criterion.
+- **Verification:** IMPLEMENTED — UNVERIFIED pending Actions [#237](https://github.com/Doomlazer/Hacker2000/actions/runs/52478723113), testing `83266cfb7c2518e202a8f111f2eb2e850dba5d3a` on the self-hosted runner. Per owner instruction, do not poll; await owner report.
+- **No schema changes:** existing DB name/version and the two object stores are unchanged.
