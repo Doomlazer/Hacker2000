@@ -267,3 +267,13 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **Terminal transcript correction:** VERIFIED by Actions #52466063471. `commandHandler()` and the Enter-key handler now await command-triggered world saves; the test types a real command and reloads without a manual save. The existing `gUsers[3]` format is retained. The resume announcement now follows all filesystem loads and compatibility saves; a startup diagnostic/test asserts this order.
 - **Other child windows:** Reader/card/audio/Minesweeper restoration remains unresolved and out of scope for this change. Their state semantics differ; do not blanket-reset them.
 - **Verification:** Actions run #52464050008 passed on `win11-arm-h2k`; the new reload checks are runtime-verified.
+
+
+## Latest pickup update — startup keyboard input guard (2026-12-29)
+
+- **Branch:** maintenance/m1-test-harness; implementation/test commit before documentation: ecd5cd981c818e7eba2bb452fdf5669048e28072.
+- **User report:** Enter pressed during fresh-world generation skipped the intro once generation completed.
+- **Implemented — UNVERIFIED:** doKeyDown() now discards all keyboard input while H2K_GAME_READY is false; no key is buffered for later. Paste input is gated identically. Readiness begins on the first game frame. Existing intro dismissal after readiness remains unchanged.
+- **Regression added — UNVERIFIED:** Playwright simulates Enter and an ordinary key during the startup gate and asserts no intro or terminal state changes, then checks normal post-startup intro dismissal.
+- **Next:** Inspect the latest diff, push the documentation update, and wait for the owner to report the Actions result; do not poll. If it passes, mark this correction VERIFIED. If it fails, inspect the job logs and fix within this approved scope.
+- **No change:** main remains untouched; PR #1 remains open; no merge. Mouse behavior and post-startup input behavior are unchanged.
