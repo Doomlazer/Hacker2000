@@ -490,6 +490,49 @@ function installDevelopmentTestBridge() {
             if (!node?.fileSystem) throw new Error("Filesystem for node " + nodeId + " is not ready.");
             return node.fileSystem.readFile(path, 0);
         },
+        async readFilesystemOverSsh(nodeId, path) {
+            const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
+                .find(account => account.nodeId === nodeId);
+            const node = nodes[nodeId];
+            const win = cast[0];
+            if (!accountConfig || !node?.fileSystem || !win) {
+                throw new Error("QA SSH read target is not ready for node " + nodeId);
+            }
+
+            player.nodeStack = [0];
+            player.askedForName = false;
+            player.askedForPwd = false;
+            win.inputStr = "ssh " + node.ip_address;
+            await commandHandler(win);
+            if (player.askedForName) {
+                win.inputStr = accountConfig.username;
+                await commandHandler(win);
+            }
+            if (player.askedForPwd) {
+                win.inputStr = accountConfig.password;
+                await commandHandler(win);
+            }
+            win.fileSystem = node.fileSystem;
+
+            if (player.askedForName || player.askedForPwd ||
+                player.nodeStack[player.nodeStack.length - 1] !== nodeId ||
+                win.node !== node || !win.fileSystem ||
+                player.authAccountIndex !== 1) {
+                throw new Error("QA SSH read authentication failed for node " + nodeId);
+            }
+
+            const result = {
+                nodeId,
+                stack: player.nodeStack.slice(),
+                authenticatedAccount: player.authAccountIndex,
+                content: win.node.fileSystem.readFile(path, player.authAccountIndex)
+            };
+            while (player.nodeStack.length > 1) {
+                win.inputStr = "exit";
+                await commandHandler(win);
+            }
+            return result;
+        },
         filesystemProbeExists(nodeId, path) {
             const fs = nodes[nodeId]?.fileSystem;
             if (!fs) return false;
