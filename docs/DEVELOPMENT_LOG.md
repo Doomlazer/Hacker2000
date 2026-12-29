@@ -306,8 +306,8 @@ Historical entries remain chronological, but when a later investigation corrects
 ## 2026-12-29 — Current M1 pickup point after atomic-save work
 
 - **Branch:** `maintenance/m1-test-harness`
-- **Current PR head:** `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0`.
-- **Latest Actions:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) is queued for this head. No result is claimed. Per owner instruction, do not poll; wait for the owner to report completion.
+- **Current PR head:** `37719ac2fcf020a96326677861340e213f9fda4d` (documentation-only commits after the code/test revision).
+- **Latest known Actions:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) was queued for code/test revision `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0`; the branch then advanced to documentation-only tip `37719ac2fcf020a96326677861340e213f9fda4d`. No separate run was returned for that docs-only tip. No result is claimed. Per owner instruction, do not poll; wait for the owner to report completion.
 - **Implemented — unverified:** keyboard-only intro input regression; atomic global array batch save and its mid-transaction abort/rollback regression.
 - **Last verified full M1 regression:** Actions #102 at commit `71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b`; it predates both latest test revisions.
 - **Next source/design priority:** clarify saved-world behavior for player activities whose state contains live window objects. The audit found different semantics for reader/card/audio UI, active brute-force work, and Minesweeper board state. Do not blanket-reset or claim a defect without defining and testing intended reload behavior.
