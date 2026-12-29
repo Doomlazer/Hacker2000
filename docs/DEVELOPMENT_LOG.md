@@ -52,3 +52,13 @@
 - **Environment:** headed Microsoft Edge 159.0.4402.78, self-hosted `win11-arm-h2k`, Windows x64.
 - **Reload measurements:** first reload restored 10,000 filesystems in 813 ms; second reload in 793 ms. Both were below the 3,000 ms regression guard.
 - This post-merge run confirms the PR #37 behavior on the actual main merge commit, in addition to PR-head runs #388 and #389.
+
+
+## Progress display accuracy issue and planned project review (2026-12-29)
+
+- **Status:** **USER-REPORTED / OPEN.** No source audit or fix has yet been performed for this report.
+- The owner reports that the fresh-world progress bar displayed a maximum of **10,009 items to load**. The owner states this total is inaccurate.
+- This is distinct from the already-recorded wording issue: the progress label currently says “Loading game data” even though this phase creates the game world. The requested wording is “Creating game world”.
+- Follow-up must inspect the actual progress producer and consumer, identify what each increment represents, and verify the denominator and completion behavior against the real generation workload. Do not assume 10,009 is correct, and do not simply change the text while leaving a misleading count.
+- Keep this task separate from the saved-world reload optimization in PR #37; do not conflate fresh-world generation with saved-world resume.
+- **Planned review:** the owner also wants a broader project accuracy review soonish. Scope it initially as an evidence-led audit of player-facing status/progress, diagnostics, tests and documentation against source/runtime behavior. Record discrepancies and recommendations before making broader changes. This is not authorization for gameplay redesign or an unapproved architecture expansion.

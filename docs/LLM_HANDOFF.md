@@ -30,8 +30,11 @@
 
 **Interpretation limit:** the original 9.2-second measurement and current headed-Edge measurements used different machines/browser configurations. The owner's abrupt local slowdown was not reproduced as a same-device before/after regression. The serial IndexedDB bottleneck was independently isolated and the batched implementation verified to reduce current headed-Edge restore time to about 0.8 seconds.
 
-### Next action
-Correct the fresh-world progress label in `js/util.js`: replace “Loading game data” with “Creating game world”. Keep it a separate, UI-copy-only change; do not change progress accounting or world-generation behavior. This was requested but is not yet implemented.
+### Next actions
+1. Correct the fresh-world progress display in `js/util.js`. The owner reports it showed a maximum of **10,009 items to load**, which is inaccurate. Change “Loading game data” to “Creating game world” and audit the denominator/completed count against the actual generation workload. Do not treat this as a copy-only change until the count is verified.
+2. Plan a broader project accuracy review soonish: compare player-facing status/progress, diagnostics, tests and documentation with actual runtime/source behavior. Begin with evidence-backed discrepancies; do not expand into gameplay redesign or broad architecture changes without discussion.
+
+Both are open/planned work; neither has been implemented or verified.
 
 ### Relevant project invariants
 - Preserve established gameplay, visuals, save formats and player-visible behavior during foundation cleanup.
