@@ -110,7 +110,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 
 - Actions run [#52464050008](https://github.com/Doomlazer/Hacker2000/actions/runs/52464050008) passed on the self-hosted `win11-arm-h2k` runner.
 - Verified automation includes authentication, terminal file create/write/delete, filesystem and email-provider persistence across real reloads, world/player/map/DNS/game-clock/nuclear-state snapshots, atomic world-array batch rollback, representative save-failure reporting/recovery, keyboard-only intro dismissal, active brute-job restoration/continuation, and terminal transcript restoration before the welcome-back line.
-- This is automated regression evidence, not full manual validation of every listed feature. Owner-run fresh-world/resume and ordinary UI interaction checks remain pending.
+- This is automated regression evidence, not full manual validation of every listed feature. The owner reports saved-world reload is now almost instant locally after PR #37; that is qualitative feedback rather than a timed local benchmark. This audit did not perform a complete manual playthrough. Use the ordinary-browser smoke checklist for fresh launch, resume, terminal, network and desktop basics.
 
 
 ## M1 milestone verification — Actions #233
