@@ -363,3 +363,8 @@ Defined focused tests for snapshot timing/order, two-store atomicity, failure/qu
 ## 2026-12-29 — isolated content save coordinator implementation
 
 Added H2KContentSaveCoordinator in PR #56. The coordinator captures a detached root synchronously, serializes by node ID, performs async preparation only after entering the queue, and calls the new unqueued atomic commit primitive. closeAndDrain closes admission and waits for admitted work; a preparation that completes after closure cannot begin a commit. The existing commitPreparedBatch wrapper retains its independent isolated queue for existing tests. Added E2E coverage for snapshot-at-invocation, same-node order, close during preparation, and drain during an admitted commit. Verification pending. No production FileSystem wiring, DELETEALL integration, object store or schema change.
+
+
+## 2026-12-29 — isolated content save coordinator verified and merged
+
+PR #56 merged as `cfc0e438c1fbb67e4680956be3d261a6741017cd`. Browser regression run #509 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52639311223. The isolated H2KContentSaveCoordinator captures a detached root synchronously, queues per node, performs async preparation inside the queue, commits through an unqueued atomic transaction body, and supports close-and-drain. Added E2E coverage for snapshot-at-invocation and same-node order, closure during preparation, and draining an admitted commit. No production FileSystem wiring, DELETEALL integration, contents object store, DB version change, or migration was included.
