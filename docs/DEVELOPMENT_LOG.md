@@ -277,3 +277,9 @@
 The proposed design keeps immutable UTF-8/binary payload records in a new local `contents` store, uses content IDs from collision-checked hashes, keeps per-computer metadata on filesystem entries, and commits content plus filesystem-reference mutations atomically. Copy shares content; edit uses copy-on-write. A conservative mark-and-sweep cleanup avoids reference-count drift. Migration should add stores structurally, then convert legacy filesystems in resumable, idempotent batches while retaining v2 records for rollback and validation. Format inspection is header-driven and separate from trusted command identity and the player's terminal-installed command manifest.
 
 No implementation or verification is claimed. Detailed schema, transaction, migration, recovery and test gates are recorded in [ARCHITECTURE.md](ARCHITECTURE.md); staged work is in [ROADMAP.md](ROADMAP.md).
+
+## 2026-12-29 — Filesystem mutation/persistence call-site audit
+
+**Status: SOURCE-AUDITED; no code changes.** Confirmed that `readFile()` returns a string synchronously, and file create/write/append/delete/folder-delete methods mutate the in-memory tree synchronously. IndexedDB persistence is a separate caller responsibility. Audited call sites include terminal TOUCH/WRITE/DEL, SSH and SU logs, brute-force logs, SSH keypair and authorized_keys changes, log grooming, email read-state files, mail Inbox deletion, and saved-world command compatibility installs.
+
+This means replacing the filesystem snapshot writer alone is insufficient: the shared-content integration must coordinate all existing mutation/save paths, preserve synchronous in-memory behavior, and account for multi-file/multi-node operations. Some mutation sites do not have an adjacent save call, so implementation needs a full caller-flow audit rather than a simple mechanical substitution. No runtime or save-format changes were made.
