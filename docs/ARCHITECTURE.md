@@ -174,3 +174,19 @@ The brute-force command and simulation responsibilities are grouped in `js/compu
 The module is loaded after `persistence/worldPersistence.js` and before the QA harness. Existing global function names remain unchanged for the command dispatcher, frame loop and QA harness. Authentication log writes remain owned by `logging.js` (`logFailedAuth()`); checkpoint persistence remains owned by `worldPersistence.js` (`persistBruteJobs()`). This is an ownership extraction, not a new security model or gameplay change.
 
 **Verification status:** **AUTOMATED-VERIFIED / MERGED.** PR [#26](https://github.com/Doomlazer/Hacker2000/pull/26) was squash-merged as `4c8635defaadf2916670c139111e96fdb8b9d5ba`. Full Playwright regression passed against final PR head `4dba4c5457097616b767a75dbaf366b2ce2f3520` in Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687), including direct job creation, SCAN dispatch, successful crack effects, QUIT behavior, nuked-target isolation and checkpoint persistence probes.
+
+
+## Computer-generation boundary audit — source-audited, not yet refactored
+
+A follow-up source audit identified `js/computer/computerGeneration.js` (approximately 19 KB) as a candidate for a future responsibility-boundary review. It currently groups several distinct operations:
+
+- `generateGiberish()`: consumes the shared random generator and produces filler text used in generated files.
+- `createFS()`: loads or creates a node filesystem, builds the standard directory tree and command files, and applies filesystem attributes.
+- `fsDNS()`: creates DNS-related filesystem content and assigns the node IP.
+- `fsV1d30Dr0m3()`: adds a named, authored special account and story-related filesystem content.
+- `createAccounts()`: generates account credentials and usernames, assigns email addresses, email-server node types, DNS settings, telephone numbers and log paths.
+- `populateEmailServers()`: creates per-account mail storage and seeds the player's initial mailbox.
+
+**Important coupling:** these functions share mutable globals (`nodes`, `locations`, DNS/email provider lists, password data and the random generator). Random-call order can affect generated world content; node/account initialization order is significant; filesystem creation is persistence-sensitive; and the special node contains authored narrative content. A mechanical file split could therefore change world generation or save compatibility even if function signatures remain unchanged.
+
+**Recommendation:** before extraction, map all call sites and initialization order, inventory random-number consumption and persistence boundaries, and add deterministic characterization tests for representative generated nodes and email-server setup. Keep authored special-node content distinct from generic procedural generation if the eventual boundary supports it. No code or gameplay behavior was changed by this audit.
