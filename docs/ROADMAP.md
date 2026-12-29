@@ -8,16 +8,16 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 
 ## P0 — Establish a reliable baseline
 
-- [ ] Run the current game in supported browsers and record a reproducible smoke-test checklist.
-- [ ] Verify fresh-world initialization from a clean IndexedDB database.
-- [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map, DNS, game clock and nuclear state. The complete current M1 Playwright regression passed in Actions #52464050008 on `win11-arm-h2k`: local/remote filesystem mutations, email-provider mailbox persistence, DNS server/key persistence, player/map/nuclear-state snapshots, game-clock continuity, two real reloads, and injected filesystem/global-save failure reporting and recovery. The test does not create an active nuclear event, independently inject failures into every save call site, or exercise the complete email UI send/receive flow. Same-store atomic batch-save and abort/rollback, keyboard-only intro dismissal, and active brute-force job restoration/continuation are VERIFIED by Actions run #52464050008. The prior transcript-marker check passed but did not test ordinary command-triggered persistence or prove filesystem loading preceded the spoken resume message; those defects were manually reproduced and corrected. The replacement command-driven transcript test and filesystem-before-welcome assertion are VERIFIED by Actions #52466063471 at `cd40aad704b4f00940df998855ccca3c51ea934e`. Filesystem records and world-array records remain separate transactions. Reader/card/audio/Minesweeper child-window lifecycle remains separately unresolved. Manual fresh-world/resume coverage remains.
+- [x] **Automated fresh-world and saved-world persistence regression — VERIFIED.** The merged M1 suite passed in Actions [#242](https://github.com/Doomlazer/Hacker2000/actions/runs/52480720193) on self-hosted `win11-arm-h2k`. Coverage includes local/remote filesystem mutations over real reloads, email-provider mailbox data, player/world/DNS state, game-clock continuity, terminal transcript restoration, exact brute-force checkpoint continuation, representative save-failure recovery, atomic array-batch rollback, and complete `DELETEALL` plus clean fresh-world database reconstruction. This is automated verification of covered paths, not human verification or a universal durability guarantee. The owner has deferred manual repetition of filesystem persistence tests.
+- [ ] **Ordinary-browser smoke check.** Verify fresh-world startup and saved-world resume, terminal input, the core SCAN → SCAN REG → SSH → authentication → filesystem-command loop, direct `MAIL` access, brute-window behavior, and basic focus/drag/scroll/map/window interactions. Do not repeat the deferred filesystem persistence tests. Record browser/OS and exact results.
 - [ ] Reproduce and document persistence failures; define backup/reset behavior before changing the storage schema.
-- [ ] Verify the main interaction loop: terminal input, focus, dragging, scrolling, map interaction and window closing.
-- [ ] Verify core network loop: SCAN → SCAN REG → SSH → authentication → filesystem commands → EXIT. The Playwright QA authentication and core terminal file-command paths are automated and passed in Actions #52464050008; normal-browser manual interaction coverage remains.
-- [ ] Manually verify email generation, login, inbox/sent interactions and ordinary UI send/receive behavior. Automated coverage confirms provider filesystem/password/inbox/sent data and a synthetic message survive reload and deletion, but does not exercise the full email UI workflow.
+- [ ] Verify active nuclear-event persistence; the M1 regression checks nuclear-state snapshots but does not create and resume an active event.
+- [ ] Verify full email UI send/receive behavior. Automated coverage of provider data and synthetic messages does not exercise the complete UI workflow.
+- [ ] Independently inject failures at remaining background-save call sites; current regression verifies representative failure reporting/recovery, not every call site.
+- [ ] Define reload policy and tests for reader, card, audio and Minesweeper child windows.
 - [ ] Verify audio startup and user-provided URL behavior, including browser autoplay restrictions and failure handling.
 
-- [x] Route identified background save call sites through a shared diagnostic handler and verify representative failures/recovery. Actions #102 passed the post-audit regression, including an injected failure through the real command dispatcher. Each individual call site is not independently failure-injected.
+- [x] Route identified background save call sites through a shared diagnostic handler and verify representative failures/recovery. Individual call sites are not each independently failure-injected.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -64,6 +64,12 @@ These are candidate design topics, not confirmed commitments:
 
 P0 is reliability and regression baseline. Do not add large new systems until core startup, save/load and primary hacking loop are reproducible. P1 addresses known rough edges and unfinished integration. P2 requires design-owner decisions. P3 is engineering hardening.
 
+
+## Post-M1 direction — 2026-12-29
+
+M1 is **CLOSED / MERGED** in `main` at `7d095c84721e08c79f1fb6ac517fd9cc2f01f7cc` (PR #1). Actions #242 is the last verified full regression before merge. No post-merge Actions result is claimed.
+
+The next P0 task is a short ordinary-browser smoke check and checklist, not more filesystem persistence testing. The owner deferred manual repetition of those filesystem cases. QA accounts, credentials, `?testMode=1`, `window.__H2K_TEST__` and Playwright scaffolding remain intentionally in place until the agreed cleanup gate: before release or player-registration implementation. Do not remove them in this follow-up.
 
 ## Temporary development tasks
 
