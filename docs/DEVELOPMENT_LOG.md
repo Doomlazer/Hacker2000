@@ -326,3 +326,10 @@ Added tests/e2e/indexeddb-transactions.spec.js to verify two-store commit, expli
 ## 2026-12-29 — isolated atomic content/filesystem batch primitive
 
 **Status: IMPLEMENTED — UNVERIFIED pending browser regression.** Added `H2KContentRepository.commitPreparedBatch()` on `feature/shared-content-atomic-batches`. It accepts already-prepared payloads and a synchronous snapshot builder, resolves/inserts content records, and writes the matching filesystem snapshot in one transaction over `contents` and `filesystems`. A separate per-node queue preserves invocation order for this isolated API. New E2E cases cover shared content across two computers followed by copy-on-write divergence, rollback of both stores when snapshot construction fails, and same-node ordering. No production store/schema/save/load/mutation/migration changes. Quota failure and real filesystem serialization remain untested.
+
+
+### Verification follow-up — PR #54
+
+- Full Playwright browser regression **PASSED**: [Actions run #498](https://github.com/Doomlazer/Hacker2000/actions/runs/52636851921), head `c00fcc9178552e1a2068e9885f6aa77ef905f017`.
+- PR #54 merged; merge commit `35401ff9a21a03135d19ae1c3799118cdb9a1311`.
+- Atomic batch/copy-on-write/rollback/order coverage is AUTOMATED-VERIFIED. Production filesystem integration, migration, quota-exhaustion handling, and comprehensive mutation/save integration remain outstanding.
