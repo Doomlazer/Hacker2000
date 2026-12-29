@@ -422,3 +422,166 @@ test("filesystem content adapter round-trips a detached tree and preserves local
     expect(result.runtimeRefsRemoved).toBe(true);
     expect(result.legacyContent).toBe("legacy");
 });
+
+
+test("content save coordinator captures snapshots immediately and preserves per-node invocation order", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForFunction(() => typeof H2KContentSaveCoordinator !== "undefined");
+
+    const result = await page.evaluate(async () => {
+        const dbName = "__h2k_content_save_coordinator_order_test__";
+        const openTestDatabase = () => new Promise((resolve, reject) => {
+            const request = indexedDB.open(dbName, 1);
+            request.onupgradeneeded = () => {
+                request.result.createObjectStore("contents");
+                request.result.createObjectStore("filesystems");
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        let releaseFirst;
+        let firstStartedResolve;
+        const firstStarted = new Promise(resolve => { firstStartedResolve = resolve; });
+        const firstGate = new Promise(resolve => { releaseFirst = resolve; });
+        let preparationCount = 0;
+        const coordinator = new H2KContentSaveCoordinator({
+            openDatabase: openTestDatabase,
+            prepareSnapshot: async root => {
+                preparationCount++;
+                if (preparationCount === 1) {
+                    firstStartedResolve();
+                    await firstGate;
+                }
+                const capturedValue = root.files.value.content;
+                return {
+                    preparedEntries: [],
+                    buildSnapshot: () => ({ root: { type: "folder", files: { value: { content: capturedValue } }, folders: {} } })
+                };
+            }
+        });
+        try {
+            const rootA = { type: "folder", files: { value: { type: "file", content: "first" } }, folders: {} };
+            const first = coordinator.save("same-node", rootA);
+            rootA.files.value.content = "mutated-after-save";
+            await firstStarted;
+            const secondRoot = { type: "folder", files: { value: { type: "file", content: "second" } }, folders: {} };
+            const second = coordinator.save("same-node", secondRoot);
+            await Promise.resolve();
+            const secondWaited = preparationCount === 1;
+            releaseFirst();
+            await Promise.all([first, second]);
+            const stored = await H2KIndexedDB.withTransactionStores(
+                ["filesystems"], "readonly",
+                (stores, transaction, setResult) => {
+                    const request = stores.filesystems.get("same-node");
+                    request.onsuccess = () => setResult(request.result);
+                },
+                openTestDatabase
+            );
+            return { secondWaited, preparationCount, finalContent: stored.root.files.value.content };
+        } finally {
+            await coordinator.closeAndDrain();
+            await new Promise((resolve, reject) => {
+                const request = indexedDB.deleteDatabase(dbName);
+                request.onsuccess = resolve;
+                request.onerror = () => reject(request.error);
+                request.onblocked = () => reject(new Error("Test database deletion was blocked."));
+            });
+        }
+    });
+
+    expect(result.secondWaited).toBe(true);
+    expect(result.preparationCount).toBe(2);
+    expect(result.finalContent).toBe("second");
+});
+
+test("content save coordinator drain closes admission and waits for preparation already in flight", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForFunction(() => typeof H2KContentSaveCoordinator !== "undefined");
+
+    const result = await page.evaluate(async () => {
+        let releasePreparation;
+        let startedResolve;
+        const started = new Promise(resolve => { startedResolve = resolve; });
+        const gate = new Promise(resolve => { releasePreparation = resolve; });
+        let commits = 0;
+        const coordinator = new H2KContentSaveCoordinator({
+            prepareSnapshot: async () => {
+                startedResolve();
+                await gate;
+                return { preparedEntries: [], buildSnapshot: () => ({ root: { type: "folder" } }) };
+            },
+            commitPrepared: async () => { commits++; }
+        });
+        const pending = coordinator.save("reset-node", {
+            type: "folder", files: {}, folders: {}
+        });
+        await started;
+        let rejectedAfterClose = false;
+        const drain = coordinator.closeAndDrain();
+        try {
+            await coordinator.save("late-node", { type: "folder", files: {}, folders: {} });
+        } catch (error) {
+            rejectedAfterClose = /closed/.test(error.message);
+        }
+        let drainSettledEarly = false;
+        await Promise.resolve();
+        drainSettledEarly = commits > 0;
+        releasePreparation();
+        const pendingResult = await pending.then(() => "resolved", error => error.message);
+        await drain;
+        return {
+            rejectedAfterClose,
+            drainSettledEarly,
+            pendingResult,
+            commits,
+            accepting: coordinator.isAccepting,
+            pendingNodeCount: coordinator.pendingNodeCount
+        };
+    });
+
+    expect(result.rejectedAfterClose).toBe(true);
+    expect(result.drainSettledEarly).toBe(false);
+    expect(result.pendingResult).toMatch(/closed/);
+    expect(result.commits).toBe(0);
+    expect(result.accepting).toBe(false);
+    expect(result.pendingNodeCount).toBe(0);
+});
+
+test("content save coordinator drain waits for an admitted atomic commit to finish", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForFunction(() => typeof H2KContentSaveCoordinator !== "undefined");
+
+    const result = await page.evaluate(async () => {
+        let releaseCommit;
+        let commitStartedResolve;
+        const commitStarted = new Promise(resolve => { commitStartedResolve = resolve; });
+        const commitGate = new Promise(resolve => { releaseCommit = resolve; });
+        let committed = false;
+        const coordinator = new H2KContentSaveCoordinator({
+            prepareSnapshot: async () => ({
+                preparedEntries: [],
+                buildSnapshot: () => ({ root: { type: "folder" } })
+            }),
+            commitPrepared: async () => {
+                commitStartedResolve();
+                await commitGate;
+                committed = true;
+            }
+        });
+        const pending = coordinator.save("active-node", {
+            type: "folder", files: {}, folders: {}
+        });
+        await commitStarted;
+        const drain = coordinator.closeAndDrain();
+        await Promise.resolve();
+        const drainWaited = !committed;
+        releaseCommit();
+        await Promise.all([pending, drain]);
+        return { drainWaited, committed, pendingNodeCount: coordinator.pendingNodeCount };
+    });
+
+    expect(result.drainWaited).toBe(true);
+    expect(result.committed).toBe(true);
+    expect(result.pendingNodeCount).toBe(0);
+});

@@ -590,80 +590,186 @@ class H2KContentRepository {
         buildSnapshot,
         openDatabase = () => H2KIndexedDB.openDatabase()
     ) {
-        if ((typeof nodeID !== "string" && typeof nodeID !== "number") ||
-            nodeID === "") {
-            return Promise.reject(new TypeError("A filesystem node ID is required."));
+        const validationError = H2KContentRepository._validateBatch(
+            nodeID, preparedEntries, buildSnapshot
+        );
+        if (validationError) return Promise.reject(validationError);
+
+        // Isolated convenience API retains its own queue. Production-style
+        // coordinators call the unqueued transaction body from their queue.
+        return H2KContentRepository._enqueueBatch(nodeID, () =>
+            H2KContentRepository.commitPreparedBatchUnqueued(
+                nodeID, preparedEntries, buildSnapshot, openDatabase
+            )
+        );
+    }
+
+    static _validateBatch(nodeID, preparedEntries, buildSnapshot) {
+        if ((typeof nodeID !== "string" && typeof nodeID !== "number") || nodeID === "") {
+            return new TypeError("A filesystem node ID is required.");
         }
         if (!Array.isArray(preparedEntries) || typeof buildSnapshot !== "function") {
-            return Promise.reject(new TypeError("Prepared entries and a snapshot builder are required."));
+            return new TypeError("Prepared entries and a snapshot builder are required.");
         }
-
         const seenKeys = new Set();
         for (const entry of preparedEntries) {
             if (!entry || typeof entry.referenceKey !== "string" ||
                 entry.referenceKey.length === 0 || seenKeys.has(entry.referenceKey) ||
                 !entry.prepared || typeof entry.prepared.contentId !== "string" ||
                 !entry.prepared.record) {
-                return Promise.reject(new TypeError("Batch entries require unique reference keys and prepared payloads."));
+                return new TypeError("Batch entries require unique reference keys and prepared payloads.");
             }
             seenKeys.add(entry.referenceKey);
         }
+        return null;
+    }
 
-        // Invocation order is captured by queue insertion; callers must pass
-        // already-captured snapshots so later mutations cannot alter a batch.
-        return H2KContentRepository._enqueueBatch(nodeID, () =>
-            H2KIndexedDB.withTransactionStores(
-                ["filesystems", "contents"], "readwrite",
-                (stores, transaction, setResult, fail) => {
-                    const resolved = Object.create(null);
-                    let index = 0;
-                    const insertNext = () => {
-                        if (index >= preparedEntries.length) {
-                            let snapshot;
-                            try {
-                                snapshot = buildSnapshot(Object.assign({}, resolved));
-                                if (snapshot === undefined) {
-                                    throw new TypeError("The filesystem snapshot builder returned undefined.");
-                                }
-                            } catch (error) {
-                                fail(error);
-                                return;
+    // Transaction body with no queue of its own. The caller must provide
+    // ordering and ensure preparation is complete before calling this method.
+    static commitPreparedBatchUnqueued(
+        nodeID,
+        preparedEntries,
+        buildSnapshot,
+        openDatabase = () => H2KIndexedDB.openDatabase()
+    ) {
+        const validationError = H2KContentRepository._validateBatch(
+            nodeID, preparedEntries, buildSnapshot
+        );
+        if (validationError) return Promise.reject(validationError);
+
+        return H2KIndexedDB.withTransactionStores(
+            ["filesystems", "contents"], "readwrite",
+            (stores, transaction, setResult, fail) => {
+                const resolved = Object.create(null);
+                let index = 0;
+                const insertNext = () => {
+                    if (index >= preparedEntries.length) {
+                        let snapshot;
+                        try {
+                            snapshot = buildSnapshot(Object.assign({}, resolved));
+                            if (snapshot === undefined) {
+                                throw new TypeError("The filesystem snapshot builder returned undefined.");
                             }
-                            let request;
-                            try {
-                                request = stores.filesystems.put(snapshot, nodeID);
-                            } catch (error) {
-                                fail(error);
-                                return;
-                            }
-                            request.onerror = () => fail(
-                                request.error || new Error("Filesystem snapshot write failed.")
-                            );
-                            request.onsuccess = () => setResult({
-                                nodeID,
-                                contentIds: Object.assign({}, resolved)
-                            });
+                        } catch (error) {
+                            fail(error);
                             return;
                         }
-
-                        const entry = preparedEntries[index++];
-                        H2KContentRepository.putPrepared(
-                            stores.contents,
-                            entry.prepared,
-                            contentId => {
-                                resolved[entry.referenceKey] = contentId;
-                                insertNext();
-                            },
-                            fail
+                        let request;
+                        try {
+                            request = stores.filesystems.put(snapshot, nodeID);
+                        } catch (error) {
+                            fail(error);
+                            return;
+                        }
+                        request.onerror = () => fail(
+                            request.error || new Error("Filesystem snapshot write failed.")
                         );
-                    };
-                    insertNext();
-                },
-                openDatabase
-            )
+                        request.onsuccess = () => setResult({
+                            nodeID,
+                            contentIds: Object.assign({}, resolved)
+                        });
+                        return;
+                    }
+                    const entry = preparedEntries[index++];
+                    H2KContentRepository.putPrepared(
+                        stores.contents,
+                        entry.prepared,
+                        contentId => {
+                            resolved[entry.referenceKey] = contentId;
+                            insertNext();
+                        },
+                        fail
+                    );
+                };
+                insertNext();
+            },
+            openDatabase
         );
     }
 
+}
+
+
+/**
+ * Isolated content-aware save coordinator.
+ *
+ * Captures a detached root synchronously, serializes by node ID, performs
+ * asynchronous payload preparation inside the queue, and commits through the
+ * unqueued atomic transaction primitive. Closing admission prevents new work;
+ * drain waits for preparation and transactions already admitted.
+ *
+ * This class is not connected to FileSystem.save() or DELETEALL.
+ */
+class H2KContentSaveCoordinator {
+    constructor({
+        openDatabase = () => H2KIndexedDB.openDatabase(),
+        prepareSnapshot = root => H2KContentRepository.prepareFilesystemSnapshot(root),
+        commitPrepared = (...args) => H2KContentRepository.commitPreparedBatchUnqueued(...args),
+        isPersistenceDisabled = () =>
+            typeof H2K_PERSISTENCE_DISABLED !== "undefined" && H2K_PERSISTENCE_DISABLED
+    } = {}) {
+        this.openDatabase = openDatabase;
+        this.prepareSnapshot = prepareSnapshot;
+        this.commitPrepared = commitPrepared;
+        this.isPersistenceDisabled = isPersistenceDisabled;
+        this.queues = new Map();
+        this.accepting = true;
+    }
+
+    _assertAdmitted() {
+        if (!this.accepting || this.isPersistenceDisabled()) {
+            throw new Error("Content persistence is closed.");
+        }
+    }
+
+    save(nodeID, root) {
+        try {
+            this._assertAdmitted();
+            if ((typeof nodeID !== "string" && typeof nodeID !== "number") || nodeID === "") {
+                throw new TypeError("A filesystem node ID is required.");
+            }
+            // Capture before queueing or any asynchronous preparation.
+            const snapshot = structuredClone({ root });
+            if (!snapshot.root || snapshot.root.type !== "folder") {
+                throw new TypeError("A filesystem root folder is required.");
+            }
+
+            const previous = this.queues.get(nodeID) || Promise.resolve();
+            const operation = previous.catch(() => undefined).then(async () => {
+                this._assertAdmitted();
+                const plan = await this.prepareSnapshot(snapshot.root);
+                this._assertAdmitted();
+                return this.commitPrepared(
+                    nodeID,
+                    plan.preparedEntries,
+                    plan.buildSnapshot,
+                    this.openDatabase
+                );
+            });
+            const tail = operation.catch(() => undefined);
+            this.queues.set(nodeID, tail);
+            tail.then(() => {
+                if (this.queues.get(nodeID) === tail) this.queues.delete(nodeID);
+            });
+            return operation;
+        } catch (error) {
+            return Promise.reject(error);
+        }
+    }
+
+    async closeAndDrain() {
+        this.accepting = false;
+        const pending = Array.from(this.queues.values());
+        await Promise.allSettled(pending);
+    }
+
+    get pendingNodeCount() {
+        return this.queues.size;
+    }
+
+    get isAccepting() {
+        return this.accepting;
+    }
 }
 
 class ArrayStorage {
