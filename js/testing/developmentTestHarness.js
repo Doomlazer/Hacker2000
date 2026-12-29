@@ -297,6 +297,10 @@ function installDevelopmentTestBridge() {
                     win.inputStr = accountConfig.password;
                     await commandHandler(win);
                 }
+                // The QA node record owns the generated filesystem instance;
+                // attachNode's legacy FileSystem[node.id] lookup is not the
+                // authoritative reference for this persistence probe.
+                win.fileSystem = node.fileSystem;
             }
 
             if (player.askedForName || player.askedForPwd ||
