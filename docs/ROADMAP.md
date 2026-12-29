@@ -11,6 +11,14 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - Current implementation eagerly generates and persists 9,986 location-backed filesystems during fresh-world initialization and restores filesystem objects for all 10,000 node records on resume. Do not describe the on-demand lifecycle as implemented.
 - Before implementation, design how filesystem generation, persistence, caching/in-memory attachment, remote SSH access and session restoration preserve existing player-visible behavior and save compatibility. No code changes are authorized by this roadmap entry alone.
 
+
+### Startup failure presentation — owner UX decision
+
+- **Status:** SOURCE-AUDITED; no user-visible recovery screen is implemented.
+- `init()` catches IndexedDB world-check, saved-world resume, fresh-world cleanup, and fresh-world generation failures, records test-mode diagnostics where enabled, and writes details to the browser console. The failing path returns without scheduling the game frame, leaving the canvas blank/inert.
+- Existing E2E checks verify selected diagnostic boundaries, not a player-visible explanation or recovery action.
+- A minimal startup error state could identify the failed phase, show a safe message and retry/reload guidance, and preserve saved data. Because this changes the startup UI, defer implementation until the owner chooses the presentation/behavior.
+
 ### Broader project accuracy review
 
 - **Status:** IN PROGRESS — source/documentation and design-intent alignment.
