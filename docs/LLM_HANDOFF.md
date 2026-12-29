@@ -8,9 +8,11 @@
 - **Latest verified full regression:** Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578), successful on self-hosted `win11-arm-h2k`; the Playwright browser regression passed for PR #8's application-code revision.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary (Actions #250 passed); PR #7 world persistence orchestration extraction (Actions #256 passed); PR #8 world initialization and development QA harness extraction (Actions #262 passed).
 - **Current work branch:** `refactor/extract-computer-generation`.
-- **Current implementation revision:** `5cf667d9824fe7a037171da00a32f7adda020c98` (documentation updates may follow).
+- **Current implementation revision:** `5cf667d9824fe7a037171da00a32f7adda020c98` (application code; subsequent commits are documentation-only).
 - **Current work:** extract six procedural computer-generation functions into `js/computer/computerGeneration.js`; keep `computerUtils.js` focused on interactive/runtime behavior. Extend the existing Playwright scenario with generated-world invariants.
-- **Verification status:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. The implementation diff and script order have been inspected; the full regression is the remaining gate. No implementation PR has been opened or merged.
+- **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), OPEN.
+- **Branch tip:** `674b8b06b76d218bf6510cb7d6287ef3f8f58549` (documentation-only commits follow the application-code revision).
+- **Verification status:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) was queued for the PR head on `win11-arm-h2k`; do not mark verified until it completes successfully.
 
 
 ## M1 disposition
