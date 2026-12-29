@@ -113,7 +113,7 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 
 - Use a local HTTP server for development so relative `fetch()` requests for JSON work consistently.
 - Current app uses classic script tags and globals; maintain script order unless deliberately refactoring the bootstrap.
-- There is no package.json or documented compile/build command in the audited root.
+- `package.json` exists but is intentionally minimal: it defines the Playwright `test:e2e` script and its development dependency. There is no application compile/build script or bundling pipeline.
 - `jsconfig.json` contains editor/compiler options, but `checkJs` is false.
 - The source uses browser APIs including Canvas, IndexedDB, Web Audio, speech synthesis, Fetch, and fullscreen APIs.
 
