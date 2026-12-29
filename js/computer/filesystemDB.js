@@ -278,12 +278,8 @@ class FileSystem {
         this.root =
             this.createFolderObject("C:", 0);
 
-        /*
-         * Serializes IndexedDB writes for this filesystem
-         * instance.
-         */
-        this._savePromise =
-            Promise.resolve();
+        // Retained as an instance-visible promise for compatibility.
+        this._savePromise = Promise.resolve();
 
         this.loaded = false;
 
@@ -299,6 +295,24 @@ class FileSystem {
     static DB_NAME = H2KIndexedDB.DB_NAME;
     static DB_VERSION = H2KIndexedDB.DB_VERSION;
     static STORE_NAME = "filesystems";
+
+    // One ordered persistence lane per node ID, shared by all instances.
+    static _nodePersistenceQueues = new Map();
+
+    static _enqueueNodePersistence(nodeID, operation) {
+        const previous = FileSystem._nodePersistenceQueues.get(nodeID) || Promise.resolve();
+        const result = previous.catch(error => {
+            console.error("Previous filesystem persistence operation failed:", error);
+        }).then(operation);
+        const tail = result.catch(() => {});
+        FileSystem._nodePersistenceQueues.set(nodeID, tail);
+        tail.then(() => {
+            if (FileSystem._nodePersistenceQueues.get(nodeID) === tail) {
+                FileSystem._nodePersistenceQueues.delete(nodeID);
+            }
+        });
+        return result;
+    }
 
     // Preserve this injection point for the existing failure regression.
     static openDatabase() { return H2KIndexedDB.openDatabase(); }
@@ -386,25 +400,24 @@ class FileSystem {
         // Snapshot immediately so later mutations cannot alter this queued save.
         const snapshot = structuredClone({ root: this.root });
 
-        // Serialize writes per filesystem instance, recovering the queue after failures.
-        this._savePromise = this._savePromise
-            .catch(error => {
-                console.error("Previous filesystem save failed:", error);
-            })
-            .then(async () => {
+        // Queue by node ID so distinct FileSystem instances cannot overwrite
+        // one another out of invocation order within this JavaScript realm.
+        const nodeID = this.nodeID;
+        const operation = FileSystem._enqueueNodePersistence(nodeID, async () => {
+            if (H2K_PERSISTENCE_DISABLED) {
+                throw new Error("Persistence is disabled because DELETEALL is in progress.");
+            }
+            await FileSystem.withTransaction("readwrite", (store, transaction, setResult, fail) => {
                 if (H2K_PERSISTENCE_DISABLED) {
-                    throw new Error("Persistence is disabled because DELETEALL is in progress.");
+                    fail(new Error("Persistence is disabled because DELETEALL is in progress."));
+                    return;
                 }
-                await FileSystem.withTransaction("readwrite", (store, transaction, setResult, fail) => {
-                    if (H2K_PERSISTENCE_DISABLED) {
-                        fail(new Error("Persistence is disabled because DELETEALL is in progress."));
-                        return;
-                    }
-                    store.put(snapshot, this.nodeID);
-                });
+                store.put(snapshot, nodeID);
             });
+        });
 
-        return this._savePromise;
+        this._savePromise = operation;
+        return operation;
     }
 
     //=====================================================
@@ -415,12 +428,17 @@ class FileSystem {
         if (H2K_PERSISTENCE_DISABLED) {
             throw new Error("Persistence is disabled because DELETEALL is in progress.");
         }
-        await FileSystem.withTransaction("readwrite", (store, transaction, setResult, fail) => {
+        await FileSystem._enqueueNodePersistence(nodeID, async () => {
             if (H2K_PERSISTENCE_DISABLED) {
-                fail(new Error("Persistence is disabled because DELETEALL is in progress."));
-                return;
+                throw new Error("Persistence is disabled because DELETEALL is in progress.");
             }
-            store.delete(nodeID);
+            await FileSystem.withTransaction("readwrite", (store, transaction, setResult, fail) => {
+                if (H2K_PERSISTENCE_DISABLED) {
+                    fail(new Error("Persistence is disabled because DELETEALL is in progress."));
+                    return;
+                }
+                store.delete(nodeID);
+            });
         });
     }
 
