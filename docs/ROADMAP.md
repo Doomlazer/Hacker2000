@@ -103,3 +103,10 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - **IMPLEMENTED — UNVERIFIED (PR #56):** isolated H2KContentSaveCoordinator; synchronous root capture, same-node ordering, async preparation inside the queue, unqueued atomic transaction call, close-and-drain admission semantics.
 - Added browser tests for snapshot isolation/order and reset/drain races. Full regression pending.
 - Still not wired to FileSystem or DELETEALL; no DB_VERSION or schema change.
+
+
+### Content-aware save coordinator primitive — verified
+
+- **AUTOMATED-VERIFIED; merged PR #56** (merge `cfc0e438c1fbb67e4680956be3d261a6741017cd`). Browser regression #509 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52639311223.
+- Added isolated coordinator with synchronous snapshot capture, same-node ordering, in-queue preparation, atomic unqueued commit, and close-and-drain behavior. Focused browser coverage passed.
+- Production FileSystem and DELETEALL integration, contents-store/schema migration, and cross-tab ordering remain deferred.
