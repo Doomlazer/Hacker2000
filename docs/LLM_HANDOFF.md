@@ -1,3 +1,15 @@
+## Current regression review pickup — PR #33 (2026-12-29)
+
+- **Active PR:** [#33 — Chained SSH hop-by-hop regression](https://github.com/Doomlazer/Hacker2000/pull/33), branch `test/chained-ssh-unwind-regression`.
+- **Current branch head after review/test/docs updates:** `f3ea3e9b45d77f2ee54d4fed4a90809f04b117a0` (confirm after any subsequent edits).
+- **Current status:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. Earlier Actions run [#364](https://github.com/Doomlazer/Hacker2000/actions/runs/52588039803) failed on the first version of the chained-session probe. That probe was replaced; do not report the earlier run as a pass or as evidence of a runtime defect.
+- **Test change:** the revised chained probe calls `sshCommand()` twice against controlled in-memory nodes, checks both active session contexts and account indices, then exercises each `EXIT` through return to local terminal. `attachNode`, proxy creation and logging side effects are controlled stubs; this isolates session-stack semantics while using the real command handlers.
+- **Existing persistence coverage:** M1 already exercises local and remote filesystem create/write/delete through terminal commands and real reloads, reconnecting to the remote QA node after reload. The remote QA helper uses real SSH/authentication but explicitly assigns the node's `fileSystem` to the terminal after attachment. Do not add a duplicate remote persistence test. If warranted later, separately test production `attachNode()` filesystem resolution.
+- **Overlap cleanup:** removed redundant DNS subfield assertions after full world-state equality. Retained the separate network command probe because DIAL and HANGUP are distinct behaviors from chained SSH unwind.
+- **Suite efficiency policy:** retain one expensive fresh-world boot, reuse it for focused probes, and use real reloads only for persistence contracts. Prefer named progress/test-step boundaries and targeted QA helpers over multiple redundant full boots.
+- **Documentation:** ARCHITECTURE, DEVELOPMENT_LOG, ROADMAP and this handoff record the coverage boundaries and rationale.
+- **Next:** verify the current branch head and run the full Playwright workflow. If it passes, update exact evidence and merge under normal project rules. If it fails, diagnose the new failure before making any pass claim.
+
 
 ## Owner-confirmed network compatibility invariant — 2026-12-29
 
