@@ -76,3 +76,15 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Failure:** Playwright exited nonzero only at the final unexpected-page-error assertion (`authentication.spec.js:113`). The diagnostic listener now stores objects `{message, stack}`, but the final filter still compares each object directly to the string `"WebGL unavailable"`. Consequently, the known expected WebGL error from each page load is incorrectly included in `unexpectedPageErrors`. The logs show the same known error on initial load and both reloads; no other page errors or console errors were reported.
 - **Interpretation:** The filesystem creation, content persistence, deletion, and deletion persistence assertions all completed successfully in this run. The overall workflow is not green yet because of the stale error-filter assertion. This is strong positive test evidence, but do not label the workflow fully passed until the assertion is corrected and a clean rerun completes.
 - **Next step:** Correct the final filter to inspect each error object's `.message` field (and continue to fail on all messages other than the exact expected WebGL-unavailable error); rerun the full test with both reloads unchanged.
+
+
+## 2026-12-28 — QA error-filter correction after M1 run #42
+
+- **Approved work item:** Continue the already-approved M1 persistence test harness and regression workflow without pausing for approval on each narrow test correction.
+- **Branch:** `maintenance/m1-test-harness`
+- **Prior run:** [Actions #42](https://github.com/Doomlazer/Hacker2000/actions/runs/52448477912), tested code commit `208f82d384c5842ec44018ad08f9eb458690eced`.
+- **Finding:** The page-error listener stores objects with `message` and `stack`, but the final assertion compared each object directly with the expected WebGL error string. The filesystem assertions had all completed successfully before this final assertion failed.
+- **Change:** In `tests/e2e/authentication.spec.js`, the unexpected-error filter now compares `error.message` to the exact expected `"WebGL unavailable"` message. Other page errors remain test failures.
+- **Scope preserved:** No game runtime behavior, filesystem implementation, persistence schema, QA login path, or reload/assertion sequence changed.
+- **Verification:** A new full Playwright run is triggered by this commit. Awaiting its result; do not mark the workflow green until the new run completes successfully.
+- **Next:** Inspect the complete run logs, record final status and timing, and resolve any further failure within the approved M1 test scope. Keep both reloads intact.
