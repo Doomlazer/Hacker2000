@@ -21,6 +21,7 @@ index.html
        │    ├─ computerCommands.js
        │    ├─ computerGeneration.js
        │    ├─ computerUtils.js
+       │    ├─ mailWindow.js
        │    ├─ filesystemDB.js
        │    ├─ phoneGenerator.js
        │    ├─ emailGenerator.js
@@ -57,7 +58,8 @@ The source relies heavily on shared global variables and functions. Script order
 | Input and interaction | `js/control.js` | Mouse, keyboard, wheel, window focus, terminal and UI actions |
 | User/player model | `js/users.js` | Player state, account/session data, settings and mini-game state |
 | Computer generation | `js/computer/computerGeneration.js` | Generate virtual-computer filesystems, accounts, DNS files, special Mal90 content and email-provider mailboxes |
-| Computer runtime behavior | `js/computer/computerUtils.js` | Attach nodes and manage interactive windows, mail UI, brute-force behavior and other live computer interactions |
+| Computer runtime behavior | `js/computer/computerUtils.js` | Attach nodes and manage general interactive windows, brute-force behavior and other live computer interactions |
+| Player mail window runtime | `js/computer/mailWindow.js` | Attach the player mailbox filesystem, load Inbox/Sent data and construct the player mail window |
 | Filesystem and persistence | `js/computer/filesystemDB.js` | Virtual file/folder model, access rules, IndexedDB filesystem storage |
 | Command shell | `js/computer/computerCommands.js` | Command parsing, command availability, command implementations |
 | Email and phone content | `js/computer/emailGenerator.js`, `phoneGenerator.js`, `logging.js` | Procedural content and event logs |
@@ -141,3 +143,8 @@ Files in `js/browser/` implement a DOM parsing/layout/rendering experiment. Thei
 - Save/load stores serialized mutable state; schema changes need explicit migration planning.
 - Playwright browser regression tooling now exists under `tests/` and is run by `.github/workflows/browser-tests.yml`; it is QA-only and gated by temporary test mode. There is still no production build/bundling pipeline.
 - Some UI features and experimental files are not connected to the active entry point.
+
+
+## Player mail window boundary
+
+Player mailbox setup and window construction are owned by `js/computer/mailWindow.js`: `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()`. The module retains the existing global function names and classic-script integration. It is loaded after `computerUtils.js`; command dispatch continues to call `spawnMailWin()` through the same global interface. Mailbox paths, provider lookup, filesystem attachment semantics, initial selection and error text are unchanged. This is a source-ownership extraction only; mail command behavior and persistence formats are not intentionally changed.

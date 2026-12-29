@@ -662,3 +662,12 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Result:** six procedural generation functions now live in `js/computer/computerGeneration.js`; `computerUtils.js` remains focused on interactive/runtime behavior. Existing global names, classic-script integration, generation algorithms and data formats are preserved.
 - **Next:** inspect the merged computer/runtime subsystem boundaries and plan the next cohesive, behavior-preserving architecture batch.
 - **Process clarification:** routine engineering refactors that stay within agreed scope are owned end-to-end by the assistant, including PR merging after successful validation. Owner input remains required before significant gameplay, visual, project-direction or material scope changes.
+
+
+## 2026-12-29 — Extract player mail window runtime
+
+**Branch:** `refactor/extract-mail-window-runtime` (based on main `473110943c11c5ef105102a84e0334697058f2e9`).
+
+**Implemented — UNVERIFIED:** moved `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` from `js/computer/computerUtils.js` into new `js/computer/mailWindow.js`. Added its classic-script include immediately after `computerUtils.js`. Existing function names, global call sites, mailbox paths/provider resolution, initial inbox/sent selection and error handling were moved without intentional behavior changes. `computerUtils.js` decreased from 387 to 304 lines; the new module contains 83 lines.
+
+**Verification:** no browser regression has yet been run for this branch. Do not describe this extraction as verified until the self-hosted Actions browser suite passes.
