@@ -28,6 +28,18 @@ async function commandHandler(win, mal = false) {
 
         bin = bin.split("\n");
         bin = bin.slice(1);
+        const commandName = command[0].toLowerCase();
+
+        // Add the two new SSH utilities lazily to existing saved worlds. Older
+        // filesystems are returned unchanged by createFS(), so creation-time
+        // installation alone would leave these commands unavailable in saves.
+        if (["ssh-keygen", "ssh-copy-id"].includes(commandName) && !bin.includes(commandName)) {
+            const commandFS = mal ? nodes[0].fileSystem : win.node.fileSystem;
+            commandFS.createFile("C:\\System\\bin\\" + commandName, 0, 0, "H2K system utility", 0);
+            bin.push(commandName);
+            handleBackgroundPersistence(commandFS.save(), "SSH utility compatibility install");
+        }
+
         //console.log("bin: " + bin)
 
         // for the commands, first check the node's bin folder 
