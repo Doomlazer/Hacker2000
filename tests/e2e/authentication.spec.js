@@ -167,6 +167,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         expect(write.output).toContain("File updated");
     }
 
+    const terminalResumeMarker = "H2K-SESSION-RESUME-OUTPUT";
+    progress("Preparing a terminal transcript and active brute-force job for reload-resume verification");
+    const bruteResumeProbeBeforeReload = await page.evaluate(marker => {
+        cast[0].setText(marker);
+        return window.__H2K_TEST__.createBruteResumeProbe();
+    }, terminalResumeMarker);
+
     progress("Capturing player, map, DNS, and nuclear state after QA actions");
     const worldStateBefore = await page.evaluate(
         () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
@@ -185,6 +192,30 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     progress(`First reload navigation completed in ${((Date.now() - firstReloadStartedAt) / 1000).toFixed(1)}s`);
     await waitForGameReady("First reload");
     await reportStartupDiagnostics("first reload");
+
+    progress("Verifying the saved terminal transcript is restored before the welcome-back message");
+    const terminalResumeProbe = await page.evaluate(marker => {
+        const lines = cast[0].displayLines;
+        return {
+            markerIndex: lines.findIndex(line => line.includes(marker)),
+            welcomeBackIndex: lines.findIndex(line => line.includes("Welcome back...")),
+            lines
+        };
+    }, terminalResumeMarker);
+    expect(terminalResumeProbe.markerIndex).toBeGreaterThanOrEqual(0);
+    expect(terminalResumeProbe.welcomeBackIndex).toBeGreaterThan(terminalResumeProbe.markerIndex);
+
+    progress("Verifying the active brute-force job and its window resume after reload");
+    const bruteResumeProbeAfterReload = await page.evaluate(
+        () => window.__H2K_TEST__.verifyBruteResumeProbe()
+    );
+    expect(bruteResumeProbeAfterReload.restoredAsAniRect).toBe(true);
+    expect(bruteResumeProbeAfterReload.attachedToCast).toBe(true);
+    expect(
+        bruteResumeProbeAfterReload.progressed ||
+        bruteResumeProbeAfterReload.after.tryAuthPwd !== bruteResumeProbeBeforeReload.tryAuthPwd ||
+        bruteResumeProbeAfterReload.after.loops !== bruteResumeProbeBeforeReload.loops
+    ).toBe(true);
 
     progress("Verifying player, map, and nuclear state after reload");
     const worldStateAfter = await page.evaluate(
