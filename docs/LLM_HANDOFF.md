@@ -66,3 +66,5 @@
 - Shared-content source audit and #479 payload profile are merged and documented. The follow-on schema/lifecycle design is recorded as a proposal in `docs/ARCHITECTURE.md`; no runtime/schema changes have been made.
 - Key constraint: DB v2 stores per-node filesystem snapshots separately from world arrays. New content+reference writes require multi-store atomicity; migration must be resumable and preserve legacy records until validation/rollback are proven.
 - Next: review the proposed schema against all filesystem mutators/deletion paths and command-installation semantics; then implement isolated repository primitives and compatibility tests before changing the database version.
+
+- Latest follow-on source audit: file mutation methods remain synchronous in-memory operations; persistence is distributed across terminal, SSH/auth, brute-force, key-management, log-maintenance and email call sites. Do not implement shared-content writes by changing only `FileSystem.save()`; audit each caller and centralize the content-aware snapshot coordinator while preserving existing synchronous API behavior.

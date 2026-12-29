@@ -147,3 +147,24 @@ Still to decide during implementation: exact ID encoding and collision suffix st
 - Startup compatibility code may create missing command files and save each affected filesystem independently. Migration must account for this existing legacy-world mutation path.
 
 These constraints make a staged, per-filesystem migration with atomic content+filesystem batches safer than a single giant world transaction. They also mean the new design must explicitly solve ordering between background saves and migration before enabling writes to the new format.
+
+### Filesystem mutation and persistence call-site audit (2026-12-29)
+
+**Status:** SOURCE-AUDITED; no implementation change.
+
+The in-memory file API is synchronous. `readFile()` returns `file.content` directly. `writeFile()` and `appendFile()` mutate the file object and recalculate `size` using JavaScript string length. `createFile()`, `deleteFile()`, and `deleteFolder()` mutate the in-memory tree and return synchronously. None of these methods commits an IndexedDB transaction itself.
+
+Persistence is performed by callers after mutation, which means a future content repository cannot be integrated only by replacing `FileSystem.save()` or by updating the three terminal file commands:
+
+- `filesystemCommands.js`: TOUCH, WRITE and DEL mutate the active filesystem and then enqueue a background `fs.save()`.
+- `logging.js`: SSH connect/disconnect, failed authentication, SSH authentication and SU session changes append to computer log files and enqueue saves. Both local and remote node logs can be touched in a single operation.
+- `bruteForce.js`: successful simulated authentication appends a remote log and queues a filesystem save.
+- `networkCommands.js`: SSH-KEYGEN creates private/public key files; SSH-COPY-ID creates or appends authorized_keys and appends a system log. These operations can mutate more than one file before one or more filesystem saves.
+- `computerUtils.js`: log grooming rewrites the log file and saves the filesystem.
+- `draw.js`: email read-state updates are serialized into files under the user's Inbox and saved through the attached filesystem.
+- `control.js`: the mail UI deletes Inbox files through `deleteFile()`; inspect the surrounding flow before changing persistence behavior because the save is not adjacent to the mutation in the call site.
+- `worldPersistence.js`: resume compatibility code creates missing installed-command files and saves affected filesystems independently.
+
+This inventory is not necessarily exhaustive of indirect/dynamic callers; repeat repository-wide call-site searches when implementation begins. It demonstrates that file payload mutation, filesystem snapshot persistence, and world-array persistence are separate layers today.
+
+**Implementation consequence:** retain the synchronous in-memory contract or introduce an explicit, staged API migration. The preferred first compatibility step is to let existing callers continue mutating an in-memory tree, but route every persisted snapshot through a single content-aware save coordinator that can atomically commit the new content records and the filesystem snapshot. Ensure queued saves capture a consistent tree/content view and that later snapshots cannot be overwritten by stale work. Multi-node operations such as SSH logging need explicit ordering/failure semantics. Do not assume every mutation has an immediately adjacent save call; audit each caller and its enclosing operation.
