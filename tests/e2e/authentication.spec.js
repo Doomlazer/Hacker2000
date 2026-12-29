@@ -23,11 +23,12 @@ test("local and remote file commands persist creation, contents, and deletion", 
     expect(remoteLogin.authenticated).toBe(true);
     expect(remoteLogin.accountIndex).toBe(1);
 
-    const path = "C:\\QA-PERSISTENCE-TEST.txt";
+    const localPath = await page.evaluate(() => window.__H2K_TEST__.getFilesystemProbePath(0));
+    const remotePath = await page.evaluate(() => window.__H2K_TEST__.getFilesystemProbePath(3));
     const localContent = "H2K filesystem persistence verified after reload for node 0.";
     const remoteContent = "H2K filesystem persistence verified after reload for node 3.";
 
-    for (const [nodeId, content] of [[0, localContent], [3, remoteContent]]) {
+    for (const [nodeId, path, content] of [[0, localPath, localContent], [3, remotePath, remoteContent]]) {
         const touch = await page.evaluate(
             ({ nodeId, path }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "TOUCH " + path),
             { nodeId, path }
@@ -49,8 +50,8 @@ test("local and remote file commands persist creation, contents, and deletion", 
         { timeout: 280000 }
     );
 
-    expect(await page.evaluate(() => window.__H2K_TEST__.readFilesystemProbe(0))).toBe(localContent);
-    expect(await page.evaluate(() => window.__H2K_TEST__.readFilesystemProbe(3))).toBe(remoteContent);
+    expect(await page.evaluate(() => window.__H2K_TEST__.readFilesystemProbe(0, localPath))).toBe(localContent);
+    expect(await page.evaluate(() => window.__H2K_TEST__.readFilesystemProbe(3, remotePath))).toBe(remoteContent);
 
     const remoteLoginAfterReload = await page.evaluate(
         () => window.__H2K_TEST__.authenticate(3)
@@ -61,7 +62,7 @@ test("local and remote file commands persist creation, contents, and deletion", 
     for (const nodeId of [0, 3]) {
         const deletion = await page.evaluate(
             ({ nodeId, path }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "DEL " + path),
-            { nodeId, path }
+            { nodeId, path: nodeId === 0 ? localPath : remotePath }
         );
         expect(deletion.output).toContain("Deleted file");
     }
@@ -72,8 +73,8 @@ test("local and remote file commands persist creation, contents, and deletion", 
         null,
         { timeout: 280000 }
     );
-    expect(await page.evaluate(() => window.__H2K_TEST__.filesystemProbeExists(0))).toBe(false);
-    expect(await page.evaluate(() => window.__H2K_TEST__.filesystemProbeExists(3))).toBe(false);
+    expect(await page.evaluate(() => window.__H2K_TEST__.filesystemProbeExists(0, localPath))).toBe(false);
+    expect(await page.evaluate(() => window.__H2K_TEST__.filesystemProbeExists(3, remotePath))).toBe(false);
 
     const unexpectedPageErrors = pageErrors.filter(message => message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
