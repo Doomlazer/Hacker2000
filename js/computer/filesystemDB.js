@@ -238,6 +238,58 @@ class FileSystem {
         return fs;
     }
 
+    // Restore many node filesystems with one IndexedDB connection and one
+    // readonly transaction. Keys and values are requested together so sparse
+    // node IDs retain their correct filesystem records.
+    static async loadMany(nodeIDs) {
+        if (!Array.isArray(nodeIDs)) {
+            throw new TypeError("FileSystem.loadMany requires an array of node IDs.");
+        }
+        if (nodeIDs.length === 0) return [];
+
+        const savedRecords = await FileSystem.withTransaction(
+            "readonly",
+            (store, transaction, setResult, fail) => {
+                const valuesRequest = store.getAll();
+                const keysRequest = store.getAllKeys();
+                let values;
+                let keys;
+                let valuesReady = false;
+                let keysReady = false;
+
+                const finish = () => {
+                    if (valuesReady && keysReady) setResult({ keys, values });
+                };
+
+                valuesRequest.onsuccess = () => {
+                    values = valuesRequest.result;
+                    valuesReady = true;
+                    finish();
+                };
+                keysRequest.onsuccess = () => {
+                    keys = keysRequest.result;
+                    keysReady = true;
+                    finish();
+                };
+                valuesRequest.onerror = () => fail(valuesRequest.error);
+                keysRequest.onerror = () => fail(keysRequest.error);
+            }
+        );
+
+        const recordsByNode = new Map(
+            savedRecords.keys.map((nodeID, index) => [nodeID, savedRecords.values[index]])
+        );
+
+        return nodeIDs.map(nodeID => {
+            const fs = new FileSystem(nodeID);
+            const data = recordsByNode.get(nodeID) || null;
+            fs.existsOnDisk = !!data;
+            if (data) fs.root = data.root;
+            fs.loaded = true;
+            return fs;
+        });
+    }
+
     //=====================================================
     // Save
     //=====================================================
