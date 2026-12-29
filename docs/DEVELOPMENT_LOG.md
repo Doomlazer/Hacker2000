@@ -605,3 +605,16 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Compatibility:** preserved the existing `ArrayStorage.openDatabase()` and `FileSystem.openDatabase()` injection points for automated failure tests. Database name/version (`VirtualFileSystemDB`, v2), object stores, record keys and stored value formats are unchanged. No gameplay/UI/command changes intended.
 - **Status:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. Do not mark this refactor verified until the Playwright regression passes on `win11-arm-h2k`.
 - **Owner direction:** routine human smoke tests are optional periodic QA, not a development gate. Continue future-proofing through incremental, automated-tested restructuring.
+
+
+## 2026-12-29 — Extract world initialization and development QA harness
+
+- **Branch:** `refactor/separate-world-initialization`
+- **Base:** `main` at merged PR #7 commit `cebb2c66cfe20b1b31012a768f22f763516303ec`.
+- **Implementation code HEAD:** `e2d9a9ce6d6d73cb4120309051818056392f7093` (documentation commits follow this code revision).
+- **Scope:** one cohesive startup-boundary refactor. Moved fresh-world dataset loading, node preparation, map/DNS setup, filesystem generation and email population into `js/world/worldInitialization.js`. Moved temporary QA account setup, credentials display and the `window.__H2K_TEST__` browser bridge into `js/testing/developmentTestHarness.js`. `main.js` now retains runtime globals, the saved/fresh-world startup entry point and frame loop; its source shrank from 949 to 178 lines.
+- **Integration:** both files are loaded as classic scripts after their runtime dependencies; QA harness loads before world initialization. Existing global function names, startup sequence, IndexedDB schema/records, game behavior and test bridge API are intended to remain unchanged.
+- **Review performed:** extraction boundaries and resulting script order were source-inspected. The world-initialization and QA functions are present in their new modules and no longer declared in `main.js`.
+- **Status:** IMPLEMENTED — NOT YET AUTOMATED-VERIFIED. No full browser regression has been run for this batch yet. Do not describe it as runtime-verified until the self-hosted Actions run succeeds.
+- **Next:** complete diff/source review, open one PR, start the full Playwright regression on `win11-arm-h2k`, then stop polling and report the run URL.
+- **Deferred:** no ES-module migration, gameplay redesign, persistence schema change, QA harness removal or startup-performance optimization is part of this batch.
