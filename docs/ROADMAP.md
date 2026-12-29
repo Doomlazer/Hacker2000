@@ -241,9 +241,9 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - Mail filesystem attachment, mailbox loading and window construction now live in `js/computer/mailWindow.js`; classic-script globals and call sites are preserved.
 
 
-### Filesystem command ownership extraction — IMPLEMENTED, awaiting verification
+### Filesystem command ownership extraction — VERIFIED and MERGED
 
-- Move shared file-target resolution and the TOUCH, WRITE, DEL, READ, CD, LS and PWD handlers into `js/computer/filesystemCommands.js`.
-- Preserve command dispatch/global names, path resolution, permissions, output and persistence behavior.
-- Extend the existing Playwright fresh-world scenario with navigation and invalid-path/target cases, alongside its existing successful TOUCH/WRITE/DEL persistence checks.
-- **Branch:** `refactor/extract-filesystem-commands`. **Status:** IMPLEMENTED — UNVERIFIED until the self-hosted browser regression passes.
+- PR [#16](https://github.com/Doomlazer/Hacker2000/pull/16) merged at `d9b4b4b919f38eeaf428a7d990aa189943b1d03e`.
+- Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935) passed on self-hosted `win11-arm-h2k`.
+- Shared file-target resolution and TOUCH, WRITE, DEL, READ, CD, LS and PWD handlers live in `js/computer/filesystemCommands.js`; existing globals and dispatch are preserved.
+- Playwright coverage includes directory navigation and invalid path/file cases, alongside existing filesystem persistence and save-failure tests.
