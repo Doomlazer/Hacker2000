@@ -427,6 +427,11 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(sshHelpText).toContain("logs record whether authentication used publickey, a password, or cached credentials");
     expect(sshHelpText).toContain("Cached credentials are separate from SSH public-key authentication.");
     expect(sshHelpText).toContain("If no remote SSH hop is active, EXIT closes the terminal window.");
+    expect(sshHelpText).toContain("MAL checks Mal90");
+    expect(sshHelpText).toContain("many command handlers still use the terminal");
+    expect(sshHelpText).toContain("attached host/account context.");
+    expect(sshHelpText).toContain("This command toggles the current state and does not accept ON/OFF arguments");
+    expect(sshHelpText).toContain("DIAL PHONENUMBER - Call a phone number in the simulation. A phone number is required.");
 
     progress("Checking Unix-like SU account switching and filesystem identity");
     const suProbe = await page.evaluate(async () => {
