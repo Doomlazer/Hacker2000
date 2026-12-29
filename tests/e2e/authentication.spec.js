@@ -97,6 +97,33 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(startupPhaseOrder.map(phase => phase.index)).toEqual(
         [...startupPhaseOrder.map(phase => phase.index)].sort((a, b) => a - b)
     );
+
+    progress("Injecting failures into world initialization phases and verifying rejection reaches the caller");
+    const startupFailureProbe = await page.evaluate(
+        () => window.__H2K_TEST__.verifyWorldInitializationFailurePropagation()
+    );
+    expect(startupFailureProbe.filesystemGeneration).toEqual({
+        rejected: true,
+        message: "QA filesystem generation failure",
+        stoppedBeforeMapSetup: true
+    });
+    expect(startupFailureProbe.filesystemPersistence).toEqual({
+        rejected: true,
+        message: "QA filesystem persistence failure"
+    });
+    expect(startupFailureProbe.dnsPersistence).toEqual({
+        rejected: true,
+        message: "QA DNS filesystem save failure",
+        stoppedBeforeEmailPopulation: true
+    });
+    expect(startupFailureProbe.emailPopulation).toEqual({
+        rejected: true,
+        message: "QA email population failure"
+    });
+    expect(startupFailureProbe.emailProviderPersistence).toEqual({
+        rejected: true,
+        message: "QA email provider save failure"
+    });
     expect(computerGeneration.sampleNodes).toHaveLength(4);
     for (const node of computerGeneration.sampleNodes) {
         expect(node.idMatches).toBe(true);
