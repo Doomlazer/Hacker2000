@@ -479,10 +479,10 @@ async function loadAllArrays() {
     attachNode(playersWindow, nodes[0]);
     //playersWindow.admins.push(0); // add player as admin to own computer
     cast.push(playersWindow);
-    showDevelopmentTestCredentials();
     //console.log(JSON.parse(gUsers[3]).displayLines)
     cast[0].displayLines = JSON.parse(gUsers[3]);
-    cast[0].setText("Welcome back...")
+    cast[0].setText("Welcome back...");
+    showDevelopmentTestCredentials();
     player.t2sVoice = gUsers[4];
     player.mailWindow = 0;
 
