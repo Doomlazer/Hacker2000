@@ -81,6 +81,14 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 
 The in-game manual is the player-facing command guide. This table is a source-level index, not a guarantee that every command works identically on every simulated node.
 
+## Startup progress semantics
+
+- `drawFSProgress(current, total, num)` is a shared display helper, not a single workload counter. Its case-0 label currently reads “Loading game data” for both fresh-world filesystem generation and saved-world resume.
+- Fresh-world generation in `createAllFS()` advances by batches of generated location-backed filesystems and uses `locations.length` as its denominator. The checked-in seed data has 9,986 locations, so this path reports 9,986.
+- Saved-world resume in `loadAllArrays()` uses `arrayTotal = 9` plus `nodes.length`. With 10,000 node records, its total is 10,009: nine coarse progress increments for array-loading stages plus 10,000 filesystem restores. This is a progress-unit total, not a count of every underlying IndexedDB operation. DNS server and DNS key reads share one increment, and the optional `bruteJobs` read is not separately counted.
+- The 10,000 node records versus 9,986 location records is intentional in current seed data; 14 nodes have no generated location-backed filesystem. Persistence tests verify the 10,000 in-memory attachments and 9,986 persisted filesystem records.
+- The owner confirmed the 10,009 calculation is acceptable; no code change is requested. Do not treat the two startup paths' totals as equivalent.
+
 ## Persistence details
 
 - Database: `VirtualFileSystemDB`
