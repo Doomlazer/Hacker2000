@@ -237,3 +237,12 @@
 - `malCommand()` forwards to `commandHandler(win, true)`. The `mal` flag selects Mal90's local installed-command list, but the handler does not rebind `win.node`, its filesystem, or the active account to the local computer.
 - Filesystem helpers such as `PWD`, `LS`, `TOUCH`, `WRITE` and `DEL` still use the terminal's attached node and account. Thus MAL is not currently a complete local shell while connected remotely.
 - The in-game manual, Player Reference and Technical Reference now label this experimental and explain the limitation. A full fix requires deciding how local execution should interact with SSH, authentication, session-stack and global-UI commands; no behavior change was made pending owner direction.
+
+
+## Broader accuracy audit — terminal help corrections (2026-12-29)
+
+- **Status:** **DOCUMENTATION-CORRECTED / AUTOMATED-VERIFIED.**
+- `EXIT` disconnects one SSH hop when remote, but closes the terminal window when already on the local computer. The in-game manual previously claimed it reopened the terminal; the manual and Player Reference now describe the actual behavior.
+- `DECK LOCK` only toggles its current state; it does not accept `ON` or `OFF` arguments. The in-game manual no longer implies an idempotent `DECK LOCK ON` syntax.
+- `DIAL` requires a phone number; the in-game manual now uses `DIAL PHONENUMBER` rather than bracketed placeholder syntax.
+- E2E verifies the in-game manual's EXIT wording in Actions [run #474](https://github.com/Doomlazer/Hacker2000/actions/runs/52621528850), and the EXIT, DECK LOCK, DIAL, and MAL manual descriptions in [run #476](https://github.com/Doomlazer/Hacker2000/actions/runs/52621859755).
