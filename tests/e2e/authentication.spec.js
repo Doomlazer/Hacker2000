@@ -66,15 +66,33 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     const introInputProbe = await page.evaluate(() => {
         const terminal = cast[0];
         const originalInput = terminal.inputStr;
-        const outputBefore = terminal.displayLines.join("\n");
+        const originalIntro = player.intro;
+        const originalReady = H2K_GAME_READY;
+        const outputBefore = terminal.displayLines.join("\\n");
 
+        // Simulate input arriving while fresh-world generation or saved-world
+        // restoration is still underway. It must be discarded, not queued.
+        H2K_GAME_READY = false;
         player.intro = true;
+        terminal.inputStr = "startup-input";
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        const enterIgnoredDuringStartup =
+            player.intro &&
+            terminal.inputStr === "startup-input" &&
+            terminal.displayLines.join("\\n") === outputBefore;
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+        const ordinaryKeyIgnoredDuringStartup =
+            player.intro && terminal.inputStr === "startup-input";
+
+        // Once the first game frame marks startup complete, normal intro
+        // dismissal still consumes the key without passing it to the terminal.
+        H2K_GAME_READY = true;
         terminal.inputStr = "";
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
         const enterDismissedIntro = !player.intro;
         const enterDidNotExecuteCommand =
             terminal.inputStr === "" &&
-            terminal.displayLines.join("\n") === outputBefore;
+            terminal.displayLines.join("\\n") === outputBefore;
 
         player.intro = true;
         terminal.inputStr = "before";
@@ -83,13 +101,19 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const ordinaryKeyWasNotTyped = terminal.inputStr === "before";
 
         terminal.inputStr = originalInput;
+        player.intro = originalIntro;
+        H2K_GAME_READY = originalReady;
         return {
+            enterIgnoredDuringStartup,
+            ordinaryKeyIgnoredDuringStartup,
             enterDismissedIntro,
             enterDidNotExecuteCommand,
             ordinaryKeyDismissedIntro,
             ordinaryKeyWasNotTyped
         };
     });
+    expect(introInputProbe.enterIgnoredDuringStartup).toBe(true);
+    expect(introInputProbe.ordinaryKeyIgnoredDuringStartup).toBe(true);
     expect(introInputProbe.enterDismissedIntro).toBe(true);
     expect(introInputProbe.enterDidNotExecuteCommand).toBe(true);
     expect(introInputProbe.ordinaryKeyDismissedIntro).toBe(true);
