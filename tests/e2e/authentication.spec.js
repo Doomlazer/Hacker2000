@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-test("temporary local and remote QA accounts authenticate and survive reload", async ({ page }) => {
+test("local and remote file commands persist creation, contents, and deletion", async ({ page }) => {
     const pageErrors = [];
     page.on("pageerror", error => pageErrors.push(error.message));
 
@@ -15,27 +15,31 @@ test("temporary local and remote QA accounts authenticate and survive reload", a
     expect(credentials.local.username).toBe("qa-local");
     expect(credentials.remote.username).toBe("qa-remote");
 
-    const localLogin = await page.evaluate(
-        () => window.__H2K_TEST__.authenticate(0)
-    );
+    const localLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(0));
     expect(localLogin.authenticated).toBe(true);
     expect(localLogin.accountIndex).toBe(1);
 
-    const remoteLogin = await page.evaluate(
-        () => window.__H2K_TEST__.authenticate(3)
-    );
+    const remoteLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(3));
     expect(remoteLogin.authenticated).toBe(true);
     expect(remoteLogin.accountIndex).toBe(1);
 
-    const localProbe = await page.evaluate(
-        () => window.__H2K_TEST__.writeFilesystemProbe(0)
-    );
-    expect(localProbe.expectedContent).toContain("node 0");
+    const path = "C:\\QA-PERSISTENCE-TEST.txt";
+    const localContent = "H2K filesystem persistence verified after reload for node 0.";
+    const remoteContent = "H2K filesystem persistence verified after reload for node 3.";
 
-    const remoteProbe = await page.evaluate(
-        () => window.__H2K_TEST__.writeFilesystemProbe(3)
-    );
-    expect(remoteProbe.expectedContent).toContain("node 3");
+    for (const [nodeId, content] of [[0, localContent], [3, remoteContent]]) {
+        const touch = await page.evaluate(
+            ({ nodeId, path }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "TOUCH " + path),
+            { nodeId, path }
+        );
+        expect(touch.output).toContain("Created file");
+
+        const write = await page.evaluate(
+            ({ nodeId, path, content }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "WRITE " + path + " \"" + content + "\""),
+            { nodeId, path, content }
+        );
+        expect(write.output).toContain("File updated");
+    }
 
     await page.evaluate(() => window.__H2K_TEST__.saveWorld());
     await page.reload();
@@ -45,27 +49,32 @@ test("temporary local and remote QA accounts authenticate and survive reload", a
         { timeout: 280000 }
     );
 
-    const localContentAfterReload = await page.evaluate(
-        () => window.__H2K_TEST__.readFilesystemProbe(0)
-    );
-    expect(localContentAfterReload).toBe(localProbe.expectedContent);
+    expect(await page.evaluate(() => window.__H2K_TEST__.readFilesystemProbe(0))).toBe(localContent);
+    expect(await page.evaluate(() => window.__H2K_TEST__.readFilesystemProbe(3))).toBe(remoteContent);
 
-    const remoteContentAfterReload = await page.evaluate(
-        () => window.__H2K_TEST__.readFilesystemProbe(3)
-    );
-    expect(remoteContentAfterReload).toBe(remoteProbe.expectedContent);
-
-    const afterReload = await page.evaluate(
+    const remoteLoginAfterReload = await page.evaluate(
         () => window.__H2K_TEST__.authenticate(3)
     );
-    expect(afterReload.authenticated).toBe(true);
-    expect(afterReload.accountIndex).toBe(1);
+    expect(remoteLoginAfterReload.authenticated).toBe(true);
+    expect(remoteLoginAfterReload.accountIndex).toBe(1);
 
-    // WebGLRenderer is currently unused by the active Canvas 2D renderer.
-    // Headless Chromium may not provide WebGL; that known fallback error
-    // should not mask unrelated page errors in this regression test.
-    const unexpectedPageErrors = pageErrors.filter(
-        message => message !== "WebGL unavailable"
+    for (const nodeId of [0, 3]) {
+        const deletion = await page.evaluate(
+            ({ nodeId, path }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "DEL " + path),
+            { nodeId, path }
+        );
+        expect(deletion.output).toContain("Deleted file");
+    }
+
+    await page.reload();
+    await page.waitForFunction(
+        () => window.__H2K_TEST__?.isReady(),
+        null,
+        { timeout: 280000 }
     );
+    expect(await page.evaluate(() => window.__H2K_TEST__.filesystemProbeExists(0))).toBe(false);
+    expect(await page.evaluate(() => window.__H2K_TEST__.filesystemProbeExists(3))).toBe(false);
+
+    const unexpectedPageErrors = pageErrors.filter(message => message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
 });
