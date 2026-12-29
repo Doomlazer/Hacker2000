@@ -17,3 +17,7 @@ indexedDB.deleteDatabase("VirtualFileSystemDB");
 If the game will run, typing the command DELETEALL in-game will also reset everything.
 
 LLM Disclosure: code was generated from an LLM for traversing filesystems, junk email/phone number generation, and the audio player design.
+
+## Project documentation
+
+The **[Hacker2000 Game Bible](./docs/GAME_BIBLE.md)** is the authoritative project overview and resume point. The complete documentation index is in [docs/README.md](./docs/README.md), including the feature inventory, roadmap, architecture, technical reference, development log and LLM handoff guide.
