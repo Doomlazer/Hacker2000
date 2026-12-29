@@ -44,7 +44,7 @@ function sshCommand(win, command) {
             target.lastAuthAccount = accountIndex;
             player.pendingAuth = null;
             logSSHAuthentication(win, target, account, "cached credentials");
-            win.setText("Auto authenticating " + account.user + " with cached credentials...");
+            win.setText("Welcome, " + account.user + " (authenticated using cached credentials)");
             return;
         }
     }
@@ -54,6 +54,7 @@ function sshCommand(win, command) {
     );
     if (accountIndex !== -1) {
         player.pendingAuth = { kind: "ssh", accountIndex };
+        player.authAccountIndex = accountIndex;
         player.askedForPwd = true;
         win.setText(target.ip_address + ": Enter password");
     } else {
