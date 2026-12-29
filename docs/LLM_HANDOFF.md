@@ -4,10 +4,10 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `310e0652633dcf9a9b2917e090fe9a22acd5377a` (PR #21 documentation-only handoff/roadmap/development-log refresh after PR #20).
+- **Current main HEAD:** `9cf034b61d7ccd69d5b3e1f10b40039689050d29` (PR #21 documentation-only handoff/roadmap/development-log refresh after PR #20).
 - **Latest verified full regression:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948), successful on self-hosted `win11-arm-h2k`; Playwright passed for PR #20 map/discovery command extraction.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation; PR #15 mail-window runtime; PR #16 filesystem command handlers; PR #20 map/discovery command handlers.
-- **Current work branch:** none; the session is at a clean stopping point after PR #20 merged.
+- **Current work branch:** `fix/obvious-runtime-bugs` (pending verification/PR); based on main `9cf034b61d7ccd69d5b3e1f10b40039689050d29`.
 - **Latest completed batch:** PR #20 map/discovery handlers are merged and automated-verified. `mapCommand()`, `scanCommand()` and `regCommand()` now live in `js/computer/mapCommands.js`.
 - **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), MERGED.
 - **Merge commit:** `02c8a4e999a33659a85fc13055170516733382ed`.
@@ -69,6 +69,14 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 - Playwright coverage includes map toggles, centering/reset/zoom, deterministic SCAN discovery and SCAN REG output.
 - **Verification:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948) passed on `win11-arm-h2k`. Status: AUTOMATED-VERIFIED and MERGED.
 - Function bodies were source-compared and moved unchanged. Existing map/player/world globals and rendering/input ownership remain as before.
+
+## Current maintenance batch — obvious runtime bug fixes
+
+- **Branch:** `fix/obvious-runtime-bugs`, based on main `9cf034b61d7ccd69d5b3e1f10b40039689050d29`.
+- **Implemented — UNVERIFIED:** brute-force loop skips nuked targets rather than blocking later jobs; log cleanup now uses `j.length`; SCAN uses `n.discovered`; node initialization sets `discovered` and removes the old misspelled field; `generateGiberish(length)` truncates output to the requested length.
+- **RNG compatibility:** generator retains the old generation loop and random-call sequence; only the returned text length changes.
+- **Regression coverage:** targeted Playwright probes cover all five behaviors, including repeat scans and newline-preserving log truncation.
+- **Next:** run the self-hosted Playwright workflow, fix any failures, then merge the validated PR and refresh this handoff with the merge SHA and Actions evidence.
 
 ## Next recommended work
 
