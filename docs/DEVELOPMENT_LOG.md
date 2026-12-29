@@ -469,6 +469,8 @@ Historical entries remain chronological, but when a later investigation corrects
 
 ## 2026-12-28 — Brute-force checkpoint persistence and direct player mailbox access
 
+- **Latest implementation/test revision:** `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`; Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) was pending at the last lookup. Per owner instruction, do not poll.
+
 - **User-reported manual finding:** after reload, an active brute-force window returned but its password search restarted from the beginning. This contradicts the intended resume behavior. The earlier automated test only proved that the window rehydrated and advanced; it did not compare the saved password index and loop count with the pre-reload checkpoint. Treat that earlier assertion as insufficient for exact progress preservation.
 - **IMPLEMENTED — UNVERIFIED:** active brute-force jobs now save a compact snapshot under the existing IndexedDB `arrays` store key `bruteJobs`, independently of the full world snapshot. Progress checkpoints are written at most once per second, with immediate saves when a job starts or closes. On resume, the dedicated checkpoint record takes precedence over the older embedded player copy; old saves without the new key continue using their embedded state. No database version, object store, or existing record format changes.
 - **IMPLEMENTED — UNVERIFIED:** the Playwright regression now seeds a nonzero password index and loop count, reads back the exact persisted checkpoint immediately before reload, verifies those exact values after reload, and only then advances the resumed job. This closes the prior test's false confidence about progress preservation.
