@@ -5,7 +5,7 @@
 - **Change:** `attachNode()` now assigns `node.fileSystem`. The QA helper no longer overwrites the reference and asserts strict identity between the terminal's attached filesystem and its active node's filesystem after both local attachment and real SSH authentication.
 - **Regression scope:** reuses the existing single fresh-world Playwright scenario and local/remote terminal commands. No additional world boot or duplicate persistence test. The assertion checks attachment identity, while existing tests continue to cover filesystem commands and reload persistence.
 - **Compatibility:** no IndexedDB schema, stored data, command semantics, SSH behavior, gameplay or visual changes intended. `node.fileSystem` remains the source of truth.
-- **Verification:** IMPLEMENTED — AWAITING PR CI at this documentation revision. Do not mark automated-verified until the full browser regression passes.
+- **Verification:** AUTOMATED-VERIFIED. Full Playwright browser regression passed in Actions run #375 (`52592504319`) on tested head `857e8d643b813d75f01079cfdeb7bb8096a331cc`. PR #35 merged to main as `350b2791c217720c8bb1dbaf16976a66f43d7ed8`.
 
 ---
 
