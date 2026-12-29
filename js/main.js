@@ -232,6 +232,34 @@ function installDevelopmentTestBridge() {
         credentials: structuredClone(H2K_TEST_ACCOUNTS),
         isReady: () => !!cast[0] && !!nodes[3]?.accounts?.[1],
         saveWorld: async () => await saveAllArrays(),
+        async writeFilesystemProbe(nodeId) {
+            const node = nodes[nodeId];
+            if (!node?.fileSystem) {
+                throw new Error("Filesystem for node " + nodeId + " is not ready.");
+            }
+
+            const path = "C:\\QA-PERSISTENCE-TEST.txt";
+            const expectedContent = "H2K filesystem persistence verified after reload for node " + nodeId + ".";
+            const created = node.fileSystem.createFile(path, 0, 0, "Initial QA persistence probe.", 0);
+            if (created !== true) {
+                throw new Error("Could not create QA probe on node " + nodeId + ": " + created);
+            }
+
+            const updated = node.fileSystem.writeFile(path, expectedContent, 0);
+            if (updated !== "File updated") {
+                throw new Error("Could not update QA probe on node " + nodeId + ": " + updated);
+            }
+
+            await node.fileSystem.save();
+            return { nodeId, path, expectedContent };
+        },
+        readFilesystemProbe(nodeId) {
+            const node = nodes[nodeId];
+            if (!node?.fileSystem) {
+                throw new Error("Filesystem for node " + nodeId + " is not ready.");
+            }
+            return node.fileSystem.readFile("C:\\QA-PERSISTENCE-TEST.txt", 0);
+        },
         authenticate(nodeId) {
             const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
                 .find(account => account.nodeId === nodeId);
