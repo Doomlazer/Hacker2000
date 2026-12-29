@@ -28,7 +28,7 @@ The owner has redirected post-M1 work toward major foundation restructuring and 
 - [x] **World persistence orchestration extraction — VERIFIED and merged (PR #7).** Save/load snapshots, brute-force checkpoints and background-save diagnostics moved from `main.js` to `js/persistence/worldPersistence.js`; classic-script integration and public function names are preserved. Actions [#256](https://github.com/Doomlazer/Hacker2000/actions/runs/52486223570) passed on `win11-arm-h2k`.
 - [x] **Shared IndexedDB transaction boundary — VERIFIED and merged (PR #5).** `H2KIndexedDB` owns database opening, existing-store setup, transaction completion/error/abort handling and connection closure for both `ArrayStorage` and `FileSystem`. Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) passed on `win11-arm-h2k`. The v2 database schema and stored record formats are unchanged.
 
-**Current batch — IMPLEMENTED, awaiting automated verification:** startup/world initialization and development QA harness have been extracted from `main.js` on branch `refactor/separate-world-initialization`. See the development log and handoff for exact scope and verification status.
+**Current batch — IMPLEMENTED and AUTOMATED-VERIFIED (PR #8, open):** startup/world initialization and development QA harness have been extracted from `main.js` on branch `refactor/separate-world-initialization`. Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) passed on `win11-arm-h2k`. Merge awaits owner approval.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -64,9 +64,9 @@ These are candidate design topics, not confirmed commitments:
 
 ## Immediate next work
 
-1. Complete review and automated regression for the current startup-boundary batch: `js/world/worldInitialization.js` owns fresh-world loading/generation, map/DNS setup, filesystem and email population; `js/testing/developmentTestHarness.js` owns temporary QA account setup and the browser test bridge. `main.js` retains runtime globals, startup entry and frame loop.
-2. Confirm the existing Playwright persistence suite passes without changing gameplay, persistence formats, world-generation order or QA behavior.
-3. After this batch is merged, audit the remaining global-state and script-order dependencies and choose the next high-value boundary; do not split files cosmetically.
+1. Review and merge PR #8 when approved; its full Playwright regression passed in Actions #262.
+2. Next planned architectural batch: separate virtual-computer content generation from UI/window and gameplay orchestration currently combined in `js/computer/computerUtils.js`. Confirm the complete dependency map and add focused generation invariants to the existing Playwright regression before moving functions.
+3. Preserve the classic-script/global integration for this phase; do not introduce ES modules or change generated world data, randomness, persistence formats, or gameplay.
 
 ## Priority policy
 
