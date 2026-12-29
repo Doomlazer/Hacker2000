@@ -109,3 +109,13 @@ PR #26 is verified and merged. The computer-generation functions are already gro
 - After starting an Actions run, report its URL and stop polling; inspect it only after the owner reports completion or asks.
 - Documentation-only commits should not trigger the full test workflow. Mixed/code changes still should.
 - Distinguish VERIFIED, IMPLEMENTED — UNVERIFIED, OBSERVED / SOURCE-AUDITED, PROPOSED / SPECULATIVE and DEFERRED accurately.
+
+
+## Latest verified maintenance closeout — PR #27
+
+- **Main HEAD:** `32cc968b2b582c1ed28426e2ac41a182afb7a0cb`.
+- **PR #27:** [Remove inert JSON script tags](https://github.com/Doomlazer/Hacker2000/pull/27), squash-merged as the current HEAD.
+- **Verification:** Full Playwright browser regression passed on self-hosted `win11-arm-h2k` in [Actions run #332](https://github.com/Doomlazer/Hacker2000/actions/runs/52577369096), against final PR head `cf7adfbf1f5f71a0f892522ef37d884be161b117`.
+- Removed four inert `tex.javascript` JSON script tags; actual dataset loading remains on the existing `h2kFetchJson()` path. Corrected workflow labels to `[self-hosted, Windows, X64]`.
+- No gameplay, visual, persistence-schema or external-connectivity changes.
+- **Next recommended work:** source-audit `js/world/worldInitialization.js` orchestration (dataset loading, node preparation, batched filesystem generation/persistence, DNS and email setup). Preserve startup sequence, random-call order, 9,986-location/10,000-node distinction and existing persistence formats; identify concrete coverage gaps before proposing a refactor.
