@@ -1,3 +1,13 @@
+## Latest M1 persistence status — 2026-12-28 (supersedes pending run #47 notes below)
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Verified commit:** `c4e2c97500c9067f735e5d0966300df32bf4a73f`
+- **Latest run:** [GitHub Actions #47](https://github.com/Doomlazer/Hacker2000/actions/runs/52449206402) — **success** on the self-hosted Windows runner.
+- **Passed:** QA local/remote authentication; terminal `TOUCH` and `WRITE` on nodes 0 and 3; first reload with both files and contents verified; terminal `DEL` on both; second reload with both files confirmed absent; final unexpected-page-error assertion.
+- **Test integrity:** Both reloads are retained. The only filtered browser error is the exact known headless-Chromium `WebGL unavailable` message; other page errors remain failures.
+- **M1 status:** Local and remote file creation, content persistence, deletion and deletion persistence are now covered by a green end-to-end run. M1 is not fully closed: email mutation persistence and detectable failed/incomplete-save behavior remain to be verified.
+- **Next:** Continue those remaining persistence checks within the already approved M1 scope. Preserve DB schema/version and existing behavior. Keep the temporary QA accounts, credentials, test mode, bridge and test scaffolding removal gate before release or player-registration work.
+
 ## M1 persistence test status — 2026-12-28
 
 - **Branch:** `maintenance/m1-test-harness`
