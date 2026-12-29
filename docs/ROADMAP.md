@@ -10,12 +10,14 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 
 - [ ] Run the current game in supported browsers and record a reproducible smoke-test checklist.
 - [ ] Verify fresh-world initialization from a clean IndexedDB database.
-- [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map and nuclear state.
+- [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map, DNS, game clock and nuclear state. The complete current M1 Playwright regression passed in Actions #52464050008 on `win11-arm-h2k`: local/remote filesystem mutations, email-provider mailbox persistence, DNS server/key persistence, player/map/nuclear-state snapshots, game-clock continuity, two real reloads, and injected filesystem/global-save failure reporting and recovery. The test does not create an active nuclear event, independently inject failures into every save call site, or exercise the complete email UI send/receive flow. Same-store atomic batch-save and abort/rollback, keyboard-only intro dismissal, and active brute-force job restoration/continuation are VERIFIED by Actions run #52464050008. The prior transcript-marker check passed but did not test ordinary command-triggered persistence or prove filesystem loading preceded the spoken resume message; those defects were manually reproduced and corrected. The replacement command-driven transcript test and filesystem-before-welcome assertion are VERIFIED by Actions #52466063471 at `cd40aad704b4f00940df998855ccca3c51ea934e`. Filesystem records and world-array records remain separate transactions. Reader/card/audio/Minesweeper child-window lifecycle remains separately unresolved. Manual fresh-world/resume coverage remains.
 - [ ] Reproduce and document persistence failures; define backup/reset behavior before changing the storage schema.
 - [ ] Verify the main interaction loop: terminal input, focus, dragging, scrolling, map interaction and window closing.
-- [ ] Verify core network loop: SCAN → SCAN REG → SSH → authentication → filesystem commands → EXIT.
-- [ ] Verify email generation, login, inbox/sent interactions and persistence; recent commit history includes "email still broken" and "readmail indicator", so email deserves focused regression testing.
+- [ ] Verify core network loop: SCAN → SCAN REG → SSH → authentication → filesystem commands → EXIT. The Playwright QA authentication and core terminal file-command paths are automated and passed in Actions #52464050008; normal-browser manual interaction coverage remains.
+- [ ] Manually verify email generation, login, inbox/sent interactions and ordinary UI send/receive behavior. Automated coverage confirms provider filesystem/password/inbox/sent data and a synthetic message survive reload and deletion, but does not exercise the full email UI workflow.
 - [ ] Verify audio startup and user-provided URL behavior, including browser autoplay restrictions and failure handling.
+
+- [x] Route identified background save call sites through a shared diagnostic handler and verify representative failures/recovery. Actions #102 passed the post-audit regression, including an injected failure through the real command dispatcher. Each individual call site is not independently failure-injected.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -61,3 +63,147 @@ These are candidate design topics, not confirmed commitments:
 ## Priority policy
 
 P0 is reliability and regression baseline. Do not add large new systems until core startup, save/load and primary hacking loop are reproducible. P1 addresses known rough edges and unfinished integration. P2 requires design-owner decisions. P3 is engineering hardening.
+
+
+## Temporary development tasks
+
+- [x] VERIFIED at the tested revision: keyboard-only intro dismissal, atomic world-array rollback, and brute-job reload continuation passed Actions #52464050008. The transcript/startup-ordering gap was closed and verified by Actions #52466063471.
+- [x] Expand automated coverage to filesystem mutations, email persistence, DNS/world state, game clock, save-failure recovery and reload/resume.
+- [ ] Remove all temporary QA accounts, credentials, test-mode hooks, test tooling and related documentation before release / player-registration implementation.
+
+
+- [x] VERIFIED in Actions #52464050008: keyboard input used to dismiss the intro is consumed; actual Enter and ordinary-key events do not reach or execute in the terminal. Mouse-dismissal behavior is unchanged. Manual fresh-start confirmation remains pending.
+- [x] VERIFIED in Actions #52464050008: `saveAllArrays()` commits its named world-array records in one IndexedDB readwrite transaction. The QA regression aborts after the second queued write and confirms the prior snapshot remains intact. Filesystem records remain separate transactions.
+
+
+- [x] Add QA-only startup timing instrumentation to distinguish browser navigation/assets, fresh-world filesystem generation and writes, email population, and saved-world filesystem restoration. Analyze the next reported Actions run before considering performance changes.
+
+
+### M1 startup timing findings
+
+- [x] Instrument QA startup and resume phases. The first diagnostic run shows fresh-world initialization spends about 69.1 seconds generating and persisting 9,986 filesystems; JSON loading is under a second and email population/persistence is about 0.9 seconds. Resume restores 10,000 filesystems in about 9.2 seconds after array loading.
+- [x] Do not optimize based on headless Playwright startup timing. Run #52464050008 measured about 90.9 seconds for fresh-world initialization and 11.0 / 8.6 seconds for resume, while the owner reports about 7 seconds locally and under 10 seconds in Edge on the runner. The existing phase breakdown attributed about 69.1 seconds to generating and persisting 9,986 filesystems; JSON loading was under one second and email population/persistence about 0.9 seconds. A controlled browser comparison is now IMPLEMENTED — UNVERIFIED; see below.
+
+### M1 reload restoration — active brute jobs and terminal session
+
+- **VERIFIED in Actions #52464050008:** On saved-world load, active brute-force window records are rehydrated with `aniRect.prototype` and reattached to `cast`, while remaining in `player.bruteWindow` so `doBrute()` continues from the saved search state. Invalid target/account references are skipped with a diagnostic rather than being attached as broken windows.
+- **Prior test limitation discovered:** Actions #52464050008 verified a manually inserted marker after an explicit `saveWorld()` call, not transcript persistence from an ordinary Enter-key command. Manual testing showed ordinary command output could be lost on refresh. Resume also appended/spoke `Welcome back...` before the filesystem-load loop. Both fixes and the stronger regression are now VERIFIED by Actions #52466063471; the new test types a real command through `keyHandler`, relies on its awaited save without a separate saveWorld call, and asserts the resume announcement follows completion of every filesystem load.
+- **Regression added:** Playwright creates an active QA brute job and a recognizable terminal-output marker, reloads, verifies the marker precedes the welcome-back message, checks the brute window is a live `aniRect` in `cast`, and exercises a further brute-search step.
+- **Verification:** Actions #52464050008 passed the previous suite. The command-driven transcript and filesystem-before-welcome assertions passed in Actions #52466063471 on `win11-arm-h2k` (one Playwright test, 1.8 minutes).
+- **Remaining separate lifecycle gap:** Reader, card, audio and Minesweeper windows have different state semantics and are not part of this change. Their reload policy remains unresolved; no blanket reset or restoration is implied.
+
+
+### Latest M1 verification — Actions #52466063471
+
+- **VERIFIED:** ordinary terminal command output survives reload through the real Enter-key command path, without a separate manual `saveWorld()` call.
+- **VERIFIED:** resume diagnostics show all 10,000/10,000 filesystems restored before `resume-welcome-back`; the welcome message (and TTS) is emitted only after filesystem restoration and compatibility migrations.
+- **VERIFIED:** active brute-force work resumes and advances after reload; the complete existing persistence/save-failure suite also passed.
+- **Evidence:** [Actions #52466063471](https://github.com/Doomlazer/Hacker2000/actions/runs/52466063471), success on `win11-arm-h2k`, tested HEAD `cd40aad704b4f00940df998855ccca3c51ea934e`, one Playwright test passed in 1.8 minutes.
+- **Still outstanding:** owner-run manual fresh-world/resume and normal-browser smoke checks. Do not merge until explicitly authorized. QA accounts and harness remain temporary and must be removed before release/player registration.
+
+
+### Startup input during world generation/loading — IMPLEMENTED, awaiting verification
+
+- **User-reported behavior:** Enter pressed during fresh-world generation could dismiss the intro before the game became interactive, making the intro appear to be skipped when startup completed.
+- **Change on the maintenance branch:** doKeyDown() now discards all keyboard events while H2K_GAME_READY is false. It does not buffer or replay them. The paste handler applies the same startup gate. The gate opens on the first game frame, after fresh-world generation/email setup or saved-world restoration has scheduled the game loop.
+- **Regression added:** Playwright forces the startup state, dispatches Enter and an ordinary character key, and asserts the intro, terminal input, and transcript remain unchanged. It then verifies the existing post-startup intro-dismissal behavior still consumes the key.
+- **Status:** IMPLEMENTED — UNVERIFIED pending the next Actions run. This does not change mouse/title-screen behavior or intro dismissal after startup.
+
+
+### Latest M1 verification — Actions #208 (2026-12-29)
+
+- **VERIFIED:** startup keyboard events are discarded while `H2K_GAME_READY` is false; Enter and an ordinary key do not dismiss the intro or enter terminal input. Normal post-startup intro dismissal still works.
+- **VERIFIED:** the complete existing Playwright persistence regression passed, including local/remote authentication, terminal file create/write/delete over two real reloads, email-provider data, world/DNS state, game-clock continuity, brute-force job resume, terminal transcript restoration before welcome-back, save-failure recovery, and atomic array-batch rollback.
+- **Resume ordering:** both reloads restored 10,000/10,000 filesystems before the welcome-back announcement.
+- **Evidence:** [Actions #208](https://github.com/Doomlazer/Hacker2000/actions/runs/52469021608), self-hosted `win11-arm-h2k`, source head `7046a200412e53f5a6619aecc267099a508e45c6`, one Playwright test passed in 2.0 minutes.
+- **CI scheduling:** push run #207 was cancelled while the same-head PR run #208 completed, confirming the shared push/PR concurrency group behavior.
+- **Still outstanding:** owner-run manual fresh-world/resume and normal-browser smoke checks; email UI send/receive; active nuclear-event persistence; independent failure injection at every background save call site; reader/card/audio/Minesweeper child-window lifecycle. PR #1 remains open; no merge without explicit authorization. QA account/test-harness removal remains a pre-release/player-registration gate.
+
+
+### Controlled browser startup comparison — IMPLEMENTED, awaiting Actions
+
+- A QA-only startup diagnostic now measures browser launch separately from page navigation and game readiness.
+- It reports JSON fetches, world-record preparation, total filesystem-generation time, total IndexedDB filesystem-persistence time, email population/persistence, map/DNS setup, and first-frame timing.
+- CI compares bundled Chromium headless, bundled Chromium headed, and installed Microsoft Edge headless on the same self-hosted runner. Each diagnostic invocation uses a fresh browser context and isolated IndexedDB state. The startup-only spec is excluded from the normal `npm run test:e2e` persistence regression, so the normal suite does not pay for an extra fresh-world generation.
+- Diagnostic steps continue even if a browser mode cannot launch, so the ordinary M1 regression still runs. A failed diagnostic mode must be interpreted as unavailable/inconclusive, not as a performance result.
+- **Status:** IMPLEMENTED — UNVERIFIED. Wait for the owner to report the Actions result. Do not poll. No performance optimization is authorized or justified until the comparison identifies the slow phase and browser-specific difference.
+
+
+## Browser startup comparison — VERIFIED diagnostic evidence
+
+Actions #220 compared fresh-world startup in bundled Chromium headless/headed and installed Edge headless. First-frame times were 83.1 s, 77.5 s and 13.8 s respectively. In bundled Chromium headless, filesystem generation took 8.7 s while IndexedDB persistence took 71.9 s for 9,986 filesystems. This points to browser/runtime-specific IndexedDB write performance in the test environment; it does not prove an inherent world-generation algorithm problem. Do not optimize generation from Chromium-only timings. The one-off benchmark steps have been removed from routine CI; the normal persistence regression remains.
+
+
+### CI browser selection — VERIFIED (Actions #222)
+
+The regular Playwright regression suite now runs in installed Microsoft Edge via `H2K_BROWSER_CHANNEL: msedge`. **VERIFIED:** Actions #222 ran on `win11-arm-h2k`; logs confirm the Edge channel and the full suite passed (1 test, 35.0 s). This changes only the CI test browser, not the browser used by players. Chromium remains available for deliberate comparison. Note: the workflow still installs Playwright Chromium; removing that install is a separate cleanup and has not been done.
+
+
+## M1 persistence verification clarification and follow-up — 2026-12-28
+
+- Latest code/test revision: `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`; Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) pending at last lookup. Wait for owner-reported completion; do not poll.
+
+- **Automated filesystem persistence: VERIFIED.** Actions #222 passed local/remote file creation, writing, deletion and reload checks, plus email-provider filesystem/message persistence and save-failure/atomicity probes. The owner has deferred manual repetition of those file-persistence tests. This is automated verification only, not human verification or a guarantee against all browser/device/storage failure modes.
+- **Brute-force progress:** a manual reload test reported that the window returned but search progress restarted. The prior automated check verified window restoration/advancement but did not assert the exact checkpoint; it was insufficient. A separate `bruteJobs` checkpoint record and exact-index/loop-count regression are **IMPLEMENTED — UNVERIFIED** pending CI.
+- **Mail access:** `MAIL` is being changed to open the player's assigned mailbox directly without provider/account/password entry. Existing UI and message storage are retained; overhaul remains deferred. Implementation and normal-command regression are **IMPLEMENTED — UNVERIFIED** pending CI.
+
+
+## Known issue recorded during M1 — email body click changes selection
+
+- **OBSERVED / USER-REPORTED:** clicking in the email body/content area changes the current email selection unexpectedly.
+- **Disposition:** record for follow-up; do not expand current M1 direct-mailbox access into a mail UI overhaul. Reassess after M1 unless it blocks acceptance of the current mail access path.
+- **M1 priority:** verify the pending brute-force checkpoint and direct-mailbox changes, then address remaining M1 acceptance gaps. The owner accepts up to approximately one second of repeated brute-force work after reload; restarting from the beginning is not acceptable.
+- Filesystem persistence remains **VERIFIED by automated tests only** for the covered paths; human repetition is explicitly deferred.
+
+
+### M1 latest verification — Actions #233 (2026-12-28)
+
+- [x] **VERIFIED:** brute-force search checkpoint survives reload. The regression asserts the exact persisted password index and loop count before the restored job advances. Owner accepts up to approximately one second of repeated search work; restarting from the beginning is not acceptable.
+- [x] **VERIFIED:** normal terminal `MAIL` command opens the player's assigned mailbox without credential prompts; provider filesystem and Inbox/Sent are checked. Existing mail UI/storage remain; overhaul is not part of M1.
+- [x] **VERIFIED:** complete Playwright regression passed on self-hosted `win11-arm-h2k`, Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786), tested HEAD `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`; one test passed in 59.6 seconds. Includes local/remote file mutations and deletion across real reloads, email data, DNS/world state, game-clock continuity, terminal transcript restoration, save-failure recovery and atomic batch rollback.
+- **Filesystem verification boundary:** covered filesystem persistence is automated-VERIFIED. Owner deferred human repetition; do not describe it as human-verified or universally durable.
+- **OBSERVED / USER-REPORTED:** clicking inside the email body unexpectedly changes the selected email. Deferred for follow-up; do not expand M1 into a mail UI overhaul unless this blocks acceptance of direct mailbox access.
+- **Still outstanding / classify before closure:** normal-browser fresh-world/resume smoke test; full email UI send/receive; active nuclear-event persistence; per-callsite background-save failure injection; reader/card/audio/Minesweeper child-window reload lifecycle. These are not all automatically M1 blockers; compare each against the agreed M1 acceptance criteria before deciding. QA accounts and test hooks remain a pre-release/player-registration cleanup gate.
+
+
+## M1 acceptance review — 2026-12-28
+
+**Disposition: the agreed M1 persistence acceptance criteria are covered by passing automated regression.** Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) passed on self-hosted `win11-arm-h2k` against `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`. Verified paths include player/remote filesystem mutation and reload persistence, email-provider mailbox data, player/world/DNS state, game-clock continuity, exact brute-force checkpoint restoration, terminal transcript ordering, direct mailbox access, representative save-failure reporting/recovery, and atomic world-array rollback.
+
+The owner explicitly deferred human repetition of filesystem persistence tests; automated verification is the accepted evidence for those covered paths. Do not describe them as human-verified or universally durable.
+
+**Not M1 blockers by themselves:** full email UI send/receive coverage, active nuclear-event persistence, independent failure injection at every background-save callsite, reader/card/audio/Minesweeper child-window lifecycle, audio autoplay/URL behavior, and general focus/drag/scroll/map interaction coverage. These remain broader P0 baseline or follow-up items and should be handled as separately scoped work, not silently added to M1.
+
+**Remaining practical closeout check:** a short ordinary-browser smoke test of fresh startup/resume and the primary terminal/mail/brute interactions is useful to catch browser/UI integration issues not represented by Playwright. It must not repeat filesystem persistence test cases. If the owner elects to defer this smoke check, document that limitation rather than claiming manual validation.
+
+**Known deferred issue:** clicking inside the email body unexpectedly changes the selected email (OBSERVED / USER-REPORTED). Keep out of M1 unless it blocks the newly verified direct-mailbox access path. Do not start a mail-app overhaul.
+
+**Temporary QA cleanup:** test accounts, credentials, `?testMode=1`, `window.__H2K_TEST__`, and Playwright scaffolding remain intentionally in place for validation. Remove them before release or player-registration implementation, as previously agreed.
+
+
+### DELETEALL and fresh-game brute checkpoint isolation — IMPLEMENTED, awaiting verification
+
+- **User-reported:** brute-force windows from a previous game reappeared after starting a new game and refreshing.
+- **Source-audited:** the standalone `bruteJobs` checkpoint could be written by the still-running frame loop while `DELETEALL` was deleting IndexedDB; fresh-world startup also lacked explicit orphan-key cleanup.
+- **Implemented on `maintenance/m1-test-harness`:** stop and drain brute checkpoint writes before whole-database deletion; clear in-memory jobs; delete any orphaned `bruteJobs` key on fresh-world startup.
+- **Regression added:** create two active jobs, execute the real `DELETEALL` terminal command, reload into a new world, assert no old jobs/windows return.
+- **Status:** IMPLEMENTED — UNVERIFIED pending Actions [#236](https://github.com/Doomlazer/Hacker2000/actions/runs/52478433587). Do not mark fixed until the run passes.
+- **Preserved:** ordinary saved-world brute progress restoration and one-second checkpoint cadence; no IndexedDB schema changes.
+
+
+### DELETEALL complete persistence wipe — IMPLEMENTED, awaiting verification
+
+- **Acceptance:** DELETEALL removes the complete saved game, not only brute-force checkpoints.
+- **Regression:** verify the database is absent before reload; after fresh-world initialization, assert exactly the ten expected arrays-store keys, no stale extra keys, and a filesystems-store record for every new node; assert no brute windows return.
+- **Earlier Actions #236:** passed only the narrower brute-checkpoint test and does not establish complete wipe behavior.
+- **Current Actions #237:** pending/in progress for the expanded test at `83266cf`. Status remains IMPLEMENTED — UNVERIFIED until the run passes.
+
+
+### DELETEALL complete persistence wipe — VERIFIED (2026-12-29)
+
+- [Actions #242](https://github.com/Doomlazer/Hacker2000/actions/runs/52480720193) passed on the self-hosted runner against `67ae0959fbeeabcef1a9b14995fbd04d70b242bc`.
+- The regression verifies the entire `VirtualFileSystemDB` is absent immediately after the real `DELETEALL` command and before reload.
+- After fresh-world startup, it verifies exactly ten expected arrays-store records, no stale `bruteJobs` record, exactly 9,986 filesystem records matching the expected location indices, and zero restored brute windows.
+- The filesystem count is 9,986 because `createAllFS()` iterates the 9,986-entry `locations` dataset; `nodes` has 10,000 entries. The test compares exact expected keys, not just counts.
+- Storage-layer guards block queued/background writes and deletes during the wipe. No database schema changes.
+- This supersedes the earlier IMPLEMENTED — UNVERIFIED entries for complete DELETEALL verification. Full wipe is automated-VERIFIED; no human verification is claimed.

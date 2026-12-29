@@ -94,7 +94,7 @@ Two IndexedDB object stores are created under database `VirtualFileSystemDB` ver
 
 `ArrayStorage` handles named array serialization. `FileSystem` handles node filesystem persistence. `saveAllArrays()` serializes world arrays and selected player/window/time state; it removes each node's live filesystem object from the node copy before saving. Loading reconstructs each filesystem individually.
 
-The README warns that persistence remains a work in progress. Treat the current persistence implementation as fragile until verified through clean-start, reload, quota and corruption tests.
+M1 automated regression coverage passed in Actions #52464050008: named world-array writes are atomic within the existing `arrays` store, per-node filesystem records retain their own save transactions, and covered world/filesystem/email state survives real reloads. Representative save failures and array-batch abort rollback are tested. This does not provide cross-store atomicity, quota/corruption coverage, or owner-run normal-browser validation; those remain limitations.
 
 ## Experimental subsystems
 
@@ -111,5 +111,5 @@ Files in `js/browser/` implement a DOM parsing/layout/rendering experiment. Thei
 - Shared global namespace and script-order coupling make refactoring risky.
 - Large generated datasets and per-node filesystems may affect startup time, memory and IndexedDB quota.
 - Save/load stores serialized mutable state; schema changes need explicit migration planning.
-- There is no discovered automated test harness or documented build pipeline.
+- Playwright browser regression tooling now exists under `tests/` and is run by `.github/workflows/browser-tests.yml`; it is QA-only and gated by temporary test mode. There is still no production build/bundling pipeline.
 - Some UI features and experimental files are not connected to the active entry point.

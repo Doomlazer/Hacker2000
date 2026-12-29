@@ -1,0 +1,41 @@
+name: Browser regression tests
+
+# Keep only the newest run for this workflow/ref. This prevents rapid pushes
+# from building a queue on the single self-hosted test runner.
+concurrency:
+  group: browser-tests-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+# Documentation-only commits do not need the browser regression suite.
+# GitHub runs the workflow when any non-ignored path is also changed.
+on:
+  push:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  # Validate when a PR is first opened/reopened. Subsequent same-repository
+  # branch updates are handled by the push trigger above, whose path filter
+  # evaluates only the newly pushed commits (not the PR's entire accumulated diff).
+  pull_request:
+    types: [opened, reopened]
+
+jobs:
+  playwright:
+    runs-on: [self-hosted, Windows, ARM64, utm-arm64]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install test dependencies
+        shell: cmd
+        run: npm install
+      - name: Install Chromium
+        shell: cmd
+        run: npx playwright install chromium
+      - name: Run browser regression tests
+        shell: cmd
+        env:
+          H2K_BROWSER_CHANNEL: msedge
+        run: npm run test:e2e

@@ -257,6 +257,17 @@ async function createFS(n) {
         0
     );
 
+    // Basic file-management commands are available on standard computers.
+    for (const commandName of ["touch", "write", "del"]) {
+        fs.createFile(
+            "C:\\System\\bin\\" + commandName,
+            0,
+            0,
+            generateGiberish(24),
+            0
+        );
+    }
+
     //==================================================
     // Player computer
     //==================================================
@@ -614,6 +625,57 @@ function spawnProxyWin(win) {
     win.setProxyText();
 }
 
+function attachMailFilesystem(mailWindow, fs) {
+    Object.defineProperty(mailWindow, "fs", {
+        value: fs,
+        writable: true,
+        configurable: true,
+        enumerable: false
+    });
+}
+
+function loadMailFolders(mailWindow) {
+    const fs = mailWindow.fs;
+    const username = mailWindow.user;
+
+    const readFolder = folderName => {
+        const path = `C:\\Email\\${username}\\${folderName}`;
+        const listing = fs.list(path, 0, false);
+        const files = listing.split("\n").slice(1)
+            .filter(name => name && name !== "(empty)");
+        return files.map(name => fs.readFile(path + "\\" + name, 0));
+    };
+
+    mailWindow.inbox = readFolder("Inbox");
+    mailWindow.mailSelected = mailWindow.inbox.length
+        ? JSON.parse(mailWindow.inbox[0])
+        : null;
+    mailWindow.sent = readFolder("Sent");
+    mailWindow.sentMailSelected = mailWindow.sent.length
+        ? JSON.parse(mailWindow.sent[0])
+        : null;
+    mailWindow.authMode = false;
+}
+
+function loadPlayerMailbox(mailWindow) {
+    const email = locations[0]?.email;
+    if (typeof email !== "string" || !email.includes("@")) return false;
+
+    const [username, domain] = email.split("@");
+    const providerIndex = emailProviders.indexOf(domain);
+    if (providerIndex < 0) return false;
+
+    const providerNode = nodes[(providerIndex + 1) * 256];
+    if (!providerNode?.fileSystem) return false;
+
+    mailWindow.host = domain;
+    mailWindow.user = username;
+    mailWindow.password = "";
+    attachMailFilesystem(mailWindow, providerNode.fileSystem);
+    loadMailFolders(mailWindow);
+    return true;
+}
+
 function spawnMailWin(dns) {
     // the email client window
     let mw = new aniRect(player.mX1, player.mY1, player.mXW, player.mYH);
@@ -625,12 +687,12 @@ function spawnMailWin(dns) {
     mw.isRounded = player.mailIsRounded;
     mw.hasBoarder = player.mailHasBoarder;
     mw.promptChar = "";
-    mw.authMode = true;
+    mw.authMode = false;
     mw.focusNum = 0;
     mw.dns = dns;
-    mw.host = player.lastMailDomain; //locations[0].email.split("@")[1];
-    mw.user = player.lastMailAccount; //locations[0].email.split("@")[0];
-    mw.password = player.lastMailPassword;
+    mw.host = "";
+    mw.user = "";
+    mw.password = "";
     mw.mailSelected = null;
     mw.showSent = false;
     mw.inbox = [];
@@ -639,7 +701,10 @@ function spawnMailWin(dns) {
     mw.sentOffset = 0;
     mw.type = "mail";
     cast.push(mw);
-    mw.text = ""; //generateGiberish(600);
+    mw.text = "";
+    if (!loadPlayerMailbox(mw)) {
+        mw.setText("Unable to open the player's mailbox. The account or provider filesystem is unavailable.", false);
+    }
     return mw;
 }
 
@@ -689,6 +754,7 @@ function spawnBruteWin(win, command, ip, user, node) {
     bw.cracked = false;
     player.bruteWindow.push(bw);
     cast.push(bw);
+    persistBruteJobs(true);
 }
 
 function createAccounts(n) {
@@ -790,7 +856,7 @@ function attachNode(window, node) {
 function doBrute() {
     for (let i = 0; i < player.bruteWindow.length; i++) {
         const c = player.bruteWindow[i];
-        if (c.type == "brute" && c.cracked == false) {
+        if (c.type == "brute" && c.cracked == false && !c.qaResumePaused) {
             //let stack = player.nodeStack;
             let node = nodes[c.bNode];
             if (node.nuked) {
@@ -821,7 +887,7 @@ function doBrute() {
                 node.compromisedAccounts.push(c.authAccountIndex);
                 player.compromisedComputers.push(c.ip);
                 //console.log(player.compromisedComputers);
-                node.fileSystem.save();
+                handleBackgroundPersistence(node.fileSystem.save(), "Brute-force authentication log");
                 //console.log(node.fileSystem.readFile(node.logFile))
                 c.backgroundColor = '#05a805';
             } else {
@@ -844,6 +910,7 @@ function doBrute() {
             }
         }
     }
+    if (player.bruteWindow.length > 0) persistBruteJobs();
 }
 
 function doCleanLogs() {
@@ -868,7 +935,7 @@ function doCleanLogs() {
                 j = j.join('\n');
             }
             fs.writeFile("C:\\System\\logs\\logs.txt", j, 0);
-            fs.save();
+            handleBackgroundPersistence(fs.save(), "Log maintenance");
         }
     }
     player.cleanSegment += chunk;

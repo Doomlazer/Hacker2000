@@ -70,3 +70,10 @@ Resolve these with the project owner and record decisions here.
 ## Milestone policy
 
 This document is the high-level source of truth. When a milestone changes the premise, pillars, major system status, design decisions or current state, update this file and append an entry to [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md). Keep detailed implementation notes in the technical references.
+
+
+## M1 persistence milestone status — 2026-12-28
+
+The M1 persistence acceptance paths have passed automated regression in [GitHub Actions #233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) on the project's self-hosted Windows runner. Coverage includes local and remote filesystem changes across real reloads, email-provider mailbox data, player/world/DNS state, game-clock continuity, exact brute-force checkpoint restoration, terminal transcript restoration before the resume announcement, direct access to the player's mailbox, representative save-failure recovery, and atomic world-array batch rollback.
+
+This is automated verification of the covered paths, not a claim that every game feature has been manually tested or that browser storage is immune to all failure modes. The owner has explicitly deferred repeating filesystem persistence tests manually. Broader browser interaction checks and unrelated P0 backlog items remain separate from the agreed M1 persistence scope. See [ROADMAP.md](ROADMAP.md) for the remaining work and [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for test evidence.

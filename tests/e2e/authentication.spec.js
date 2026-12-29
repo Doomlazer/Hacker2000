@@ -1,0 +1,504 @@
+const { test, expect } = require("@playwright/test");
+
+test("world, filesystem, and email persistence survive reloads", async ({ page }) => {
+    const testStartedAt = Date.now();
+    const progress = message => {
+        const elapsed = ((Date.now() - testStartedAt) / 1000).toFixed(1);
+        console.log(`[H2K TEST +${elapsed}s] ${message}`);
+    };
+    const waitForGameReady = async label => {
+        progress(`${label}: waiting for game initialization`);
+        const heartbeat = setInterval(() => progress(`${label}: game is still initializing`), 10000);
+        try {
+            await page.waitForFunction(
+                () => window.__H2K_TEST__?.isReady(),
+                null,
+                { timeout: 280000 }
+            );
+            progress(`${label}: game is ready`);
+        } finally {
+            clearInterval(heartbeat);
+        }
+    };
+
+    const pageErrors = [];
+    const consoleErrors = [];
+    const reportStartupDiagnostics = async label => {
+        const report = await page.evaluate(() => {
+            const navigation = performance.getEntriesByType("navigation")[0];
+            const resources = performance.getEntriesByType("resource");
+            const startup = window.__H2K_STARTUP_DIAGNOSTICS__;
+            return {
+                navigation: navigation ? {
+                    responseStartMs: Math.round(navigation.responseStart),
+                    domContentLoadedMs: Math.round(navigation.domContentLoadedEventEnd),
+                    loadEventMs: Math.round(navigation.loadEventEnd),
+                    transferSize: navigation.transferSize
+                } : null,
+                startupEvents: startup?.events || [],
+                resources: resources
+                    .filter(entry => /\.js(?:$|\?)|\/data\//i.test(entry.name))
+                    .map(entry => ({
+                        resource: entry.name.split("/").slice(-2).join("/"),
+                        type: entry.initiatorType,
+                        durationMs: Math.round(entry.duration),
+                        transferSize: entry.transferSize
+                    }))
+            };
+        });
+        console.log(`[H2K STARTUP DIAGNOSTICS] ${label}: ${JSON.stringify(report)}`);
+    };
+
+
+    const failedRequests = [];
+    page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack }));
+    page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
+    page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
+
+    progress("Opening game in QA mode");
+    const initialNavigationStartedAt = Date.now();
+    await page.goto("/?testMode=1");
+    progress(`Initial navigation completed in ${((Date.now() - initialNavigationStartedAt) / 1000).toFixed(1)}s`);
+    await waitForGameReady("Initial startup");
+    await reportStartupDiagnostics("initial startup");
+
+    progress("Checking that intro dismissal consumes keyboard input");
+    const introInputProbe = await page.evaluate(() => {
+        const terminal = cast[0];
+        const originalInput = terminal.inputStr;
+        const originalIntro = player.intro;
+        const originalReady = H2K_GAME_READY;
+        const outputBefore = terminal.displayLines.join("\n");
+
+        // Simulate input arriving while fresh-world generation or saved-world
+        // restoration is still underway. It must be discarded, not queued.
+        H2K_GAME_READY = false;
+        player.intro = true;
+        terminal.inputStr = "startup-input";
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        const enterIgnoredDuringStartup =
+            player.intro &&
+            terminal.inputStr === "startup-input" &&
+            terminal.displayLines.join("\n") === outputBefore;
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+        const ordinaryKeyIgnoredDuringStartup =
+            player.intro && terminal.inputStr === "startup-input";
+
+        // Once the first game frame marks startup complete, normal intro
+        // dismissal still consumes the key without passing it to the terminal.
+        H2K_GAME_READY = true;
+        terminal.inputStr = "";
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        const enterDismissedIntro = !player.intro;
+        const enterDidNotExecuteCommand =
+            terminal.inputStr === "" &&
+            terminal.displayLines.join("\n") === outputBefore;
+
+        player.intro = true;
+        terminal.inputStr = "before";
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+        const ordinaryKeyDismissedIntro = !player.intro;
+        const ordinaryKeyWasNotTyped = terminal.inputStr === "before";
+
+        terminal.inputStr = originalInput;
+        player.intro = originalIntro;
+        H2K_GAME_READY = originalReady;
+        return {
+            enterIgnoredDuringStartup,
+            ordinaryKeyIgnoredDuringStartup,
+            enterDismissedIntro,
+            enterDidNotExecuteCommand,
+            ordinaryKeyDismissedIntro,
+            ordinaryKeyWasNotTyped
+        };
+    });
+    expect(introInputProbe.enterIgnoredDuringStartup).toBe(true);
+    expect(introInputProbe.ordinaryKeyIgnoredDuringStartup).toBe(true);
+    expect(introInputProbe.enterDismissedIntro).toBe(true);
+    expect(introInputProbe.enterDidNotExecuteCommand).toBe(true);
+    expect(introInputProbe.ordinaryKeyDismissedIntro).toBe(true);
+    expect(introInputProbe.ordinaryKeyWasNotTyped).toBe(true);
+
+    const diagnostics = await page.evaluate(() => ({
+        commandHandlerType: typeof window.commandHandler,
+        scripts: Array.from(document.scripts, script => ({ src: script.src, type: script.type })),
+        commandScriptPresent: Array.from(document.scripts).some(script => script.src.endsWith("/js/computer/computerCommands.js"))
+    }));
+    console.log("H2K browser diagnostics:", JSON.stringify({ diagnostics, pageErrors, consoleErrors, failedRequests }));
+
+    progress("Setting a temporary non-default DNS list to prove the stored value survives reload");
+    const originalDnsServers = await page.evaluate(() => {
+        const original = window.__H2K_TEST__.getWorldStatePersistenceProbe().dnsServers;
+        window.__H2K_TEST__.setDnsServersForPersistenceProbe(["9.9.9.9", "149.112.112.112"]);
+        return original;
+    });
+
+    progress("Checking player email provider mailbox data");
+    const emailBefore = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
+    expect(emailBefore.password).toBe(emailBefore.expectedPassword);
+    expect(emailBefore.inboxFiles.length).toBeGreaterThan(0);
+    expect(emailBefore.sentFiles.length).toBeGreaterThan(0);
+    expect(emailBefore.firstInboxContent).not.toBeNull();
+    expect(emailBefore.firstSentContent).not.toBeNull();
+
+    progress("Opening the player's mailbox through the normal MAIL command without entering credentials");
+    await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAIL"));
+    const mailWindowProbe = await page.evaluate(() => window.__H2K_TEST__.getMailWindowProbe());
+    expect(mailWindowProbe.open).toBe(true);
+    expect(mailWindowProbe.authMode).toBe(false);
+    expect(mailWindowProbe.host).toBe(emailBefore.email.split("@")[1]);
+    expect(mailWindowProbe.user).toBe(emailBefore.username);
+    expect(mailWindowProbe.filesystemAttached).toBe(true);
+    expect(mailWindowProbe.inboxCount).toBe(emailBefore.inboxFiles.length);
+    expect(mailWindowProbe.sentCount).toBe(emailBefore.sentFiles.length);
+
+    const emailProbeContent = JSON.stringify({
+        messageId: "H2K-PERSISTENCE-TEST",
+        subject: "Persistence test",
+        message: "This mailbox file must survive a reload.",
+        fromEmail: emailBefore.email,
+        toEmail: emailBefore.email
+    });
+    progress("Creating a test message in the player's provider inbox");
+    const emailProbe = await page.evaluate(
+        content => window.__H2K_TEST__.createEmailPersistenceProbe(content),
+        emailProbeContent
+    );
+    expect(emailProbe.created).toBe(true);
+
+    progress("Checking QA credentials");
+    const credentials = await page.evaluate(() => window.__H2K_TEST__.credentials);
+    expect(credentials.local.username).toBe("qa-local");
+    expect(credentials.remote.username).toBe("qa-remote");
+
+    progress("Authenticating to local computer");
+    const localLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(0));
+    expect(localLogin.authenticated).toBe(true);
+    expect(localLogin.accountIndex).toBe(1);
+
+    progress("Authenticating to remote computer");
+    const remoteLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(3));
+    expect(remoteLogin.authenticated).toBe(true);
+    expect(remoteLogin.accountIndex).toBe(1);
+
+    const localPath = await page.evaluate(() => window.__H2K_TEST__.getFilesystemProbePath(0));
+    const remotePath = await page.evaluate(() => window.__H2K_TEST__.getFilesystemProbePath(3));
+    const localContent = "H2K filesystem persistence verified after reload for node 0.";
+    const remoteContent = "H2K filesystem persistence verified after reload for node 3.";
+
+    for (const [nodeId, path, content] of [[0, localPath, localContent], [3, remotePath, remoteContent]]) {
+        progress(`Node ${nodeId}: creating persistence test file`);
+        const touch = await page.evaluate(
+            ({ nodeId, path }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "TOUCH " + path),
+            { nodeId, path }
+        );
+        expect(touch.output).toContain("Created file");
+
+        progress(`Node ${nodeId}: writing persistence test contents`);
+        const write = await page.evaluate(
+            ({ nodeId, path, content }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "WRITE " + path + " \"" + content + "\""),
+            { nodeId, path, content }
+        );
+        expect(write.output).toContain("File updated");
+    }
+
+    const terminalResumeMarker = "H2K-SESSION-RESUME-OUTPUT";
+    progress("Typing a real terminal command and preparing an active brute-force job for reload-resume verification");
+    const bruteResumeProbeBeforeReload = await page.evaluate(async marker => {
+        const bruteProbe = await window.__H2K_TEST__.createBruteResumeProbe();
+        const terminal = cast[0];
+        terminal.inputStr = marker;
+        await terminal.keyHandler({ key: "Enter" });
+        const persistedCheckpoint = await window.__H2K_TEST__.checkpointBruteResumeProbe();
+        return { ...bruteProbe, ...persistedCheckpoint };
+    }, terminalResumeMarker);
+
+    progress("Capturing player, map, DNS, and nuclear state after QA actions");
+    const worldStateBefore = await page.evaluate(
+        () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
+    );
+
+    progress("Capturing game-clock time before save/reload");
+    const gameClockBeforeReload = await page.evaluate(
+        () => window.__H2K_TEST__.getGameClockProbe()
+    );
+
+    progress("Reloading immediately after the terminal command's awaited save completes");
+    const firstReloadStartedAt = Date.now();
+    await page.reload();
+    progress(`First reload navigation completed in ${((Date.now() - firstReloadStartedAt) / 1000).toFixed(1)}s`);
+    await waitForGameReady("First reload");
+    await reportStartupDiagnostics("first reload");
+
+    progress("Verifying real terminal command output was saved and restored before the welcome-back message");
+    const terminalResumeProbe = await page.evaluate(marker => {
+        const lines = cast[0].displayLines;
+        const events = window.__H2K_STARTUP_DIAGNOSTICS__.events;
+        const filesystemCompleteIndex = events.findIndex(event => event.name === "resume-filesystem-restore-complete");
+        const welcomeBackEventIndex = events.findIndex(event => event.name === "resume-welcome-back");
+        const welcomeBackEvent = events.find(event => event.name === "resume-welcome-back");
+        return {
+            markerIndex: lines.findIndex(line => line.includes(marker)),
+            welcomeBackIndex: lines.findIndex(line => line.includes("Welcome back...")),
+            filesystemCompleteIndex,
+            welcomeBackEventIndex,
+            loadedFilesystemCount: welcomeBackEvent?.details?.loadedFilesystemCount,
+            totalFilesystemCount: welcomeBackEvent?.details?.totalFilesystemCount,
+            lines
+        };
+    }, terminalResumeMarker);
+    expect(terminalResumeProbe.markerIndex).toBeGreaterThanOrEqual(0);
+    expect(terminalResumeProbe.welcomeBackIndex).toBeGreaterThan(terminalResumeProbe.markerIndex);
+    expect(terminalResumeProbe.filesystemCompleteIndex).toBeGreaterThanOrEqual(0);
+    expect(terminalResumeProbe.welcomeBackEventIndex).toBeGreaterThan(terminalResumeProbe.filesystemCompleteIndex);
+    expect(terminalResumeProbe.loadedFilesystemCount).toBe(terminalResumeProbe.totalFilesystemCount);
+    expect(terminalResumeProbe.totalFilesystemCount).toBeGreaterThan(0);
+
+    progress("Verifying the active brute-force job and its window resume after reload");
+    const bruteResumeProbeAfterReload = await page.evaluate(
+        expected => window.__H2K_TEST__.verifyBruteResumeProbe(expected),
+        bruteResumeProbeBeforeReload
+    );
+    expect(bruteResumeProbeAfterReload.restoredAsAniRect).toBe(true);
+    expect(bruteResumeProbeAfterReload.attachedToCast).toBe(true);
+    expect(bruteResumeProbeAfterReload.restoredProgress).toEqual({
+        tryAuthPwd: bruteResumeProbeBeforeReload.tryAuthPwd,
+        loops: bruteResumeProbeBeforeReload.loops
+    });
+    expect(bruteResumeProbeAfterReload.progressed).toBe(true);
+
+    progress("Verifying player, map, and nuclear state after reload");
+    const worldStateAfter = await page.evaluate(
+        () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
+    );
+    expect(worldStateAfter).toEqual(worldStateBefore);
+    expect(worldStateAfter.dnsServers).toEqual(worldStateBefore.dnsServers);
+    expect(worldStateAfter.dnsKeys).toEqual(worldStateBefore.dnsKeys);
+
+    progress("Verifying game-clock continuity across reload");
+    const gameClockAfterReload = await page.evaluate(
+        () => window.__H2K_TEST__.getGameClockProbe()
+    );
+    const wallElapsed = gameClockAfterReload.wallTimeMs - gameClockBeforeReload.wallTimeMs;
+    const gameElapsed = gameClockAfterReload.gameTimeMs - gameClockBeforeReload.gameTimeMs;
+    expect(Math.abs(gameElapsed - wallElapsed)).toBeLessThan(3000);
+
+    progress("Verifying local and remote file contents after reload");
+    expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(0, path), localPath)).toBe(localContent);
+    expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(3, path), remotePath)).toBe(remoteContent);
+
+    progress("Verifying player email provider mailbox after reload");
+    const emailAfterReload = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
+    expect(emailAfterReload.email).toBe(emailBefore.email);
+    expect(emailAfterReload.nodeId).toBe(emailBefore.nodeId);
+    expect(emailAfterReload.password).toBe(emailBefore.password);
+    expect(emailAfterReload.inboxFiles).toEqual([...emailBefore.inboxFiles, "H2K-PERSISTENCE-TEST.eml"].sort());
+    expect(emailAfterReload.sentFiles).toEqual(emailBefore.sentFiles);
+    expect(emailAfterReload.firstInboxContent).toBe(emailBefore.firstInboxContent);
+    expect(emailAfterReload.firstSentContent).toBe(emailBefore.firstSentContent);
+    expect(await page.evaluate(
+        path => window.__H2K_TEST__.readEmailPersistenceProbe(path),
+        emailProbe.path
+    )).toBe(emailProbeContent);
+
+    progress("Deleting the email persistence probe");
+    expect(await page.evaluate(
+        path => window.__H2K_TEST__.deleteEmailPersistenceProbe(path),
+        emailProbe.path
+    )).toBe(true);
+
+    progress("Rechecking remote authentication after reload");
+    const remoteLoginAfterReload = await page.evaluate(
+        () => window.__H2K_TEST__.authenticate(3)
+    );
+    expect(remoteLoginAfterReload.authenticated).toBe(true);
+    expect(remoteLoginAfterReload.accountIndex).toBe(1);
+
+    for (const nodeId of [0, 3]) {
+        progress(`Node ${nodeId}: deleting persistence test file`);
+        const deletion = await page.evaluate(
+            ({ nodeId, path }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "DEL " + path),
+            { nodeId, path: nodeId === 0 ? localPath : remotePath }
+        );
+        expect(deletion.output).toContain("Deleted file");
+    }
+
+    progress("Restoring the original DNS server list and saving before the second reload");
+    await page.evaluate(async servers => {
+        window.__H2K_TEST__.setDnsServersForPersistenceProbe(servers);
+        await window.__H2K_TEST__.saveWorld();
+    }, originalDnsServers);
+
+    progress("Reloading game to verify deletions and DNS restoration persisted");
+    const secondReloadStartedAt = Date.now();
+    await page.reload();
+    progress(`Second reload navigation completed in ${((Date.now() - secondReloadStartedAt) / 1000).toFixed(1)}s`);
+    await waitForGameReady("Second reload");
+    await reportStartupDiagnostics("second reload");
+
+    progress("Verifying deleted files remain absent");
+    expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(0, path), localPath)).toBe(false);
+    expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(3, path), remotePath)).toBe(false);
+
+    progress("Verifying original DNS server list was restored and persisted");
+    const finalWorldState = await page.evaluate(
+        () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
+    );
+    expect(finalWorldState.dnsServers).toEqual(originalDnsServers);
+
+    progress("Verifying filesystem save failure is reported and the save queue recovers");
+    const saveFailureResult = await page.evaluate(
+        () => window.__H2K_TEST__.verifyFilesystemSaveFailureRecovery(0)
+    );
+    expect(saveFailureResult.rejected).toBe(true);
+    expect(saveFailureResult.errorMessage).toBe("H2K injected IndexedDB open failure");
+    expect(saveFailureResult.recovered).toBe(true);
+
+    progress("Verifying global array-save failure is reported and subsequent save recovers");
+    const arraySaveFailureResult = await page.evaluate(
+        () => window.__H2K_TEST__.verifyArraySaveFailureRecovery()
+    );
+    expect(arraySaveFailureResult.rejected).toBe(true);
+    expect(arraySaveFailureResult.errorMessage).toBe("H2K injected array-storage open failure");
+    expect(arraySaveFailureResult.recovered).toBe(true);
+
+    progress("Verifying an aborted multi-record world save leaves the previous snapshot intact");
+    const arrayBatchAtomicityResult = await page.evaluate(
+        () => window.__H2K_TEST__.verifyArraySaveBatchAtomicity()
+    );
+    expect(arrayBatchAtomicityResult.rejected).toBe(true);
+    expect(arrayBatchAtomicityResult.putCount).toBe(2);
+    expect(arrayBatchAtomicityResult.unchanged).toBe(true);
+
+    progress("Verifying command-triggered background save failures are reported and recover");
+    const commandSaveFailureResult = await page.evaluate(
+        () => window.__H2K_TEST__.verifyCommandSaveFailureHandling()
+    );
+    expect(commandSaveFailureResult.reported).toBe(true);
+    expect(commandSaveFailureResult.message).toBe("H2K injected command-save failure");
+    expect(commandSaveFailureResult.recovered).toBe(true);
+
+    progress("Verifying the email persistence probe deletion survived reload");
+    const emailAfterDeletion = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
+    expect(emailAfterDeletion.inboxFiles).toEqual(emailBefore.inboxFiles);
+    expect(emailAfterDeletion.sentFiles).toEqual(emailBefore.sentFiles);
+    expect(emailAfterDeletion.firstInboxContent).toBe(emailBefore.firstInboxContent);
+    expect(emailAfterDeletion.firstSentContent).toBe(emailBefore.firstSentContent);
+
+    progress("Creating two active brute-force windows before exercising DELETEALL");
+    const bruteJobsBeforeDeleteAll = await page.evaluate(async () => {
+        const node = nodes[3];
+        const account = node.accounts[1];
+        spawnBruteWin(
+            cast[0],
+            ["brute", account.user + "@" + node.ip_address],
+            node.ip_address,
+            account.user,
+            node
+        );
+        await persistBruteJobs(true);
+        return {
+            windowCount: player.bruteWindow.length,
+            savedCount: (await ArrayStorage.load("bruteJobs") || []).length
+        };
+    });
+    expect(bruteJobsBeforeDeleteAll.windowCount).toBeGreaterThanOrEqual(2);
+    expect(bruteJobsBeforeDeleteAll.savedCount).toBeGreaterThanOrEqual(2);
+
+    progress("Running the actual DELETEALL terminal command");
+    await page.evaluate(async () => {
+        cast[0].inputStr = "DELETEALL";
+        await commandHandler(cast[0]);
+    });
+    await page.waitForFunction(
+        () => cast[0]?.displayLines?.some(line => line.includes("Database deleted")),
+        null,
+        { timeout: 15000 }
+    );
+
+    progress("Verifying DELETEALL removed the entire IndexedDB database before any new-world startup");
+    const databaseAfterDeleteAll = await page.evaluate(async () => {
+        if (typeof indexedDB.databases !== "function") {
+            throw new Error("This browser does not support IndexedDB database enumeration required by the DELETEALL test.");
+        }
+        return await indexedDB.databases();
+    });
+    expect(databaseAfterDeleteAll.some(database => database.name === "VirtualFileSystemDB")).toBe(false);
+
+    progress("Refreshing into a new game and checking every persistence store is newly initialized");
+    await page.reload();
+    await waitForGameReady("Fresh game after DELETEALL");
+    const freshGamePersistence = await page.evaluate(async () => {
+        const databaseNamesBeforeInspection = await indexedDB.databases();
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open("VirtualFileSystemDB");
+            const timeout = setTimeout(() => reject(new Error(
+                "Timed out opening fresh-world database. Known databases: " +
+                JSON.stringify(databaseNamesBeforeInspection)
+            )), 15000);
+            request.onblocked = () => {
+                clearTimeout(timeout);
+                reject(new Error("Fresh-world database open was blocked by another connection."));
+            };
+            request.onerror = () => {
+                clearTimeout(timeout);
+                reject(request.error || new Error("Fresh-world database open failed."));
+            };
+            request.onsuccess = () => {
+                clearTimeout(timeout);
+                resolve(request.result);
+            };
+        });
+        try {
+            return await new Promise((resolve, reject) => {
+                const transaction = db.transaction(["arrays", "filesystems"], "readonly");
+                const arraysStore = transaction.objectStore("arrays");
+                const filesystemsStore = transaction.objectStore("filesystems");
+                const arraysKeysRequest = arraysStore.getAllKeys();
+                const filesystemKeysRequest = filesystemsStore.getAllKeys();
+                const arraysCountRequest = arraysStore.count();
+                const filesystemsCountRequest = filesystemsStore.count();
+                const timeout = setTimeout(() => reject(new Error(
+                    "Timed out inspecting fresh-world stores. Database version: " + db.version +
+                    "; stores: " + JSON.stringify(Array.from(db.objectStoreNames))
+                )), 15000);
+                transaction.oncomplete = () => {
+                    clearTimeout(timeout);
+                    resolve({
+                        arraysKeys: arraysKeysRequest.result,
+                        filesystemKeys: filesystemKeysRequest.result,
+                        arraysCount: arraysCountRequest.result,
+                        filesystemsCount: filesystemsCountRequest.result,
+                        nodeCount: nodes.length,
+                        expectedFilesystemCount: locations.length,
+                        expectedFilesystemKeys: Array.from({ length: locations.length }, (_, index) => index),
+                        windowCount: player.bruteWindow.length
+                    });
+                };
+                transaction.onerror = () => {
+                    clearTimeout(timeout);
+                    reject(transaction.error);
+                };
+                transaction.onabort = () => {
+                    clearTimeout(timeout);
+                    reject(transaction.error || new Error("Fresh-world persistence inspection aborted."));
+                };
+            });
+        } finally {
+            db.close();
+        }
+    });
+    expect(freshGamePersistence.windowCount).toBe(0);
+    expect(freshGamePersistence.arraysKeys.sort()).toEqual([
+        "DNSServers", "DNSKeys", "cities", "emailProviders", "gUsers",
+        "locations", "map", "nodes", "nukes", "passwords"
+    ].sort());
+    expect(freshGamePersistence.arraysCount).toBe(10);
+    expect(freshGamePersistence.filesystemsCount).toBe(freshGamePersistence.expectedFilesystemCount);
+    expect(freshGamePersistence.filesystemKeys.sort((a, b) => a - b))
+        .toEqual(freshGamePersistence.expectedFilesystemKeys);
+
+    const unexpectedPageErrors = pageErrors.filter(error => error.message !== "WebGL unavailable");
+    expect(unexpectedPageErrors).toEqual([]);
+    progress("All authentication, filesystem, email, world-state, game-clock, and save-failure checks passed");
+});

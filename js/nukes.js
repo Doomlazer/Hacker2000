@@ -6,7 +6,7 @@ class Nuke {
         this.gotResponse = false;
         this.responseThreshold = getRandInt(50)+ 20;
         nukes.push(this)
-        saveAllArrays();
+        handleBackgroundPersistence(saveAllArrays(), "Nuclear state save");
     }
 }
 

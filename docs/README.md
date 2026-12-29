@@ -12,6 +12,10 @@ Welcome to the Hacker2000 project reference. Start with [GAME_BIBLE.md](GAME_BIB
 6. [Development Log](DEVELOPMENT_LOG.md) — dated milestones and audit history.
 7. [LLM Handoff](LLM_HANDOFF.md) — how a new developer or LLM should resume work.
 
+## Developer testing
+
+- [Browser QA tests](../tests/README.md) — temporary QA credentials, Playwright setup and cleanup requirements.
+
 ## Documentation rules
 
 - These documents describe the checked-in source, not assumptions about intended behavior.

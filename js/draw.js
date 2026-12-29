@@ -1317,7 +1317,7 @@ function drawWin(win) { // draw a window
                                 arr.shift();
                                 if (arr[0] !== "(empty)") {
                                     win.fs.writeFile(`C:\\Email\\${win.user}\\Inbox\\${m.messageId}`, JSON.stringify(m), 0);
-                                    win.fs.save();
+                                    handleBackgroundPersistence(win.fs.save(), "Email read-state save");
                                 }
                             } 
                             str = "From: " + m.from + "\n" +

@@ -92,15 +92,27 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Key/value array storage | Implemented (source) | `ArrayStorage` |
 | Per-node filesystem persistence | Implemented (source) | `FileSystem.save/load` |
 | Save/load of world and player state | Implemented (source) | `saveAllArrays()`, `loadAllArrays()` |
-| Persistence reliability | Known limitation | README explicitly calls persistence a work in progress and documents database reset workaround |
+| Persistence reliability | M1 acceptance paths automated-VERIFIED | Actions #233 covers filesystem/world-state reloads, email-provider data, exact brute-job checkpoint restoration, terminal transcript ordering, direct mailbox access, atomic world-array rollback, and representative failure reporting/recovery. Owner deferred human repetition of filesystem persistence tests. Broader normal-browser interaction/startup smoke checks remain outside the automated evidence. |
 | Migration/backup/import/export | Not established | No supported user-facing workflow confirmed by this audit |
 
 ## Important audit findings
 
-1. **Source-only audit:** No browser launch or end-to-end test was run. Treat all feature statuses as source presence until manually tested.
+1. **Initial audit scope:** The original inventory was source-only. Subsequent M1 browser regression coverage is recorded below; not every feature in this inventory has been manually tested.
 2. **Dormant browser prototype:** Browser files exist but the script tags and test instantiation are commented out.
 3. **Dormant WebGL path:** A WebGL renderer object is created, but the active frame loop currently uses Canvas drawing; WebGL frame calls are commented.
 4. **Legacy/stale script includes:** `index.html` contains script tags with `type="tex.javascript"` pointing at JSON files. Runtime data is separately loaded with `fetch()`; the tags appear unnecessary and include `data/countries.json`, which was not present in the enumerated `data/` directory.
 5. **Persistence warning:** The README documents a recovery path that deletes all local game data. Treat this as destructive troubleshooting, not normal operation.
 6. **In-game manual known bugs:** Window priority and tab completion are explicitly called out as imperfect.
 7. **Documentation drift:** README and in-game help both describe features, but neither is a complete, source-verified technical specification. This documentation set is intended to close that gap.
+
+
+## M1 automated verification update
+
+- Actions run [#52464050008](https://github.com/Doomlazer/Hacker2000/actions/runs/52464050008) passed on the self-hosted `win11-arm-h2k` runner.
+- Verified automation includes authentication, terminal file create/write/delete, filesystem and email-provider persistence across real reloads, world/player/map/DNS/game-clock/nuclear-state snapshots, atomic world-array batch rollback, representative save-failure reporting/recovery, keyboard-only intro dismissal, active brute-job restoration/continuation, and terminal transcript restoration before the welcome-back line.
+- This is automated regression evidence, not full manual validation of every listed feature. Owner-run fresh-world/resume and ordinary UI interaction checks remain pending.
+
+
+## M1 milestone verification — Actions #233
+
+The agreed M1 persistence acceptance paths are **automated-VERIFIED** by [Actions #233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786), tested at `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae` on self-hosted `win11-arm-h2k`. The regression covers local/remote filesystem mutations across real reloads, email-provider mailbox data, DNS/player/world state, game-clock continuity, exact brute-force checkpoint restoration, terminal transcript restoration before the resume announcement, direct player mailbox access, representative save-failure recovery, and atomic world-array rollback. Human repetition of filesystem persistence tests is explicitly deferred by the owner. This does not claim universal durability or manual verification of every UI feature.

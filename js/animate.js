@@ -176,7 +176,7 @@ class aniRect {
                         //attachNode(this, nodes[i.id]);
                         notFound = false;
 
-                        this.fs = i.fileSystem;
+                        attachMailFilesystem(this, i.fileSystem);
                         //console.log(ip, i.ip_address)
                         //console.log(this.fs, i.fileSystem)
                         //console.log(this.fs.list(`C:\\Email\\`, 0))
@@ -187,37 +187,7 @@ class aniRect {
                             //this.text = p;
                             //console.log("p: ", p)
                             if (p == this.password) {
-                                this.authMode = false;
-                                
-                                // load inbox
-                                this.inbox = [];
-                                let arr1 = this.fs.list(`C:\\Email\\${this.user}\\Inbox`, 0, false)
-                                let arr = arr1.split("\n");
-                                arr.shift();
-                                if (arr[0] !== "(empty)") {
-                                    for (let i of arr) {
-                                        this.inbox.push(this.fs.readFile(`C:\\Email\\${this.user}\\Inbox\\${i}`));
-                                    }
-                                    this.mailSelected = JSON.parse(this.inbox[0]);
-                                } else {
-                                    this.inbox = [];
-                                    this.mailSelected = null;
-                                }
-                                
-                                // load sent box
-                                this.sent = [];
-                                let arr1b = this.fs.list(`C:\\Email\\${this.user}\\Sent`, 0, false)
-                                let arrB = arr1b.split("\n");
-                                arrB.shift();
-                                if (arrB[0] !== "(empty)") {
-                                    for (let i of arrB) {
-                                        this.sent.push(this.fs.readFile(`C:\\Email\\${this.user}\\Sent\\${i}`));
-                                    }
-                                    this.sentMailSelected = JSON.parse(this.sent[0]);
-                                } else {
-                                    this.sent = [];
-                                    this.sentMailSelected = null;
-                                }
+                                loadMailFolders(this);
                             } else {
                                 this.text = "Password is incorrect";
                             }
@@ -287,12 +257,12 @@ class aniRect {
         }
     }
 
-    keyHandler(e) {
+    async keyHandler(e) {
         if (e.key == "Enter") {
             // execute entered string
             this.lastInput = this.inputStr;
             //console.log("Enter: " + this.inputStr);
-            commandHandler(this);
+            await commandHandler(this);
 
         } else if (e.key == "Tab") {
                 e.preventDefault();
@@ -701,6 +671,7 @@ class aniRect {
                 const index = player.bruteWindow.indexOf(this);
                 if (index !== -1) {
                     player.bruteWindow.splice(index, 1);
+                    persistBruteJobs(true);
                 }
             } else if (this.type == "mail") {
                 //player.mailWindow.authMode = false;

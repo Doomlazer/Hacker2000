@@ -44,6 +44,9 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `LS [path]` | List directory contents |
 | `CD [path]` | Change directory |
 | `READ [path]` | Open file in a scrollable reader |
+| `TOUCH [path]` | Create an empty file without overwriting an existing entry |
+| `WRITE [path] [text]` | Replace the contents of an existing file |
+| `DEL [path]` | Delete a file (not a directory) |
 | `CLEAR` | Clear terminal output |
 | `DATE` / `CLOCK` | Show date / open clock |
 | `FULLSCREEN` | Toggle fullscreen |
@@ -83,10 +86,10 @@ The in-game manual is the player-facing command guide. This table is a source-le
 - Database: `VirtualFileSystemDB`
 - Current declared schema version: `2`
 - Object stores: `arrays`, `filesystems`
-- Array values are stored as JSON strings under named keys.
+- Array values are stored as JSON strings under named keys. Global world snapshots are written through `ArrayStorage.saveMany()` as one readwrite transaction on the `arrays` store; individual `ArrayStorage.save()` calls remain available for one-record writes.
 - Filesystems are saved/loaded by node ID through `FileSystem`.
 - Main save keys include `map`, `locations`, `passwords`, `cities`, `nodes`, `emailProviders`, DNS state, `gUsers` and `nukes`.
-- Player data is stored within `gUsers` alongside game timer and selected window text/voice data.
+- Player data is stored within `gUsers` alongside game timer and selected window text/voice data. On resume, the terminal transcript in `gUsers[3]` is restored before filesystem loading; the welcome-back line is appended/spoken only after every filesystem has loaded and compatibility migrations have completed. `commandHandler()` awaits its world-array save and the Enter-key handler awaits command dispatch. These transcript/save-order corrections are VERIFIED by Actions #52466063471. Saved brute-force windows are rehydrated with `aniRect.prototype` and reattached to `cast`, preserving their active search state. Reader/card/audio/Minesweeper child-window reload behavior remains unresolved and is not blanket-reset.
 - New-world filesystem generation runs in batches of 50.
 - The README's recovery command `indexedDB.deleteDatabase("VirtualFileSystemDB")` and in-game `DELETEALL` erase local save data.
 
@@ -111,3 +114,30 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 - Verify which commands are installed on each generated node and whether availability differs by account.
 - Document the full filesystem class API after a focused source review.
 - Validate the in-game manual against actual command behavior after runtime tests.
+
+
+## Development QA and browser tests
+
+- Playwright is used for browser-level regression checks; see [tests/README.md](../tests/README.md).
+- Run with `npm install`, `npx playwright install chromium`, then `npm run test:e2e`.
+- Add `?testMode=1` to a fresh game URL to create temporary QA accounts on node 0 and node 3. Credentials are displayed in the game terminal and documented in the test README.
+- The test-only `window.__H2K_TEST__` bridge exists only when test mode is explicitly enabled and drives the normal SSH/command-handler login path.
+- **Release cleanup requirement:** remove test-mode account injection, the test bridge, credentials, Playwright scaffolding and QA documentation before release or before implementing player registration. These accounts are temporary and must never become normal game content.
+- The Playwright authentication/reload test passed in GitHub Actions run `52427073806` on Ubuntu 24.04 / Chromium 141. It covers the local and remote QA account login paths and re-authentication after save/reload. Broader filesystem, email, failed-login and full gameplay regression coverage remains outstanding.
+
+
+### M1 atomic-save boundary
+
+- `saveAllArrays()` commits the ten existing world-array records in one transaction on the `arrays` object store using `ArrayStorage.saveMany()`.
+- Serialization is completed before opening the transaction; a serialization failure therefore writes none of the batch.
+- An IndexedDB transaction abort rolls back all writes in that batch.
+- This does **not** make per-computer filesystem records atomic with the world-array snapshot. Filesystem records are stored separately in the `filesystems` object store and retain their per-instance save queue.
+- Runtime verification status is tracked in `docs/ROADMAP.md` and `docs/LLM_HANDOFF.md`; implementation alone is not proof.
+
+
+### Player child-window reload behavior
+
+- **Brute force — VERIFIED by Actions run #52464050008:** `player.bruteWindow` stores active job/window state. Saved entries are rehydrated with `aniRect.prototype`, reattached to `cast`, and retained in the simulation list so `doBrute()` continues. Invalid target/account references are skipped with a warning.
+- **Terminal — VERIFIED by Actions #52466063471:** `gUsers[3]` remains a JSON string containing the saved `displayLines` array. The earlier test's manual marker plus explicit save did not validate ordinary command persistence. Current code awaits the command-triggered save and tests an actual Enter-key command across reload. Resume now waits for all filesystem loads and compatibility migrations before appending/speaking `Welcome back...`; no save-record format change is made.
+- **Reader/card/audio/Minesweeper:** Their window and gameplay-state semantics differ. They are not restored by this change and must be handled separately after their intended reload behavior is defined.
+- Brute-job restoration was VERIFIED by Actions #52464050008; the stronger command-driven transcript persistence and filesystem-before-welcome ordering were VERIFIED by Actions #52466063471. Owner-run manual fresh-world/resume validation remains pending.
