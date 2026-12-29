@@ -543,3 +543,22 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Assertion correction:** the first expanded test incorrectly compared filesystem count to `nodes.length` (10,000). Source inspection confirmed `createAllFS()` iterates `locations`, which has 9,986 entries, while `nodes` has 10,000. The test now compares exact filesystem keys against the 9,986 expected location indices. This was a test expectation correction, not a game-data or generation change.
 - **Result:** the full `DELETEALL` wipe and clean fresh-world persistence initialization are **VERIFIED by automation**. This verifies the tested IndexedDB paths; it is not a claim of universal storage durability or human verification.
 - **Implementation:** persistence writes and deletes are gated during `DELETEALL` at the storage layer, preventing queued/background persistence operations from recreating the database during deletion. No DB schema, version, object-store, or record-format changes.
+
+
+## 2026-12-29 — M1 persistence hardening merged
+
+- **Default branch:** `main`
+- **Merge commit:** `7d095c84721e08c79f1fb6ac517fd9cc2f01f7cc`
+- **Pull request:** [#1 — Complete M1 persistence and regression hardening](https://github.com/Doomlazer/Hacker2000/pull/1), closed and merged with owner approval.
+- **Verified test evidence:** Actions [#242](https://github.com/Doomlazer/Hacker2000/actions/runs/52480720193) passed on self-hosted `win11-arm-h2k` before merge. It includes the complete DELETEALL wipe and fresh-world IndexedDB reconstruction in addition to the M1 persistence regression.
+- **Disposition:** M1 persistence hardening is closed out. Covered filesystem persistence is automated-VERIFIED; the owner deferred human repetition. Do not imply manual verification or universal durability.
+- **Outstanding:** ordinary-browser smoke check and the broader P0 items listed in `ROADMAP.md`. The email-body click/selection issue remains OBSERVED / USER-REPORTED and unfixed.
+- **QA cleanup gate:** temporary QA accounts/credentials, test mode, test bridge and Playwright scaffold remain in place until before release or player-registration implementation. No cleanup was performed as part of the merge.
+- **Next:** prepare and run an ordinary-browser smoke checklist without repeating the deferred filesystem persistence tests.
+
+## 2026-12-29 — Post-M1 handoff and roadmap refreshed
+
+- **Branch:** `docs/post-m1-merge-handoff`, created from merged `main`.
+- **Scope:** documentation only. Updated the LLM pickup point, P0 roadmap status and development log to reflect the merged M1 state and the exact Actions #242 verification boundary.
+- **No application code, QA credentials, test hooks, test accounts or Playwright scaffolding were changed.**
+- **Next:** ordinary-browser smoke checklist and evidence, then reassess remaining P0 work before new feature development.
