@@ -1,0 +1,115 @@
+# Architecture
+
+## Runtime overview
+
+Hacker2000 is currently a classic-script browser application built around a full-screen HTML Canvas. JavaScript files are loaded directly from `index.html`; no bundler, package manifest or module entry point was found in the inspected root.
+
+```text
+index.html
+  ├─ Canvas surfaces (main, map, markers, cards, WebGL)
+  ├─ global rendering/context setup
+  └─ classic script loading
+       ├─ GameTimer / GLRenderer / IndexedDB storage
+       ├─ main.js (global state, init, frame loop, world setup)
+       ├─ util.js / draw.js / control.js / animate.js
+       ├─ cards.js / mineSweeper.js / nukes.js
+       ├─ users.js / audio.js
+       └─ computer/
+            ├─ computerCommands.js
+            ├─ computerUtils.js
+            ├─ filesystemDB.js
+            ├─ phoneGenerator.js
+            ├─ emailGenerator.js
+            └─ logging.js
+```
+
+The source relies heavily on shared global variables and functions. Script order matters: later scripts expect globals/classes created by earlier scripts and the inline setup.
+
+## Main runtime lifecycle
+
+1. `index.html` creates the visible canvas and hidden canvases and loads classic scripts.
+2. The body `onload` calls `init()`.
+3. `init()` registers input listeners and sizes the canvas.
+4. Startup checks IndexedDB for the saved `cities` array:
+   - If present, `loadAllArrays()` restores world arrays, player state and each node filesystem.
+   - Otherwise, JSON datasets are fetched, shuffled/combined, a player and nodes are created, and per-node filesystems are generated.
+5. `createAllFS()` processes filesystems in batches of 50 and persists progress.
+6. `loadMap()` fetches GeoJSON, creates the player's terminal window, attaches DNS services and prepares email servers.
+7. `requestAnimationFrame(frame)` begins the active loop.
+8. Each frame runs brute-force/log-cleanup maintenance and Canvas drawing, then schedules the next frame.
+
+## Major systems and source ownership
+
+| System | Main files | Responsibility |
+|---|---|---|
+| Bootstrap and world state | `js/main.js` | Global state, initialization, data loading, world generation, save/load, animation frame |
+| Rendering | `js/draw.js`, `js/animate.js`, `js/util.js` | Canvas drawing, windows, text, map and visual effects |
+| Input and interaction | `js/control.js` | Mouse, keyboard, wheel, window focus, terminal and UI actions |
+| User/player model | `js/users.js` | Player state, account/session data, settings and mini-game state |
+| Virtual computers | `js/computer/computerUtils.js` | Generate filesystems/accounts, attach nodes, create windows, populate email |
+| Filesystem and persistence | `js/computer/filesystemDB.js` | Virtual file/folder model, access rules, IndexedDB filesystem storage |
+| Command shell | `js/computer/computerCommands.js` | Command parsing, command availability, command implementations |
+| Email and phone content | `js/computer/emailGenerator.js`, `phoneGenerator.js`, `logging.js` | Procedural content and event logs |
+| Audio | `js/audio.js` | DTMF synthesis, audio source playback, playlist progression |
+| Side games | `js/cards.js`, `js/mineSweeper.js` | Solitaire and Minesweeper |
+| Nuclear simulation | `js/nukes.js` | Nuclear data, launch/progress/retaliation and map effects |
+| WebGL experiment | `js/GLRenderer.js` | WebGL renderer; not active in current frame path |
+| Browser experiment | `js/browser/` | Canvas HTML browser prototype; not loaded by current entry point |
+
+## Rendering model
+
+- Main game UI is rendered into the visible `#canvas`.
+- Additional canvases are allocated for map, markers, cards and a WebGL surface.
+- Drawing is centralized mainly in `draw()` and specialized helpers in `draw.js`.
+- The current frame loop calls `draw()`; calls to `renderer.beginFrame()` and `renderer.flush(cameraMatrix)` are commented out.
+- Window objects are instances of `aniRect`, which carries geometry, animation and display state.
+
+## Input model
+
+Global event listeners are installed during `init()`: click, keydown, mousemove, mousedown, mouseup, wheel, resize, contextmenu and paste. Interaction is routed through functions in `control.js`. The game tracks active/focused windows and uses canvas-coordinate transforms.
+
+## Command execution model
+
+- `commandHandler(win, mal=false)` tokenizes the terminal input.
+- The command must generally be installed in the current node's `C:\\System\\bin\\` directory.
+- Special local commands `DELETEALL` and `MAL` bypass the normal installed-command check.
+- A switch dispatches recognized command names to their handlers.
+- Most command executions call `saveAllArrays()` afterward.
+- `MAL [COMMAND]` routes a command to the player's local machine context.
+
+## Simulated network model
+
+- `locations`, `cities`, `nodes` and generated IP addresses are aligned by array index during new-world initialization.
+- A node receives city/country coordinates, IP address, DNS configuration, account list, filesystem, logs and network state.
+- `player.nodeStack` tracks remote traversal/session context.
+- SSH authentication updates node/player compromised-account caches.
+- The map visualizes geography and discovered nodes/connections; it is an in-game representation, not a real network scanner.
+
+## Persistence model
+
+Two IndexedDB object stores are created under database `VirtualFileSystemDB` version 2:
+
+- `arrays`: serialized global arrays and player/world metadata.
+- `filesystems`: per-node virtual filesystem records.
+
+`ArrayStorage` handles named array serialization. `FileSystem` handles node filesystem persistence. `saveAllArrays()` serializes world arrays and selected player/window/time state; it removes each node's live filesystem object from the node copy before saving. Loading reconstructs each filesystem individually.
+
+The README warns that persistence remains a work in progress. Treat the current persistence implementation as fragile until verified through clean-start, reload, quota and corruption tests.
+
+## Experimental subsystems
+
+### CanvasBrowser
+
+Files in `js/browser/` implement a DOM parsing/layout/rendering experiment. Their includes in `index.html` and a browser instantiation block in `main.js` are commented out. Do not assume it is a player-facing feature.
+
+### WebGL
+
+`GLRenderer.js` is loaded and instantiated, but the main frame loop's WebGL rendering calls are commented. The active game path is Canvas 2D.
+
+## Architectural risks
+
+- Shared global namespace and script-order coupling make refactoring risky.
+- Large generated datasets and per-node filesystems may affect startup time, memory and IndexedDB quota.
+- Save/load stores serialized mutable state; schema changes need explicit migration planning.
+- There is no discovered automated test harness or documented build pipeline.
+- Some UI features and experimental files are not connected to the active entry point.
