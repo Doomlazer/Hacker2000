@@ -155,3 +155,14 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - Playwright additionally reports browser navigation milestones and JS/data resource durations/sizes for initial startup and both reloads.
 - Existing readiness signal, 10-second heartbeat, two full reloads and all persistence assertions are unchanged. No gameplay or startup sequence changes were made.
 - The first diagnostic run should identify which phase accounts for the runner's startup delay; wait for the owner to report its Actions result rather than polling.
+
+
+## Latest M1 startup diagnostics and test correction (2026-12-29)
+
+- Actions run [#56](https://github.com/Doomlazer/Hacker2000/actions/runs/52455242588) completed with a test failure after the first reload.
+- Timing data shows fresh-world startup reaches the first frame at about 70.9 s. The dominant phase is generation and IndexedDB persistence of 9,986 computer filesystems (about 69.1 s). JSON assets load in under a second. Email population/persistence is about 0.9 s.
+- Resume is much faster: array records restore in about 0.15 s, then 10,000 filesystems restore in about 9.2 s.
+- The failure was a test baseline issue: world state was snapshotted before the test authenticated to QA nodes, but those logins intentionally append their IPs to `player.compromisedComputers`. The after-reload state correctly included those entries.
+- Fixed the test by capturing its world-state baseline after QA authentication and terminal file operations, just before saving and reloading. No game behavior or persistence code changed.
+- This correction is committed on `maintenance/m1-test-harness`; the regression needs another run. Continue waiting for the owner to report Actions completion; do not poll.
+- Do not optimize first-world generation yet. Preserve correctness and profile generation versus IndexedDB write costs independently before proposing changes. Keep both full reloads and readiness checks.
