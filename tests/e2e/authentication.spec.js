@@ -344,12 +344,15 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     const networkCommandProbe = await page.evaluate(() => {
         const terminal = cast[0];
         const originals = {
+            nodes,
             nodeStack: player.nodeStack,
             proxyWindow: player.proxyWindow,
             tryAuthName: player.tryAuthName,
+            uName: player.uName,
             authAccountIndex: player.authAccountIndex,
             phoneMessage: player.phoneMessage,
             setText: terminal.setText,
+            setProxyText: terminal.setProxyText,
             spawnProxyWin,
             logSSH,
             attachNode,
@@ -398,12 +401,15 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             };
             return { ssh, hangup, dial };
         } finally {
+            nodes = originals.nodes;
             player.nodeStack = originals.nodeStack;
             player.proxyWindow = originals.proxyWindow;
             player.tryAuthName = originals.tryAuthName;
+            player.uName = originals.uName;
             player.authAccountIndex = originals.authAccountIndex;
             player.phoneMessage = originals.phoneMessage;
             terminal.setText = originals.setText;
+            terminal.setProxyText = originals.setProxyText;
             spawnProxyWin = originals.spawnProxyWin;
             logSSH = originals.logSSH;
             attachNode = originals.attachNode;
