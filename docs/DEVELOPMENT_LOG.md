@@ -43,3 +43,14 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Verification:** GitHub Actions Playwright run `52427073806` passed on Ubuntu 24.04 / Chromium 141. The test created a fresh world, authenticated to node 0 and node 3 through the existing SSH/command-handler path, saved the world, reloaded it and authenticated to node 3 again. The run also exposed a reload bug: serialized proxy-window objects were mistaken for live `aniRect` instances. Clearing the transient proxy-window array during restore allowed the normal SSH path to recreate it. This verifies the covered QA flow, not the entire persistence system.
 - **Release cleanup requirement:** Remove QA account injection, credentials, test bridge, Playwright scaffolding and QA documentation before release or before implementing player registration. Do not merge these accounts into normal game content.
 - **Next step:** Run `npm install`, install Playwright Chromium, then `npm run test:e2e` on a clean test browser profile. Record environment and actual result before considering this milestone verified.
+
+
+## 2026-12-28 — Terminal file-management commands and persistence regression coverage
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Goal:** Exercise filesystem persistence through normal player-facing terminal commands instead of direct filesystem API calls in the QA test.
+- **Changes:** Added `TOUCH`, `WRITE` and `DEL` to the terminal dispatcher and standard command listings. `TOUCH` refuses to overwrite existing entries; `WRITE` updates an existing file; `DEL` removes files only, not directories. The commands check the target file and parent-directory permissions before mutation and save the affected filesystem.
+- **Compatibility:** New worlds install the command entries during filesystem generation. Existing saved worlds receive missing command entries during load without changing the IndexedDB schema or save-record format.
+- **Automation:** Updated the Playwright regression to authenticate through SSH, issue the three terminal commands on local node 0 and remote node 3, reload and verify file contents, delete both files through `DEL`, then reload again and verify both files are absent.
+- **Verification:** Implementation committed; automated workflow result pending. Do not consider this milestone passed until the self-hosted Windows runner completes the Playwright test.
+- **Release cleanup requirement:** QA accounts, test-mode bridge/credentials, Playwright QA scaffolding and related temporary documentation must still be removed before release or player registration.
