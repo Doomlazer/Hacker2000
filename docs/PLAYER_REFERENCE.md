@@ -49,7 +49,9 @@ Command availability can depend on which virtual computer you are using and whic
 | `SCAN REG` | Displays registration details for all queued scan results |
 | `DNSLOOKUP [domain]` | Looks up a domain using simulated DNS |
 | `SSH [IP]` | Connects to a simulated computer; reuses a cached successful account when available, otherwise prompts for login |
-| `SSH [USER@IP]` | Attempts a connection using a specified account |
+| `SSH [USER@IP]` | Attempts a connection using a specified account; uses an installed public key when authorized, otherwise prompts for a password |
+| `SSH-KEYGEN` | Generate a simulated public/private key pair for the current account |
+| `SSH-COPY-ID [USER@IP]` | Install the current account's public key on a remote account after password authentication |
 | `ULIST` | Lists accounts on the current computer |
 | `REG` | Displays registration information |
 
