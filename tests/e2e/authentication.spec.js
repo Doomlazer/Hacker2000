@@ -610,7 +610,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                 attached.push(node.id);
                 win.node = node;
             };
-            logSSHDisconnect = win => disconnected.push(win.node.id);
+            logSSHDisconnect = () => disconnected.push(player.nodeStack[player.nodeStack.length - 1]);
 
             exitCommand(terminal);
             const afterThirdExit = {
