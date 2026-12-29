@@ -415,6 +415,82 @@ function installDevelopmentTestBridge() {
                 recovered: true
             };
         },
+        async verifyArraySaveBatchAtomicity() {
+            const keyA = "H2K_ATOMICITY_PROBE_A";
+            const keyB = "H2K_ATOMICITY_PROBE_B";
+            const beforeA = "before-A";
+            const beforeB = "before-B";
+            await ArrayStorage.saveMany([[keyA, beforeA], [keyB, beforeB]]);
+
+            const originalOpenDatabase = ArrayStorage.openDatabase;
+            let putCount = 0;
+            let rejected = false;
+            let errorMessage = null;
+
+            ArrayStorage.openDatabase = async () => {
+                const db = await originalOpenDatabase();
+                return new Proxy(db, {
+                    get(target, property) {
+                        if (property === "transaction") {
+                            return (...args) => {
+                                const transaction = target.transaction(...args);
+                                return new Proxy(transaction, {
+                                    get(txTarget, txProperty) {
+                                        if (txProperty === "objectStore") {
+                                            return name => {
+                                                const store = txTarget.objectStore(name);
+                                                return new Proxy(store, {
+                                                    get(storeTarget, storeProperty) {
+                                                        if (storeProperty === "put") {
+                                                            return (...putArgs) => {
+                                                                const request = storeTarget.put(...putArgs);
+                                                                putCount++;
+                                                                if (putCount === 2) txTarget.abort();
+                                                                return request;
+                                                            };
+                                                        }
+                                                        const value = Reflect.get(storeTarget, storeProperty, storeTarget);
+                                                        return typeof value === "function" ? value.bind(storeTarget) : value;
+                                                    }
+                                                });
+                                            };
+                                        }
+                                        const value = Reflect.get(txTarget, txProperty, txTarget);
+                                        return typeof value === "function" ? value.bind(txTarget) : value;
+                                    },
+                                    set(txTarget, txProperty, value) {
+                                        txTarget[txProperty] = value;
+                                        return true;
+                                    }
+                                });
+                            };
+                        }
+                        const value = Reflect.get(target, property, target);
+                        return typeof value === "function" ? value.bind(target) : value;
+                    }
+                });
+            };
+
+            try {
+                await ArrayStorage.saveMany([[keyA, "after-A"], [keyB, "after-B"]]);
+            } catch (error) {
+                rejected = true;
+                errorMessage = error.message;
+            } finally {
+                ArrayStorage.openDatabase = originalOpenDatabase;
+            }
+
+            const afterA = await ArrayStorage.load(keyA);
+            const afterB = await ArrayStorage.load(keyB);
+            await Promise.all([ArrayStorage.delete(keyA), ArrayStorage.delete(keyB)]);
+
+            const unchanged = afterA === beforeA && afterB === beforeB;
+            if (!rejected || putCount !== 2 || !unchanged) {
+                throw new Error("Aborted array batch did not preserve the previous complete snapshot.");
+            }
+
+            return { rejected, errorMessage, putCount, unchanged };
+        },
         setDnsServersForPersistenceProbe(servers) {
             if (!Array.isArray(servers) || servers.length === 0) {
                 throw new Error("DNS persistence probe requires a non-empty server list.");
@@ -768,22 +844,14 @@ async function createAllEmails() {
 }
 
 async function saveAllArrays() {
-    await ArrayStorage.save("map", map);
-    await ArrayStorage.save("locations", locations);
-    await ArrayStorage.save("passwords", passwords);
-    await ArrayStorage.save("cities", cities);
-
-    // destroy filesystem before saving 
+    // Build the complete world snapshot before opening IndexedDB. ArrayStorage
+    // serializes every value first, then commits these records atomically.
     const nodesToSave = nodes.map(node => {
         const copy = { ...node };
         delete copy.fileSystem;
         return copy;
     });
-    await ArrayStorage.save("nodes", nodesToSave);
 
-    await ArrayStorage.save("emailProviders", emailProviders);
-    await ArrayStorage.save("DNSServers", DNSServers);
-    await ArrayStorage.save("DNSKeys", DNSKeys);
     gUsers[1] = {
         realStartTime: gameTimer.realStartTime,
         startDate: gameTimer.startDate.getTime()
@@ -791,9 +859,19 @@ async function saveAllArrays() {
     gUsers[2] = locpnum;
     gUsers[3] = JSON.stringify(cast[0].displayLines);
     gUsers[4] = player.t2sVoice;
-    await ArrayStorage.save("gUsers", gUsers);
-    await ArrayStorage.save("nukes", nukes);
-    //console.log(nukes, " save nukes");
+
+    await ArrayStorage.saveMany([
+        ["map", map],
+        ["locations", locations],
+        ["passwords", passwords],
+        ["cities", cities],
+        ["nodes", nodesToSave],
+        ["emailProviders", emailProviders],
+        ["DNSServers", DNSServers],
+        ["DNSKeys", DNSKeys],
+        ["gUsers", gUsers],
+        ["nukes", nukes]
+    ]);
 }
 
 async function loadAllArrays() {
