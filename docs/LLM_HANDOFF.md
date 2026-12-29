@@ -3,11 +3,10 @@
 ## Current repository state — 2026-12-29
 
 - **Repository:** https://github.com/Doomlazer/Hacker2000
-- **Default branch:** `main`
-- **Current `main` HEAD:** `486c1363b289b630191d76df187a8fd9aa8fec05`.
-- **Latest merged application change:** PR #36, squash merge `18451660d51bc922c6b7b2af150dc686575473e8`. The commits after that merge are documentation-only; the latest game code is already on `main`.
+- **Default branch:** `main` (read the live branch ref for the exact current HEAD; this document is updated on main).
+- **Latest merged application change:** PR #36, squash merge `18451660d51bc922c6b7b2af150dc686575473e8`. All commits after that merge are documentation-only; the latest game code is already on `main`.
 - **Latest verified application/test revision:** PR #36 head `56d76129166b3532c183f363de9d22ebd8736e13`; full Playwright browser regression passed on self-hosted `win11-arm-h2k` in [Actions run #380](https://github.com/Doomlazer/Hacker2000/actions/runs/52595208893).
-- **Playable deployment:** repository metadata declares GitHub Pages enabled and identifies https://doomlazer.github.io/Hacker2000/ as the homepage. The app is served from the root `index.html`; no application-code commits have followed the tested PR #36 merge. The Pages build/status endpoint was not independently readable during this check, so do not claim a live deployment was verified from the API.
+- **Playable deployment:** repository metadata declares GitHub Pages enabled and identifies https://doomlazer.github.io/Hacker2000/ as the homepage. The app is served from root `index.html`; no application-code commits have followed the tested PR #36 merge. The Pages build/status endpoint was not independently readable during this check, so do not claim a live deployment was verified from the API.
 
 ## Latest verified work
 
@@ -19,7 +18,7 @@
 
 ## Next action — short human smoke check
 
-Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) against the GitHub Pages URL. It is intentionally limited to 5–10 minutes: fresh launch, reload/resume, terminal input, one SSH path only if credentials are immediately available, and basic desktop/map interaction.
+Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) against the GitHub Pages URL. It is intentionally limited to about 5–10 minutes of hands-on checking, plus first-time world generation: fresh launch, reload/resume, terminal input, one SSH path only if credentials are immediately available, and basic desktop/map interaction.
 
 Do not repeat automated persistence, mailbox, brute-force checkpoint, save-failure, reconnect-read or chained-SSH regression cases manually. Mark unavailable checks SKIPPED rather than spending time setting up elaborate test conditions. Record concrete failures only. If this short smoke check passes, treat the M1 foundation stabilization acceptance as complete; defer QA-account/test-credential/harness cleanup to pre-release/player-registration work.
 
