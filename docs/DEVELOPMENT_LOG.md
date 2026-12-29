@@ -791,3 +791,12 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Verification:** **AUTOMATED-VERIFIED.** Full Playwright browser regression passed on the registered self-hosted Windows x64 runner in [Actions run #336](https://github.com/Doomlazer/Hacker2000/actions/runs/52579472483); the Playwright job and every reported step succeeded.
 - Reused the existing expensive fresh-world boot; no second generation was added. Test-only changes: no production runtime/gameplay/visual/persistence-schema/generated-content changes.
 - **Remaining:** startup-phase failure injection and async error propagation are not covered. The detached-promise concern remains a source-audited risk, not a confirmed runtime defect. Next, design narrow tests for filesystem generation/save, DNS save and email population/provider-save failure boundaries before considering a minimal orchestration correction.
+
+## 2026-12-29 — Fresh-world initialization failure propagation — VERIFIED / MERGED
+
+- PR [#29](https://github.com/Doomlazer/Hacker2000/pull/29), squash merge `98a962dd6fd79c294228a3f3cb5f373f352b6ed8`; tested head `a4713160713eaa295a4a47965e1a1e899ec799bc`.
+- Full Playwright regression passed on self-hosted Windows x64 runner in [Actions #346](https://github.com/Doomlazer/Hacker2000/actions/runs/52581837803); all Playwright job steps succeeded.
+- Loader promise chaining and awaited filesystem → map/DNS → email/provider persistence now propagate failures to one fresh-world startup catch. The catch emits `fresh-world-startup-failed` and logs the original error.
+- Five isolated failure paths are covered: filesystem generation, filesystem persistence, DNS filesystem save, email population and email-provider filesystem save. The harness restores patched globals; synthetic fixtures reuse the existing fresh-world boot.
+- Compatibility preserved: startup phase order, batch size/concurrency, random-call sequence, generated data, filesystem/persistence formats and classic-script globals. No gameplay/visual/schema/network changes.
+- Limitation: no retry or recovery UI was added; the central handler records and logs fatal fresh-world startup failure.
