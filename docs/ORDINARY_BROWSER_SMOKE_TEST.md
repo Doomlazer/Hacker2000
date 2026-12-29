@@ -1,79 +1,42 @@
 # Ordinary-browser smoke check
 
-**Purpose:** confirm that the merged M1 baseline starts and that the main player-facing interaction loop works in a normal browser. This is a short manual smoke check, not a replacement for the automated Playwright regression.
+**Goal:** catch obvious player-facing or browser/deployment problems that automated regression cannot. Target: **5–10 minutes**. This is not a full QA pass.
 
-## Test setup
+**Test URL:** [GitHub Pages playable alpha](https://doomlazer.github.io/Hacker2000/)
 
-- Record browser name/version and operating system.
-- Use either the deployed [playable alpha](https://doomlazer.github.io/Hacker2000) or a local HTTP server from the repository root (for example, `python3 -m http.server 8000`, then open `http://localhost:8000`). Do not open `index.html` as a `file://` URL.
-- To avoid disturbing an existing save, use a private/incognito browser window for the clean-world portion. Do not run `DELETEALL` in the user's normal profile.
-- Open the browser developer console and note any uncaught errors. Do not treat unrelated browser-extension messages as game failures.
+## Before starting
 
-## Checklist
+- Use a private/incognito window so the test does not alter your normal save.
+- Record browser/version and OS.
+- Do not run `DELETEALL` in your normal profile. Do not clear databases unless you intentionally want to discard the private test world.
 
-1. **Clean fresh-world startup**
-   - [ ] Start in the private/incognito context with no existing game database.
-   - [ ] Confirm the intro/startup completes and the game becomes interactive.
-   - [ ] Note approximate time to first interactive frame and any visible errors or stalls.
+## The short checklist
 
-2. **Saved-world resume**
-   - [ ] Reload the same private/incognito tab after the world has initialized.
-   - [ ] Confirm the game resumes instead of generating a second fresh world or remaining stuck.
-   - [ ] Confirm the terminal and desktop are usable after loading.
+- [ ] **1. Fresh launch:** Open the GitHub Pages URL. Confirm the intro/startup completes and the game becomes interactive. Note any long stall, missing assets, blank canvas or obvious console error.
+- [ ] **2. Resume:** Reload that same tab. Confirm the saved world loads and the desktop/terminal becomes usable again.
+- [ ] **3. Terminal:** Dismiss the intro normally. Run `HELP` and one simple local command such as `DIR`. Confirm input, output and scrolling work.
+- [ ] **4. Network, if credentials are already available:** Run `SCAN`, connect to a reachable target with `SSH`, authenticate, run a read-only command such as `DIR`, then `EXIT`. Confirm you return to the expected local terminal. **Do not spend time grinding for credentials**; mark this step SKIPPED if no suitable account is readily available. Chained SSH and its per-hop `EXIT` behavior already have automated handler-level regression coverage.
+- [ ] **5. Desktop/map:** Move focus between two windows, drag one by its title bar, close a child window, and pan or otherwise interact with the map. Confirm the desktop remains responsive.
 
-3. **Terminal input**
-   - [ ] Dismiss the intro using the normal in-game interaction.
-   - [ ] Type a simple command (for example, `HELP`) and press Enter.
-   - [ ] Confirm input is accepted and output appears in the terminal.
+## Report only actionable results
 
-4. **Primary network / filesystem loop**
-   - [ ] Run `SCAN` and inspect the returned targets.
-   - [ ] Run `SCAN REG` and inspect the registered/available results.
-   - [ ] Select a target shown by the game and connect using `SSH` with that target's address, following the in-game prompts.
-   - [ ] Authenticate using credentials available through normal game progression/test setup.
-   - [ ] Run a read-only filesystem command such as `DIR` (or the equivalent shown by `HELP`).
-   - [ ] Exit the remote session using `EXIT`.
-   - [ ] Confirm the terminal returns to the expected local context.
+Record the date, browser/OS, URL, and PASS / FAIL / SKIPPED for each item. For a failure, include the exact action, expected result, actual result, and any relevant console error. A skipped step is not a failure and must not be called verified.
 
-   Do not create, write, or delete files for this smoke check. Those persistence paths are already covered by automated tests and manual repetition is deferred.
-
-5. **Direct player mailbox**
-   - [ ] Run `MAIL`.
-   - [ ] Confirm the player's mailbox opens without an unexpected provider/account/password prompt.
-   - [ ] Confirm the mail window is responsive. Do not use clicking in the message body as a pass/fail criterion; that selection behavior is a separately recorded known issue.
-
-6. **Brute-force window behavior**
-   - [ ] If the current game flow provides a valid brute-force task, start one and confirm its window appears and visibly progresses.
-   - [ ] Confirm closing the window behaves normally and does not leave a stale window behind.
-   - [ ] Do not use this smoke check to repeat the detailed checkpoint/persistence regression; that is covered by automation.
-
-7. **Basic desktop interaction**
-   - [ ] Move focus between the terminal and another open window.
-   - [ ] Drag a window by its title bar.
-   - [ ] Scroll within a scrollable area, where available.
-   - [ ] Interact with the map and confirm it responds.
-   - [ ] Close a child window and confirm the desktop remains responsive.
-
-## Record results
-
-For each failed or ambiguous item, record exact steps, expected behavior, actual behavior, and any console error. Record the browser/OS, tested URL or local revision, and date. Mark an item VERIFIED only after it was actually executed; skipped or unavailable steps remain unverified.
-
-| Field | Result |
+| Check | Result |
 |---|---|
-| Date/time | |
-| Browser and version | |
-| OS/version | |
-| URL or local commit | |
-| Fresh startup | PASS / FAIL / SKIPPED |
-| Reload/resume | PASS / FAIL / SKIPPED |
-| Terminal and network loop | PASS / FAIL / SKIPPED |
-| MAIL | PASS / FAIL / SKIPPED |
-| Brute window | PASS / FAIL / UNAVAILABLE |
-| Desktop interactions | PASS / FAIL / SKIPPED |
-| Console errors / notes | |
+| Fresh launch | PASS / FAIL |
+| Reload/resume | PASS / FAIL |
+| Terminal | PASS / FAIL |
+| Network (SSH) | PASS / FAIL / SKIPPED |
+| Desktop/map | PASS / FAIL |
+| Browser / OS / date | |
+| Failure details / console errors | |
 
-## Explicit exclusions
+## Deliberately not repeated here
 
-- Do not repeat filesystem create/write/delete persistence tests.
-- Do not run `DELETEALL` in the user's normal browser profile.
-- Do not treat this smoke check as verification of full email send/receive, active nuclear-event persistence, every background-save failure path, audio autoplay/URL behavior, or reader/card/audio/Minesweeper reload lifecycle.
+- Filesystem create/write/delete and persistence across reloads: covered by automated M1 regression; manual repetition is low ROI.
+- Chained SSH stack/unwind behavior and remote filesystem reads after reconnect: covered by automated regression (PRs #33 and #36).
+- Mailbox/provider persistence, brute-force checkpoint restoration, save-failure recovery and world-state snapshots: covered by automated M1 regression.
+- Every command, every window type, audio playback, nuclear-event edge cases and every browser/OS combination: broad exploratory QA, not a release gate for this smoke check.
+
+If a real defect appears, capture it and investigate that specific path. Do not expand this checklist into a general feature audit.
