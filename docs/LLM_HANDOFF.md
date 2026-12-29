@@ -81,3 +81,8 @@ For each task, report:
 - Save-data/schema impact.
 - Documentation files updated.
 - Next concrete task.
+
+
+## Temporary QA tooling — removal required
+
+The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?testMode=1` and Playwright browser tests. These are development-only. Before release or before player registration is implemented, remove the QA account setup, credentials, `window.__H2K_TEST__` bridge, Playwright package/config/tests, and QA docs. Never treat the QA accounts as the player-registration design or ship them as normal game accounts. The current test scaffold is not runtime-verified until Playwright is run in a real browser.
