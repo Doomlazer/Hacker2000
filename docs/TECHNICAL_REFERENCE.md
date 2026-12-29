@@ -76,7 +76,7 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `DECK` / `DECK LOCK` / `DECK QUIT` | Solitaire controls |
 | `MS [size]` / `MS QUIT` | Minesweeper controls |
 | `NUKE` | Invoke the experimental nuclear simulation; the in-game manual does not document it and the handler does not define a documented argument syntax |
-| `SETParam` | Set supported runtime parameters; exact parameter list requires further inspection |
+| `SETParam` | Experimental property setter; not documented in the in-game manual and implementation is marked as needing improvement |
 | `DELETEALL` | Destructively delete the local IndexedDB game database |
 
 The in-game manual is the player-facing command guide. This table is a source-level index, not a guarantee that every command works identically on every simulated node.
@@ -107,7 +107,7 @@ SSH connections can be chained through intermediate computers. The player's node
 
 ## External network behavior
 
-The README says the simulated computers/SSH/DIAL are local fiction and do not connect to real systems or make real calls. Audio playback can access remote URLs. Do not add real network activity to simulated hacking commands without an explicit design/security review and corresponding user-facing disclosure.
+The README says the simulated computers/SSH/DIAL are local fiction and do not connect to real systems or make real calls. The active AUDIO feature can access remote URLs; ordinary startup JSON fetches are same-origin relative paths. The dormant `js/browser/Browser.js` prototype contains XMLHttpRequest support for HTTP(S) resources, but it is not loaded by active startup because its script includes are commented out. Do not reactivate it or add real network activity to simulated hacking commands without explicit owner authorization and corresponding user-facing disclosure.
 
 ## Development / execution notes
 
