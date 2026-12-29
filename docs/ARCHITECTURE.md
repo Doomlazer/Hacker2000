@@ -316,7 +316,7 @@ This inventory is not necessarily exhaustive of indirect/dynamic callers; repeat
 
 ## Shared-content repository primitives — implementation checkpoint (2026-12-29)
 
-**Status: IMPLEMENTED — BROWSER VERIFICATION PENDING.** Added isolated `H2KContentRepository` helpers in `js/computer/filesystemDB.js`; they are not called by production filesystem save/load.
+**Status: IMPLEMENTED — AUTOMATED-VERIFIED in PR #52.** Added isolated `H2KContentRepository` helpers in `js/computer/filesystemDB.js`; they are not called by production filesystem save/load.
 
 - `preparePayload()` validates UTF-8 string or `Uint8Array` payloads and calculates true UTF-8/binary byte length before a transaction is opened.
 - Uses Web Crypto SHA-256 when available. If unavailable, assigns a unique non-deduplicating ID rather than risking a false match.
@@ -325,4 +325,4 @@ This inventory is not necessarily exhaustive of indirect/dynamic callers; repeat
 - Added focused E2E coverage for UTF-8 byte lengths, binary payloads, invalid input, equal-content deduplication, forced digest collisions and transaction rollback.
 - Tests use a temporary test-only IndexedDB database/store. No production object store, database version, filesystem record format, save/load behavior or runtime mutation path changed.
 
-The helpers are a first primitive, not yet a complete content repository lifecycle: there is no read/hydration API, migration, reference tracking, garbage collection or filesystem integration. Browser test results must be recorded before treating this implementation as verified.
+The helpers are a first primitive, not yet a complete content repository lifecycle: there is no read/hydration API, migration, reference tracking, garbage collection or filesystem integration. The full Playwright browser regression suite passed in GitHub Actions [run #491](https://github.com/Doomlazer/Hacker2000/actions/runs/52634517795), on PR head `a64ea04d108cff96377371af77a11043bf87c337`.
