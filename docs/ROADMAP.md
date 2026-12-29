@@ -10,14 +10,14 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 
 - [ ] Run the current game in supported browsers and record a reproducible smoke-test checklist.
 - [ ] Verify fresh-world initialization from a clean IndexedDB database.
-- [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map, DNS, game clock and nuclear state. Automated M1 coverage verifies local/remote filesystem mutations, player email-provider mailbox filesystem persistence, and per-filesystem save-failure reporting/recovery. A DNS-server storage-key defect was corrected. The current regression uses a temporary non-default DNS server list to verify the stored value survives reload, then restores and verifies the original list; it also compares DNS key data. Earlier probe revisions did not actually include DNS despite the initial log wording. New QA assertions now test game-clock continuity and direct `saveAllArrays()` failure reporting/recovery. This does not test rejection handling for the fire-and-forget `commandHandler()` call or partial multi-record commits. Live player window references are stored in the player object but only some are normalized on resume; this remains a source-level verification gap, not a confirmed runtime failure. Manual fresh-world/resume coverage remains.
+- [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map, DNS, game clock and nuclear state. The full automated M1 regression passed in Actions #102 on `win11-arm-h2k`: local/remote filesystem mutations, email-provider mailbox persistence, DNS server/key persistence, player/map/nuclear-state snapshots, game-clock continuity, two real reloads, and injected filesystem/global-save failure reporting and recovery. The test does not create an active nuclear event, independently inject failures into every save call site, test partial multi-record commits, or exercise the complete email UI send/receive flow. Some transient player window-reference arrays remain a source-level verification gap, not a confirmed runtime failure. Manual fresh-world/resume coverage remains.
 - [ ] Reproduce and document persistence failures; define backup/reset behavior before changing the storage schema.
 - [ ] Verify the main interaction loop: terminal input, focus, dragging, scrolling, map interaction and window closing.
 - [ ] Verify core network loop: SCAN → SCAN REG → SSH → authentication → filesystem commands → EXIT. A Playwright QA-authentication test has been scaffolded; it still needs a real browser run.
-- [ ] Verify email generation, login, inbox/sent interactions and persistence; recent commit history includes "email still broken" and "readmail indicator", so email deserves focused regression testing.
+- [ ] Manually verify email generation, login, inbox/sent interactions and ordinary UI send/receive behavior. Automated coverage confirms provider filesystem/password/inbox/sent data and a synthetic message survive reload and deletion, but does not exercise the full email UI workflow.
 - [ ] Verify audio startup and user-provided URL behavior, including browser autoplay restrictions and failure handling.
 
-- [ ] Verify rejected background saves from terminal commands, filesystem logging, email read/delete operations and nuclear-state saves are caught and reported. The M1 branch routes identified fire-and-forget save call sites through a shared diagnostic handler. Playwright injects a failure through the real command dispatcher and checks recovery; the latest call-site audit still needs a full regression run, and each individual path is not independently failure-injected.
+- [x] Route identified background save call sites through a shared diagnostic handler and verify representative failures/recovery. Actions #102 passed the post-audit regression, including an injected failure through the real command dispatcher. Each individual call site is not independently failure-injected.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -67,12 +67,12 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 
 ## Temporary development tasks
 
-- [x] Run the Playwright QA authentication test in GitHub Actions; local/manual browser verification is still pending.
-- [ ] Expand automated coverage to filesystem mutations, email persistence, failed authentication and reload/resume.
+- [x] Run the full Playwright persistence/authentication regression in GitHub Actions; Actions #102 passed on `win11-arm-h2k`. Normal-browser manual smoke testing remains.
+- [x] Expand automated coverage to filesystem mutations, email persistence, DNS/world state, game clock, save-failure recovery and reload/resume.
 - [ ] Remove all temporary QA accounts, credentials, test-mode hooks, test tooling and related documentation before release / player-registration implementation.
 
 
-- [x] Consume both keyboard and mouse intro-dismissal input; ignore Enter on an empty terminal prompt. Playwright regression coverage added; manual fresh-start confirmation remains pending.
+- [x] Consume keyboard and mouse intro-dismissal input; ignore Enter on an empty terminal prompt. The keyboard early-return fix is present on this branch. The existing intro regression assertion covers mouse dismissal, not a real keyboard event; verify Enter and an ordinary key manually after merge.
 
 
 - [x] Add QA-only startup timing instrumentation to distinguish browser navigation/assets, fresh-world filesystem generation and writes, email population, and saved-world filesystem restoration. Analyze the next reported Actions run before considering performance changes.
@@ -81,4 +81,4 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 ### M1 startup timing findings
 
 - [x] Instrument QA startup and resume phases. The first diagnostic run shows fresh-world initialization spends about 69.1 seconds generating and persisting 9,986 filesystems; JSON loading is under a second and email population/persistence is about 0.9 seconds. Resume restores 10,000 filesystems in about 9.2 seconds after array loading.
-- [ ] After the persistence regression passes with its corrected baseline, profile filesystem generation CPU cost and IndexedDB write cost independently before selecting an optimization. Do not weaken persistence checks or replace real reloads with mocks.
+- [ ] Do not optimize based on headless Playwright startup timing. Run #102 measured about 92.5 seconds for fresh-world initialization and 9.1–9.6 seconds for resume, while the owner reports about 7 seconds locally and under 10 seconds in Edge on the runner. If revisited, compare headless Chromium with Edge on the same runner before profiling CPU versus IndexedDB costs.
