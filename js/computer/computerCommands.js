@@ -1,4 +1,4 @@
-function commandHandler(win, mal = false) {
+async function commandHandler(win, mal = false) {
     const rawInput = String(win.inputStr || "").trim();
     const command = rawInput.split(" ").filter(Boolean);
     win.inputStr = "";
@@ -268,9 +268,6 @@ function commandHandler(win, mal = false) {
                     win.text = `ERROR: ${command[0]} - Unknown Command`;
                     win.setText(win.text);  
             }
-            if (command[0].toLowerCase() != "deleteall") {
-                handleBackgroundPersistence(saveAllArrays(), "World state command save");
-            }
         } else {
             if (command[0].length < 1) {
                 win.text = 'SYNTAX ERROR: No command';
@@ -280,6 +277,13 @@ function commandHandler(win, mal = false) {
             
             win.setText(win.text);
         }
+    }
+
+    // Persist the transcript and player/world state before the Enter-key
+    // handler completes. This closes the refresh race left by fire-and-forget
+    // command saves. DELETEALL intentionally removes the database instead.
+    if (command[0].toLowerCase() !== "deleteall") {
+        await handleBackgroundPersistence(saveAllArrays(), "World state command save");
     }
 }
 
