@@ -275,21 +275,31 @@ function installDevelopmentTestBridge() {
                 throw new Error("QA terminal target is not ready for node " + nodeId);
             }
 
-            // Enter through the real SSH and username/password command path.
-            win.inputStr = "ssh " + node.ip_address;
-            await commandHandler(win);
-            if (player.askedForName) {
-                win.inputStr = accountConfig.username;
+            // Node 0 is the local computer; remote QA nodes use the real SSH
+            // and username/password command path.
+            if (nodeId === 0) {
+                player.nodeStack = [0];
+                player.authAccountIndex = 1;
+                player.askedForName = false;
+                player.askedForPwd = false;
+                attachNode(win, node);
+            } else {
+                win.inputStr = "ssh " + node.ip_address;
                 await commandHandler(win);
-            }
-            if (player.askedForPwd) {
-                win.inputStr = accountConfig.password;
-                await commandHandler(win);
+                if (player.askedForName) {
+                    win.inputStr = accountConfig.username;
+                    await commandHandler(win);
+                }
+                if (player.askedForPwd) {
+                    win.inputStr = accountConfig.password;
+                    await commandHandler(win);
+                }
             }
 
             if (player.askedForName || player.askedForPwd ||
-                player.nodeStack[player.nodeStack.length - 1] !== nodeId) {
-                throw new Error("QA authentication failed for node " + nodeId);
+                player.nodeStack[player.nodeStack.length - 1] !== nodeId ||
+                win.node !== node || !win.fileSystem) {
+                throw new Error("QA terminal setup failed for node " + nodeId);
             }
 
             const previousLineCount = win.displayLines.length;
