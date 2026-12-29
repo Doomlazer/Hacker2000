@@ -3,7 +3,7 @@ name: Browser regression tests
 # Keep only the newest run for this workflow/ref. This prevents rapid pushes
 # from building a queue on the single self-hosted test runner.
 concurrency:
-  group: browser-tests-${{ github.ref }}
+  group: browser-tests-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 on:

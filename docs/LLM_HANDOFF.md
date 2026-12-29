@@ -277,3 +277,10 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **Regression added — UNVERIFIED:** Playwright simulates Enter and an ordinary key during the startup gate and asserts no intro or terminal state changes, then checks normal post-startup intro dismissal.
 - **Next:** Inspect the latest diff, push the documentation update, and wait for the owner to report the Actions result; do not poll. If it passes, mark this correction VERIFIED. If it fails, inspect the job logs and fix within this approved scope.
 - **No change:** main remains untouched; PR #1 remains open; no merge. Mouse behavior and post-startup input behavior are unchanged.
+
+
+## CI concurrency correction — 2026-12-29
+
+- Push and pull-request runs from the same source branch now use a shared concurrency group: `browser-tests-${{ github.event.pull_request.head.ref || github.ref_name }}`.
+- Older runs on that branch are cancelled when a newer run starts, regardless of whether the event is `push` or `pull_request`. This prevents duplicate event types from separately occupying the single self-hosted runner.
+- CI-only change; no gameplay or test implementation changed. Do not poll the resulting Actions run; wait for the owner to report completion.

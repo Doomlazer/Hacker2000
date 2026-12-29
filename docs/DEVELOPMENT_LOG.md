@@ -394,3 +394,11 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Regression added:** Playwright simulates Enter and ordinary character input while startup is gated, verifies neither changes the intro or terminal state, then verifies post-startup intro dismissal still works.
 - **Status:** IMPLEMENTED — UNVERIFIED. The code and test are committed; awaiting the next self-hosted Actions result. No claim of a verified fix yet.
 - **Scope:** No mouse behavior, post-startup keyboard behavior, gameplay, or persistence format changed.
+
+
+## 2026-12-29 — Browser workflow concurrency correction
+
+- **Branch:** `maintenance/m1-test-harness`.
+- **Change:** Push and pull-request events for the same source branch now share one concurrency group, using the PR head branch name when available and `github.ref_name` otherwise. `cancel-in-progress: true` therefore cancels/replaces an older run across event types instead of maintaining separate push and PR queues.
+- **Scope:** CI scheduling only; no game source, tests, or runtime behavior changed.
+- **Verification:** Workflow configuration committed. A new Actions run is expected; per owner instruction, do not poll. This scheduling change itself is not a test result and does not verify the pending startup-input regression.
