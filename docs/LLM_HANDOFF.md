@@ -76,3 +76,12 @@
 - Added a focused browser test for two-store commit, atomic abort and duplicate-store validation. **IMPLEMENTED — UNVERIFIED** until the branch's Playwright run completes.
 - No production code calls the helper. No DB version, store layout, save format, filesystem save ordering or migration behavior has changed.
 - Next: run the focused test and full browser suite on win11-arm-h2k; fix any failures, then update verification evidence. Do not start schema migration or content-aware filesystem saves as part of this primitive-only step.
+
+
+## Current work — filesystem persistence ordering
+
+- Branch: `fix/filesystem-save-ordering` (based on main after PR #50 merge `cf81786079a28bc950da2495496f82d6a143dd12`).
+- Implemented a static per-node-ID persistence queue shared by all `FileSystem` instances. `save()` still captures its snapshot immediately; `delete(nodeID)` uses the same queue. Existing record format, DB version and synchronous in-memory behavior are unchanged.
+- Added `tests/e2e/filesystem-save-ordering.spec.js` for cross-instance save ordering and deletion. **IMPLEMENTED — UNVERIFIED** until browser regression passes.
+- Boundary: same-realm ordering only. Cross-tab/worker logical invocation order is not guaranteed and remains deferred; no cross-context coordination API was added.
+- Next: inspect diff, run focused and full browser regression, correct any failures, then update evidence and merge after successful validation.
