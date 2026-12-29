@@ -124,6 +124,6 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 
 - A QA-only startup diagnostic now measures browser launch separately from page navigation and game readiness.
 - It reports JSON fetches, world-record preparation, total filesystem-generation time, total IndexedDB filesystem-persistence time, email population/persistence, map/DNS setup, and first-frame timing.
-- CI compares bundled Chromium headless, bundled Chromium headed, and installed Microsoft Edge headless on the same self-hosted runner. Each diagnostic invocation uses a fresh browser context and isolated IndexedDB state.
+- CI compares bundled Chromium headless, bundled Chromium headed, and installed Microsoft Edge headless on the same self-hosted runner. Each diagnostic invocation uses a fresh browser context and isolated IndexedDB state. The startup-only spec is excluded from the normal `npm run test:e2e` persistence regression, so the normal suite does not pay for an extra fresh-world generation.
 - Diagnostic steps continue even if a browser mode cannot launch, so the ordinary M1 regression still runs. A failed diagnostic mode must be interpreted as unavailable/inconclusive, not as a performance result.
 - **Status:** IMPLEMENTED — UNVERIFIED. Wait for the owner to report the Actions result. Do not poll. No performance optimization is authorized or justified until the comparison identifies the slow phase and browser-specific difference.
