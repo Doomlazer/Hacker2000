@@ -173,3 +173,8 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - H2KContentSaveCoordinator captures roots synchronously, serializes per node, prepares asynchronously inside the queue, commits via the unqueued atomic primitive, and closes/drains admission safely.
 - No production FileSystem.save/delete or DELETEALL integration; no contents store, DB schema change, migration, or cross-tab ordering guarantee.
 - Next: plan the production integration boundary around FileSystem.save/delete and DELETEALL, including schema creation/migration as a separate reviewed phase.
+
+
+## IndexedDB version 3 — contents-store capability
+
+**Status: IMPLEMENTED — awaiting browser regression in PR.** The database schema version is now 3. The upgrade creates an empty `contents` object store if absent and leaves existing `filesystems` and `arrays` stores and records untouched. Version-2 inline filesystem snapshots remain valid and continue to load through the existing legacy path. This is only the storage capability prerequisite: it does not migrate existing snapshots, write content records, change FileSystem save/load, or alter DELETEALL. Production content persistence must not be enabled until the content-aware load/save integration is implemented and tested together.

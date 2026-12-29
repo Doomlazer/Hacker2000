@@ -124,3 +124,77 @@ test("multi-store IndexedDB transactions commit and abort atomically", async ({ 
     expect(result.abortedFilesystem).toEqual({ marker: "filesystem-committed" });
     expect(result.duplicateStoresRejected).toBe(true);
 });
+
+
+test("database version 3 adds contents while preserving version 2 records", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForFunction(() => typeof H2KIndexedDB !== "undefined");
+
+    const result = await page.evaluate(async () => {
+        const originalName = H2KIndexedDB.DB_NAME;
+        const originalVersion = H2KIndexedDB.DB_VERSION;
+        const dbName = "__h2k_contents_store_upgrade_test__";
+        const key = "legacy-node";
+        try {
+            const legacyDb = await new Promise((resolve, reject) => {
+                const request = indexedDB.open(dbName, 2);
+                request.onupgradeneeded = () => {
+                    request.result.createObjectStore("filesystems");
+                    request.result.createObjectStore("arrays");
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+            await new Promise((resolve, reject) => {
+                const transaction = legacyDb.transaction(["filesystems", "arrays"], "readwrite");
+                transaction.objectStore("filesystems").put({
+                    root: { type: "folder", files: {}, folders: {}, legacyMarker: "preserve-filesystem" }
+                }, key);
+                transaction.objectStore("arrays").put(JSON.stringify({ marker: "preserve-array" }), key);
+                transaction.oncomplete = resolve;
+                transaction.onerror = () => reject(transaction.error);
+                transaction.onabort = () => reject(transaction.error);
+            });
+            legacyDb.close();
+
+            H2KIndexedDB.DB_NAME = dbName;
+            H2KIndexedDB.DB_VERSION = 3;
+            const upgradedDb = await H2KIndexedDB.openDatabase();
+            const storeNames = Array.from(upgradedDb.objectStoreNames).sort();
+            const records = await new Promise((resolve, reject) => {
+                const transaction = upgradedDb.transaction(["filesystems", "arrays"], "readonly");
+                const values = {};
+                const fsRequest = transaction.objectStore("filesystems").get(key);
+                const arrayRequest = transaction.objectStore("arrays").get(key);
+                fsRequest.onsuccess = () => { values.filesystem = fsRequest.result; };
+                arrayRequest.onsuccess = () => { values.array = arrayRequest.result; };
+                transaction.oncomplete = () => resolve(values);
+                transaction.onerror = () => reject(transaction.error);
+                transaction.onabort = () => reject(transaction.error);
+            });
+            const version = upgradedDb.version;
+            upgradedDb.close();
+
+            return {
+                version,
+                storeNames,
+                filesystemMarker: records.filesystem.root.legacyMarker,
+                arrayMarker: JSON.parse(records.array).marker
+            };
+        } finally {
+            H2KIndexedDB.DB_NAME = originalName;
+            H2KIndexedDB.DB_VERSION = originalVersion;
+            await new Promise((resolve, reject) => {
+                const request = indexedDB.deleteDatabase(dbName);
+                request.onsuccess = resolve;
+                request.onerror = () => reject(request.error);
+                request.onblocked = () => reject(new Error("Upgrade test database deletion was blocked."));
+            });
+        }
+    });
+
+    expect(result.version).toBe(3);
+    expect(result.storeNames).toEqual(["arrays", "contents", "filesystems"]);
+    expect(result.filesystemMarker).toBe("preserve-filesystem");
+    expect(result.arrayMarker).toBe("preserve-array");
+});
