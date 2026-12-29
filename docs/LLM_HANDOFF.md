@@ -4,15 +4,15 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `35252caf099ca9cfa34c162c366647817fc7da59` (PR #9 documentation update after PR #8).
+- **Current main HEAD:** `35252caf099ca9cfa34c162c366647817fc7da59` (PR #9 documentation update after PR #8; PR #10 remains unmerged).
 - **Latest verified full regression:** Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578), successful on self-hosted `win11-arm-h2k`; the Playwright browser regression passed for PR #8's application-code revision.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary (Actions #250 passed); PR #7 world persistence orchestration extraction (Actions #256 passed); PR #8 world initialization and development QA harness extraction (Actions #262 passed).
 - **Current work branch:** `refactor/extract-computer-generation`.
 - **Current implementation revision:** `5cf667d9824fe7a037171da00a32f7adda020c98` (application code; subsequent commits are documentation-only).
 - **Current work:** extract six procedural computer-generation functions into `js/computer/computerGeneration.js`; keep `computerUtils.js` focused on interactive/runtime behavior. Extend the existing Playwright scenario with generated-world invariants.
 - **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), OPEN.
-- **Branch tip:** `674b8b06b76d218bf6510cb7d6287ef3f8f58549` (documentation-only commits follow the application-code revision).
-- **Verification status:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) was queued for the PR head on `win11-arm-h2k`; do not mark verified until it completes successfully.
+- **Branch tip:** `14844b6267e465e6d020edbb72f38a17081ee469` before this verification-status documentation update.
+- **Verification status:** AUTOMATED-VERIFIED for the application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on `win11-arm-h2k`; the Playwright job and browser regression step passed. Later commits in the PR branch were documentation-only. PR #10 remains OPEN and unmerged pending owner approval.
 
 
 ## M1 disposition
@@ -40,11 +40,11 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 
 ## Next recommended work
 
-1. Finish validation of `refactor/extract-computer-generation` using one full Playwright regression on `win11-arm-h2k`.
+1. PR #10's computer-generation extraction is AUTOMATED-VERIFIED by Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) on `win11-arm-h2k`; the tested application-code revision is `5cf667d9824fe7a037171da00a32f7adda020c98`.
 2. The batch moves `generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()`, and `populateEmailServers()` into `js/computer/computerGeneration.js`; `computerUtils.js` retains window factories and interactive computer behavior.
-3. The existing browser scenario now checks all generated location/account metadata plus representative filesystem, command, DNS, provider-host, mailbox and special Mal90 invariants without another fresh-world boot.
-4. Preserve the function bodies, random-number sequence, global names, script order dependencies, persistence formats and gameplay. Do not merge until the automated run passes and the owner approves.
-5. After this batch is verified/merged, re-audit the remaining computer/runtime boundary before choosing the next cohesive extraction.
+3. The existing browser scenario checks generated location/account metadata plus representative filesystem, command, DNS, provider-host, mailbox and special Mal90 invariants without another fresh-world boot.
+4. PR #10 remains OPEN and unmerged; await explicit owner approval before merging.
+5. After the owner decides on PR #10, re-audit the remaining computer/runtime boundary before choosing the next cohesive extraction.
 
 ## Development constraints
 
