@@ -340,3 +340,15 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - Existing M1 persistence suite also passed, including both full reloads, all 10,000 filesystems restored before welcome-back, terminal transcript and active brute-job resumption, email/filesystem/world-state persistence, game clock, save failure recovery, and atomic array-batch rollback.
 - CI concurrency behavior was observed as intended: same-head push run #207 cancelled; PR run #208 completed successfully.
 - **Next priority:** owner-run manual fresh-world/resume smoke test and normal-browser check. Remaining known coverage gaps are listed in the latest DEVELOPMENT_LOG entry. Keep PR #1 open and do not merge without authorization.
+
+## Current pickup — 2026-12-29
+
+- **Branch:** `maintenance/m1-test-harness`; PR #1 remains open. Do not merge or modify `main` without explicit authorization.
+- **Latest known code/test revision:** `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`.
+- **Pending verification:** Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) was pending at the last lookup. Do not poll; the owner will report when it completes. If the owner says `k`/`ok`, treat that as a possible completion signal and inspect the run.
+- **IMPLEMENTED — UNVERIFIED:** brute-force checkpoint persistence now records search progress about once per second, immediately on start/close; the regression compares the exact persisted password index and loop count before and after reload. The owner accepts the possible repetition of roughly the last second of work, but not a restart from zero.
+- **IMPLEMENTED — UNVERIFIED:** `MAIL` opens the player's assigned mailbox directly without provider/account/password prompts; current UI/storage are retained.
+- **OBSERVED / USER-REPORTED, DEFERRED:** clicking in the email body area unexpectedly changes the current email. Keep this as a known mail UI issue for later follow-up; do not overhaul the mail app during M1 unless this blocks the current acceptance path.
+- **VERIFIED by automation only:** covered local/remote filesystem create/write/delete and reload persistence, email-provider filesystem/message persistence, and representative save-failure/atomicity paths passed Actions #222. The owner explicitly deferred manual repetition; do not claim human verification or universal storage durability.
+- **M1 direction:** finish the current pending verification, then use the roadmap to close remaining M1 acceptance gaps. Do not ask the owner to repeat the covered filesystem tests. Keep QA credentials/test mode/bridge and Playwright scaffolding behind the existing pre-release/player-registration cleanup gate.
+- **Deferred:** mail-app overhaul, DNS gameplay/infrastructure redesign, cryptography/decryption gameplay, player registration, and unrelated child-window lifecycle changes remain outside the approved scope.
