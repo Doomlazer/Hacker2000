@@ -10,6 +10,7 @@ This document is the shortest reliable resume point for a new developer or LLM.
 4. [ARCHITECTURE.md](ARCHITECTURE.md) — know where code lives and how it runs.
 5. [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md) — commands, data and persistence.
 6. [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) — latest milestone and next step.
+7. [PLAYER_REFERENCE.md](PLAYER_REFERENCE.md) — player-facing commands and gameplay guide.
 
 ## 2. Repository baseline
 
@@ -33,7 +34,13 @@ Before changing code, check the live branch and read the latest commits. The bas
 - IndexedDB save/load is fragile enough that the README documents a full database deletion workaround. Never casually alter persistence schema.
 - The in-game Mal90 manual is a useful feature map but can be stale; verify command behavior in source and runtime.
 
-## 4. Safe development workflow
+## 4. Design-first development policy
+
+**Do not begin editing code immediately when a new feature or substantial change is proposed.** First discuss the design goals with the project owner and agree on the intended player experience, scope, constraints, acceptance criteria and out-of-scope behavior. Record the agreed decision in the Game Bible or relevant design reference before implementation. If the design is still undecided, keep the work in discussion/planning and do not silently choose a direction.
+
+For small bug fixes, still confirm the expected behavior and regression boundaries before editing when those are ambiguous.
+
+## 5. Safe development workflow
 
 1. Inspect current branch, working tree and latest commit before editing.
 2. Identify the relevant subsystem and trace its callers/state ownership.
@@ -44,7 +51,7 @@ Before changing code, check the live branch and read the latest commits. The bas
 7. Test the changed feature plus nearby regression paths.
 8. Do not claim a feature is complete until test steps and outcomes are recorded.
 
-## 5. Required documentation update for every milestone
+## 6. Required documentation update for every milestone
 
 Before considering a milestone complete:
 
@@ -54,15 +61,16 @@ Before considering a milestone complete:
 - Update [ARCHITECTURE.md](ARCHITECTURE.md) when system ownership, data flow, lifecycle or integration changes.
 - Update [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md) when commands, data formats, APIs, configuration or persistence behavior changes.
 - Update [GAME_BIBLE.md](GAME_BIBLE.md) when high-level design or project state changes.
+- Update [PLAYER_REFERENCE.md](PLAYER_REFERENCE.md) when player-visible controls, commands or gameplay instructions change.
 - Keep [docs/README.md](README.md) as the navigation index.
 
 Documentation is part of the milestone, not optional cleanup to defer indefinitely.
 
-## 6. First recommended task
+## 7. First recommended task
 
 Do not immediately add a new gameplay system. First run the P0 baseline in [ROADMAP.md](ROADMAP.md): clean boot, reload/resume, terminal input/window behavior, SCAN/SSH/filesystem loop, email and audio. Replace source-only assumptions in [FEATURES.md](FEATURES.md) with tested results.
 
-## 7. Reporting format for future work
+## 8. Reporting format for future work
 
 For each task, report:
 - Goal and acceptance criteria.
