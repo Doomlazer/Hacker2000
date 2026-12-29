@@ -342,6 +342,179 @@ class H2KContentRepository {
     }
 
     /**
+     * Prepare a detached filesystem root for content-addressed persistence.
+     * The returned plan contains payloads prepared outside IndexedDB and a
+     * synchronous builder that replaces inline file bodies with references.
+     * It does not mutate the caller's live tree.
+     */
+    static async prepareFilesystemSnapshot(root) {
+        if (!root || typeof root !== "object" || root.type !== "folder") {
+            throw new TypeError("A filesystem root folder is required.");
+        }
+
+        const detachedRoot = structuredClone(root);
+        const preparedEntries = [];
+        const fileEntries = [];
+        const visited = new WeakSet();
+
+        const visit = folder => {
+            if (!folder || typeof folder !== "object" || folder.type !== "folder" ||
+                !folder.folders || typeof folder.folders !== "object" ||
+                !folder.files || typeof folder.files !== "object") {
+                throw new TypeError("Filesystem snapshot contains a malformed folder.");
+            }
+            if (visited.has(folder)) {
+                throw new Error("Filesystem snapshot contains a repeated or cyclic folder.");
+            }
+            visited.add(folder);
+
+            for (const name of Object.keys(folder.files)) {
+                const file = folder.files[name];
+                if (!file || typeof file !== "object" || file.type !== "file" ||
+                    !Object.prototype.hasOwnProperty.call(file, "content")) {
+                    throw new TypeError("Filesystem snapshot contains a malformed file: " + name);
+                }
+                const encoding = file.content instanceof Uint8Array ? "bytes" : "utf8";
+                const payload = file.content;
+                if (encoding === "utf8" && typeof payload !== "string") {
+                    throw new TypeError("Filesystem file content must be a string or Uint8Array: " + name);
+                }
+
+                const referenceKey = "file-" + preparedEntries.length;
+                fileEntries.push({ file, referenceKey, encoding });
+                preparedEntries.push({ referenceKey, payload, encoding });
+            }
+
+            for (const name of Object.keys(folder.folders)) {
+                visit(folder.folders[name]);
+            }
+        };
+
+        visit(detachedRoot);
+        const resolvedEntries = await Promise.all(preparedEntries.map(async entry => ({
+            referenceKey: entry.referenceKey,
+            prepared: await H2KContentRepository.preparePayload(entry.payload, entry.encoding)
+        })));
+
+        return {
+            preparedEntries: resolvedEntries,
+            buildSnapshot(contentIds) {
+                const persistedRoot = structuredClone(detachedRoot);
+                let fileIndex = 0;
+                const encode = folder => {
+                    for (const name of Object.keys(folder.files)) {
+                        const file = folder.files[name];
+                        const reference = fileEntries[fileIndex++];
+                        const contentId = contentIds[reference.referenceKey];
+                        if (typeof contentId !== "string" || contentId.length === 0) {
+                            throw new Error("Missing resolved content reference: " + reference.referenceKey);
+                        }
+                        delete file.content;
+                        file.contentId = contentId;
+                        file.contentEncoding = reference.encoding;
+                    }
+                    for (const name of Object.keys(folder.folders)) encode(folder.folders[name]);
+                };
+                encode(persistedRoot);
+                return { contentFormatVersion: 1, root: persistedRoot };
+            }
+        };
+    }
+
+    /**
+     * Hydrate a content-format filesystem snapshot into a detached runtime
+     * tree. Legacy inline-content snapshots are cloned and returned unchanged.
+     * Every file receives its own payload object, even when references dedupe.
+     */
+    static async hydrateFilesystemSnapshot(
+        snapshot,
+        openDatabase = () => H2KIndexedDB.openDatabase()
+    ) {
+        if (!snapshot || typeof snapshot !== "object") {
+            throw new TypeError("A filesystem snapshot object is required.");
+        }
+        if (snapshot.contentFormatVersion === undefined) {
+            return structuredClone(snapshot);
+        }
+        if (snapshot.contentFormatVersion !== 1 || !snapshot.root ||
+            typeof snapshot.root !== "object" || snapshot.root.type !== "folder") {
+            throw new Error("Unsupported or malformed content filesystem snapshot.");
+        }
+
+        const hydratedSnapshot = structuredClone(snapshot);
+        const files = [];
+        const visited = new WeakSet();
+        const visit = folder => {
+            if (!folder || typeof folder !== "object" || folder.type !== "folder" ||
+                !folder.folders || typeof folder.folders !== "object" ||
+                !folder.files || typeof folder.files !== "object" || visited.has(folder)) {
+                throw new Error("Content filesystem snapshot contains a malformed folder tree.");
+            }
+            visited.add(folder);
+            for (const name of Object.keys(folder.files)) {
+                const file = folder.files[name];
+                if (!file || typeof file !== "object" ||
+                    typeof file.contentId !== "string" || file.contentId.length === 0 ||
+                    (file.contentEncoding !== "utf8" && file.contentEncoding !== "bytes") ||
+                    Object.prototype.hasOwnProperty.call(file, "content")) {
+                    throw new Error("Content filesystem snapshot contains a malformed file reference: " + name);
+                }
+                files.push(file);
+            }
+            for (const name of Object.keys(folder.folders)) visit(folder.folders[name]);
+        };
+        visit(hydratedSnapshot.root);
+
+        if (files.length === 0) return { root: hydratedSnapshot.root };
+
+        return H2KIndexedDB.withTransactionStores(
+            ["contents"], "readonly",
+            (stores, transaction, setResult, fail) => {
+                const records = new Map();
+                let index = 0;
+                const readNext = () => {
+                    if (index >= files.length) {
+                        try {
+                            for (const file of files) {
+                                const record = records.get(file.contentId);
+                                if (!record || record.encoding !== file.contentEncoding) {
+                                    throw new Error("Content reference encoding mismatch: " + file.contentId);
+                                }
+                                const hydrated = H2KContentRepository.hydrateEntry(file, record);
+                                delete hydrated.contentId;
+                                delete hydrated.contentEncoding;
+                                Object.assign(file, hydrated);
+                                delete file.contentId;
+                                delete file.contentEncoding;
+                            }
+                            setResult({ root: hydratedSnapshot.root });
+                        } catch (error) {
+                            fail(error);
+                        }
+                        return;
+                    }
+                    const file = files[index++];
+                    if (records.has(file.contentId)) {
+                        readNext();
+                        return;
+                    }
+                    H2KContentRepository.readPrepared(
+                        stores.contents,
+                        file.contentId,
+                        record => {
+                            records.set(file.contentId, record);
+                            readNext();
+                        },
+                        fail
+                    );
+                };
+                readNext();
+            },
+            openDatabase
+        );
+    }
+
+    /**
      * Resolve or insert a prepared record without awaiting inside the
      * IndexedDB transaction. Must be called while the transaction is active.
      * Result is delivered through onResolved; errors abort through onError.

@@ -6,19 +6,19 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Shared file-content repository and format-aware files — accepted architecture direction
 
-- **Status:** DESIGN PROPOSED — source audit and detailed persistence/mutation contract documented; isolated preparation, insertion, read, hydration and atomic batch primitives are implemented. PR #53's read/hydration tests passed; the atomic-batch tests passed full browser regression in Actions run #498 (PR #54). No production schema or filesystem integration.
+- **Status:** DESIGN PROPOSED — source audit and detailed persistence/mutation contract documented; isolated preparation, insertion, read/hydration, atomic batch, and filesystem compatibility adapter primitives are implemented. PR #53 read/hydration tests passed; PR #54 atomic-batch tests passed in Actions run #498. The new filesystem adapter is awaiting browser regression. No production schema or filesystem integration.
 - Current file objects embed complete string content inside each per-computer filesystem tree. Each filesystem is persisted separately, so repeated payloads are serialized repeatedly. No shared content repository, content-addressed references, binary representation or magic-number format registry exists today.
 - Target: store unique immutable content once in a shared local IndexedDB repository; keep per-computer filesystem entries independent and lightweight, with separate ownership, permissions, paths and attributes. Use immutable common content plus copy-on-write scoped to one file entry on one computer: editing an entry on computer A must leave every other entry (including matching paths on computer B and other references on A) attached to the original content. File metadata and namespace remain per-computer; this is not a shared writable filesystem.
 - Add format identification from defined magic/header bytes and a registry of safe inspectors (text, structured formats, generic binary/hex, simulated executable/bytecode). Filename extensions may assist presentation but must not be trusted as format or executable identity.
 - Commands must use trusted canonical executable identities mapped to internal handlers. Their simulated bytecode is inspectable but need not reproduce the JavaScript implementation. Copying a command file remains allowed and must not install/authorize it. Command availability is limited to the player's terminal-installed command set, including during remote sessions.
 - Stage 1: **PARTIALLY COMPLETE** — source audit and fresh-world exact-content profile completed in headed Edge E2E #479. The profile found 14,297 duplicate UTF-8 payload bytes out of 15,565,381 total; command files account for 10,363,588 bytes across 179,765 entries and 34 command names. One canonical payload per command name would reduce command payload strings by an estimated 10,360,090 bytes before reference overhead. IndexedDB physical usage and mutation/deletion/quota paths remain to be profiled.
 - Stage 2: **DESIGN PROPOSED** — logical content/file-entry/runtime record separation, collision-safe content identity, snapshot preparation, multi-store atomic save pipeline, synchronous hydration, complete mutation integration boundary, conservative GC and migration gates are documented in ARCHITECTURE.md. Exact schema field names, digest fallback, load memory strategy and GC transaction sizing remain implementation decisions. Prove copy-on-write isolation across computers and across multiple references on one computer.
-- Stage 3: **PARTIALLY COMPLETE** — isolated payload preparation, collision-safe insertion, record lookup/validation, runtime hydration and atomic content-plus-filesystem batch primitives are implemented. The new batch tests are pending browser regression. Keep DB_VERSION and production save format unchanged. Next, verify atomic commit/abort, copy-on-write and same-node ordering before compatibility adapter/migration.
-- Stage 4: migrate generated and player-created files to references; measure storage and load/save impact.
+- Stage 3: **PARTIALLY COMPLETE** — isolated payload preparation, collision-safe insertion, record lookup/validation, entry hydration, atomic content-plus-filesystem batch, and filesystem tree compatibility adapter are implemented. The first four primitive groups are automated-verified; the tree adapter is pending browser regression. Keep DB_VERSION and production save format unchanged.
+- Stage 4: re-audit every mutation/save caller, then design resumable legacy migration and rollback. Do not wire the adapter into production save/load until legacy compatibility, failure recovery, quota handling, and mutation coverage are proven.
 - Stage 5: add format registry and safe inspection; migrate command representations to canonical verified executable identities.
 - Stage 6: add ordinary file-copy support if still absent, then SCP using simulated SSH authorization and chained-hop routing.
 - **Not included in this phase:** email attachments or email downloads. On-demand filesystem generation/caching remains a separate future lifecycle goal and must be designed to coexist with this repository.
-- No runtime or save-format changes have been made. The E2E payload profile is an estimate of string-content bytes, not measured IndexedDB disk/quota savings; see ARCHITECTURE.md and DEVELOPMENT_LOG.md for provenance and limitations.
+- No production runtime save/load path or production save format has changed; the adapter remains isolated. The E2E payload profile is an estimate of string-content bytes, not measured IndexedDB disk/quota savings; see ARCHITECTURE.md and DEVELOPMENT_LOG.md for provenance and limitations.
 
 
 ### Startup failure presentation — owner decision recorded
@@ -72,9 +72,16 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Shared content — atomic prepared batch primitive
 
-- **IMPLEMENTED — UNVERIFIED:** added isolated `commitPreparedBatch()` to write prepared immutable content records and the referencing filesystem snapshot in one multi-store transaction. Collision-resolved IDs are supplied to a synchronous snapshot builder; same-node calls are serialized by a separate test-surface queue.
-- Added browser tests for two-computer shared payload and copy-on-write divergence, transaction rollback after content insertion when snapshot construction fails, and same-node invocation ordering.
-- No production store, DB version, filesystem serialization, save/load integration or migration. Full browser regression is the next verification gate.
+- **IMPLEMENTED — AUTOMATED-VERIFIED:** added isolated `commitPreparedBatch()` to write prepared immutable content records and the referencing filesystem snapshot in one multi-store transaction. Collision-resolved IDs are supplied to a synchronous snapshot builder; same-node calls are serialized by a separate test-surface queue.
+- Added browser tests for two-computer shared payload and copy-on-write divergence, transaction rollback after content insertion when snapshot construction fails, and same-node invocation ordering. Full browser regression passed in Actions run #498.
 
 
 - **AUTOMATED-VERIFIED:** PR #54 merged as `35401ff9a21a03135d19ae1c3799118cdb9a1311`; full Playwright browser regression run #498 passed. Isolated atomic batch tests cover copy-on-write divergence, rollback, and same-node ordering. Production integration remains deferred.
+
+
+### Shared content — filesystem compatibility adapter
+
+- **IMPLEMENTED — UNVERIFIED:** added isolated `prepareFilesystemSnapshot()` and `hydrateFilesystemSnapshot()` adapters for the existing nested folder/file tree. Serialization detaches and validates the tree, prepares UTF-8/binary payloads before transactions, and produces a version-1 content-reference snapshot without mutating the live tree. Hydration validates references, reads each distinct payload once, preserves per-entry metadata, creates independent binary values, strips storage-only reference fields, and retains legacy inline-snapshot compatibility.
+- Added an E2E round-trip test for nested folders, UTF-8/binary files, deduplication, metadata preservation, non-mutation, and legacy snapshots. Browser regression is pending.
+- No production store, DB version, FileSystem save/load wiring, migration, or mutation caller changes.
+- Next: verify the adapter test in the full browser regression; then perform the comprehensive mutation/save caller audit and design legacy migration/recovery and quota handling before any production integration.
