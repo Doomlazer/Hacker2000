@@ -288,7 +288,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             node.country === player.selCountry && !node.discovered && !node.nuked
         );
         if (index < 0) throw new Error("No undiscovered scan target exists in the selected country.");
-        return { index, ip: nodes[index].ip_address };
+        return { index, ip: nodes[index].ip_address, street: nodes[index].street };
     });
     const scanResult = await page.evaluate(async targetIndex => {
         const originalRandom = Math.random;
@@ -305,7 +305,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         window.__H2K_TEST__.runTerminalCommand(0, "SCAN REG")
     );
     expect(registration.output).toContain(scanTarget.ip);
-    expect(registration.output).toContain(nodes[scanTarget.index].street);
+    expect(registration.output).toContain(scanTarget.street);
 
     const localContent = "H2K filesystem persistence verified after reload for node 0.";
     const remoteContent = "H2K filesystem persistence verified after reload for node 3.";
