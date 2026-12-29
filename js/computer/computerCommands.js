@@ -1,5 +1,6 @@
 function commandHandler(win, mal = false) {
-    const command = win.inputStr.split(" ").filter(Boolean);
+    const rawInput = String(win.inputStr || "").trim();
+    const command = rawInput.split(" ").filter(Boolean);
     win.inputStr = "";
 
     // user typed nothing
@@ -191,6 +192,15 @@ function commandHandler(win, mal = false) {
                     // audio player
                     audioCommand(win, command);
                     break;
+                case 'touch':
+                    touchCommand(win, command);
+                    break;
+                case 'write':
+                    writeCommand(win, rawInput);
+                    break;
+                case 'del':
+                    deleteFileCommand(win, command);
+                    break;
                 case 'read':
                     // read files in scrolling window
                     readCommand(win, command);
@@ -326,6 +336,12 @@ Mal90 Operations Manual
         CD [path or folder] - Change Directory. Paths in MalOS do not need to include C:\\ and default to the PWD. Use CD .. to move up one level.
         
         EXIT - Close the last network connection on proxy node stack. Note that Mal90 itself should be closed by closing your browser. If EXIT is run with no network connections, Mal90 will automatically reopen it's terminal window.
+
+        TOUCH [path] - Create an empty file. Does not overwrite existing files.
+
+        WRITE [path] [text] - Replace the contents of an existing text file. Text may contain spaces.
+
+        DEL [path] - Delete a file. DEL does not delete directories.
 
         READ [path/to/file] - Opens the file in a scrollable reader window such as this one. Double-click to close.
         
@@ -512,6 +528,136 @@ function audioCommand(win, command) {
             playMusic(win);
         }
     }
+}
+
+function getFileCommandTarget(fs, path, userID) {
+    const resolvedPath = fs.resolvePath(path);
+    const parts = fs.parsePath(resolvedPath);
+    if (!Array.isArray(parts) || parts.length === 0) {
+        return { error: "A file path is required." };
+    }
+
+    const filename = parts.pop();
+    let folder = fs.root;
+    for (const part of parts) {
+        if (!folder || !fs.hasPermission(folder, userID, "execute")) {
+            return { error: "Access denied." };
+        }
+        folder = folder.folders[part];
+        if (!folder) return { error: "Directory not found." };
+    }
+
+    if (!fs.hasPermission(folder, userID, "write") ||
+        (userID !== 0 && folder.attributes.readOnly)) {
+        return { error: "Access denied: directory is not writable." };
+    }
+
+    return { fs, folder, filename, resolvedPath };
+}
+
+function touchCommand(win, command) {
+    if (command.length !== 2) {
+        win.setText("TOUCH [path] - Create an empty file. Existing files are never overwritten.");
+        return;
+    }
+
+    const fs = win.node.fileSystem;
+    const userID = player.authAccountIndex;
+    const target = getFileCommandTarget(fs, command[1], userID);
+    if (target.error) {
+        win.setText(target.error);
+        return;
+    }
+    if (target.folder.files[target.filename] || target.folder.folders[target.filename]) {
+        win.setText("A file or folder with that name already exists.");
+        return;
+    }
+
+    const result = fs.createFile(target.resolvedPath, 0, userID, "", userID);
+    if (result !== true) {
+        win.setText(String(result));
+        return;
+    }
+
+    fs.save().catch(error => console.error("Filesystem save failed after TOUCH:", error));
+    win.setText("Created file " + target.resolvedPath);
+}
+
+function writeCommand(win, rawInput) {
+    const match = rawInput.match(/^write\s+(?:"([^"]+)"|(\S+))\s+([\s\S]+)$/i);
+    if (!match) {
+        win.setText('WRITE [path] [text] - Replace a file\\'s contents. Enclose text in quotes if desired.');
+        return;
+    }
+
+    const path = match[1] || match[2];
+    let content = match[3].trim();
+    if (content.length >= 2 && content.startsWith('"') && content.endsWith('"')) {
+        content = content.slice(1, -1);
+    }
+
+    const fs = win.node.fileSystem;
+    const userID = player.authAccountIndex;
+    const target = getFileCommandTarget(fs, path, userID);
+    if (target.error) {
+        win.setText(target.error);
+        return;
+    }
+
+    const file = target.folder.files[target.filename];
+    if (!file) {
+        win.setText("File not found. Use TOUCH first.");
+        return;
+    }
+    if (!fs.hasPermission(file, userID, "write") ||
+        (userID !== 0 && file.attributes.readOnly)) {
+        win.setText("Access denied: file is not writable.");
+        return;
+    }
+
+    const result = fs.writeFile(target.resolvedPath, content, userID);
+    if (result !== "File updated") {
+        win.setText(String(result));
+        return;
+    }
+
+    fs.save().catch(error => console.error("Filesystem save failed after WRITE:", error));
+    win.setText("File updated: " + target.resolvedPath);
+}
+
+function deleteFileCommand(win, command) {
+    if (command.length !== 2) {
+        win.setText("DEL [path] - Delete a file. Directories cannot be deleted with DEL.");
+        return;
+    }
+
+    const fs = win.node.fileSystem;
+    const userID = player.authAccountIndex;
+    const target = getFileCommandTarget(fs, command[1], userID);
+    if (target.error) {
+        win.setText(target.error);
+        return;
+    }
+
+    const file = target.folder.files[target.filename];
+    if (!file) {
+        win.setText("File not found.");
+        return;
+    }
+    if (!fs.hasPermission(file, userID, "delete") ||
+        (userID !== 0 && file.attributes.readOnly)) {
+        win.setText("Access denied: file cannot be deleted.");
+        return;
+    }
+
+    const result = fs.deleteFile(target.resolvedPath, userID);
+    if (result !== true) {
+        win.setText(result === false ? "File not found." : String(result));
+        return;
+    }
+
+    fs.save().catch(error => console.error("Filesystem save failed after DEL:", error));
+    win.setText("Deleted file " + target.resolvedPath);
 }
 
 function readCommand(win, command) {
