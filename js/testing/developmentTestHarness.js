@@ -36,6 +36,120 @@ function showDevelopmentTestCredentials() {
     );
 }
 
+async function verifyWorldInitializationFailurePropagation() {
+    const originals = {
+        locations, nodes, emailProviders, map, cast,
+        createFS, loadMap, createAllEmails, h2kFetchJson, fsDNS, populateEmailServers,
+        drawFSProgress, formatBytes, getRetaliationOptions,
+        installDevelopmentTestBridge, aniRect, attachNode,
+        showDevelopmentTestCredentials, getWidth, getHeight,
+        h2kStartupMark, saveAllArrays
+    };
+    const captureFailure = async operation => {
+        try {
+            await operation();
+            return { rejected: false, message: null };
+        } catch (error) {
+            return { rejected: true, message: error?.message || String(error) };
+        }
+    };
+    const results = {};
+
+    const prepareMapScenario = () => {
+        locations = [{}];
+        emailProviders = ["qa-provider.invalid"];
+        nodes = Array.from({ length: 257 }, () => ({
+            fileSystem: {
+                async save() {},
+                getFolder() { return null; }
+            }
+        }));
+        map = [];
+        cast = [];
+        h2kFetchJson = async () => ({ features: [] });
+        loadMap = originals.loadMap;
+        createAllEmails = originals.createAllEmails;
+        aniRect = function () { this.admins = []; };
+        attachNode = () => {};
+        getWidth = () => 100;
+        getHeight = () => 100;
+        showDevelopmentTestCredentials = () => {};
+        fsDNS = () => {};
+        drawFSProgress = () => {};
+        h2kStartupMark = () => {};
+    };
+
+    try {
+        locations = [{}];
+        nodes = [{}];
+        let mapStarted = false;
+        createFS = async () => { throw new Error("QA filesystem generation failure"); };
+        loadMap = async () => { mapStarted = true; };
+        h2kStartupMark = () => {};
+        results.filesystemGeneration = await captureFailure(
+            () => createAllFS(),
+        );
+        results.filesystemGeneration.stoppedBeforeMapSetup = !mapStarted;
+
+        locations = [{}];
+        nodes = [{}];
+        createFS = async () => ({
+            existsOnDisk: false,
+            async save() { throw new Error("QA filesystem persistence failure"); }
+        });
+        results.filesystemPersistence = await captureFailure(
+            () => createAllFS(),
+        );
+
+        prepareMapScenario();
+        nodes[1].fileSystem.save = async () => { throw new Error("QA DNS filesystem save failure"); };
+        let emailPopulationStarted = false;
+        createAllEmails = async () => { emailPopulationStarted = true; };
+        results.dnsPersistence = await captureFailure(
+            () => loadMap(),
+        );
+        results.dnsPersistence.stoppedBeforeEmailPopulation = !emailPopulationStarted;
+
+        prepareMapScenario();
+        populateEmailServers = async () => { throw new Error("QA email population failure"); };
+        results.emailPopulation = await captureFailure(
+            () => loadMap(),
+        );
+
+        prepareMapScenario();
+        populateEmailServers = async () => {};
+        nodes[256].fileSystem.save = async () => { throw new Error("QA email provider save failure"); };
+        results.emailProviderPersistence = await captureFailure(
+            () => loadMap(),
+        );
+
+        return results;
+    } finally {
+        locations = originals.locations;
+        nodes = originals.nodes;
+        emailProviders = originals.emailProviders;
+        map = originals.map;
+        cast = originals.cast;
+        createFS = originals.createFS;
+        loadMap = originals.loadMap;
+        createAllEmails = originals.createAllEmails;
+        h2kFetchJson = originals.h2kFetchJson;
+        fsDNS = originals.fsDNS;
+        populateEmailServers = originals.populateEmailServers;
+        drawFSProgress = originals.drawFSProgress;
+        formatBytes = originals.formatBytes;
+        getRetaliationOptions = originals.getRetaliationOptions;
+        installDevelopmentTestBridge = originals.installDevelopmentTestBridge;
+        aniRect = originals.aniRect;
+        attachNode = originals.attachNode;
+        showDevelopmentTestCredentials = originals.showDevelopmentTestCredentials;
+        getWidth = originals.getWidth;
+        getHeight = originals.getHeight;
+        h2kStartupMark = originals.h2kStartupMark;
+        saveAllArrays = originals.saveAllArrays;
+    }
+}
+
 function installDevelopmentTestBridge() {
     if (!H2K_TEST_MODE || !hasDevelopmentTestAccounts()) {
         if (H2K_TEST_MODE) console.warn("[Hacker2000 QA] Test mode requires a world initialized with ?testMode=1.");
@@ -160,6 +274,7 @@ function installDevelopmentTestBridge() {
             };
         },
         saveWorld: async () => await saveAllArrays(),
+        verifyWorldInitializationFailurePropagation,
         async createBruteResumeProbe() {
             const node = nodes[3];
             const account = node?.accounts?.[1];

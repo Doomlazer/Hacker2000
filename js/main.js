@@ -141,14 +141,19 @@ async function init() {
         //indexedDB.deleteDatabase("VirtualFileSystemDB");
         shuffle(emailProviders);
 
-        h2kFetchJson('data/locations.json', 'locations')
+        return h2kFetchJson('data/locations.json', 'locations')
             .then(data => data)
             .then(data => locations = data)
             .then(result => {
                 shuffle(locations);
-                loadPasswords();
+                return loadPasswords();
             })
-            .catch(error => console.error('Error loading locations JSON file', error));
+            .catch(error => {
+                h2kStartupMark("fresh-world-startup-failed", {
+                    message: error?.message || String(error)
+                });
+                console.error("Fresh-world initialization failed", error);
+            });
     }
 }
 

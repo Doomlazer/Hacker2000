@@ -2,34 +2,29 @@
 // Loaded as a classic script to preserve the existing shared-global runtime.
 
 function loadPasswords() {
-    h2kFetchJson('data/passwords.json', 'passwords')
+    return h2kFetchJson('data/passwords.json', 'passwords')
         .then(data => data)
         .then(data => passwords = data)
         .then(result => {
             shuffle(passwords);
-            loadCities();
-        })
-        .catch(error => {
-            console.error(error);
-            console.error(error.stack);
+            return loadCities();
         });
 }
 
 function loadCities() {
-    h2kFetchJson('data/cities.json', 'cities')
+    return h2kFetchJson('data/cities.json', 'cities')
         .then(data => data)
         .then(data => cities = data)
         .then(result => {
             //console.log(cities);
             shuffle(cities);
 
-            loadNodes();
-        })
-        .catch(error => console.error('Error loading cities JSON file', error));
+            return loadNodes();
+        });
 }
 
 function loadNodes() {
-    h2kFetchJson('data/nodes.json', 'nodes')
+    return h2kFetchJson('data/nodes.json', 'nodes')
         .then(data => data)
         .then(data => nodes = data)
         .then(result => {
@@ -89,16 +84,14 @@ function loadNodes() {
                 locationCount: locations.length,
                 preparationMs: Math.round(performance.now() - worldPreparationStartedAt)
             });
-            createAllFS();
-            
-        })
-        .catch(error => console.error('Error loading node JSON file', error));
+            return createAllFS();
+        });
 }
 
 async function loadMap() {
     const mapSetupStartedAt = performance.now();
     h2kStartupMark("map-setup-start");
-    h2kFetchJson('data/map.json', 'map')
+    return h2kFetchJson('data/map.json', 'map')
         .then(data => data)
         .then(data => map = data)
         .then(async result => {
@@ -125,7 +118,7 @@ async function loadMap() {
             if (!nodes[256].fileSystem.getFolder(`C:\\Email`)) {
                 console.log("creating all emails")
                 h2kStartupMark("email-population-start");
-                createAllEmails();
+                await createAllEmails();
                 await saveAllArrays();
             } else {
                 console.log("skipping email creation")
@@ -143,8 +136,7 @@ async function loadMap() {
             cast.push(browser);
             browser.open("./js/browser/test.html");*/
 
-        })
-        .catch(error => console.error('Error loading map JSON file', error));
+        });
 }
 
 async function createAllFS() {
@@ -214,7 +206,7 @@ async function createAllFS() {
     console.log('Approx used space:', formatBytes(quota.usage));
     const retaliation = getRetaliationOptions("United States");
     console.log(retaliation);
-    loadMap();
+    await loadMap();
 }
 
 async function createAllEmails() {
