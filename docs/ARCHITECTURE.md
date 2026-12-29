@@ -104,6 +104,21 @@ Use an opaque content ID rather than treating a filename, path, extension, or co
 - Deleting a filesystem or file must remove only its reference; shared content remains until the sweep proves it is unreferenced. `DELETEALL` continues to delete the whole local database and must drain/disable all new content and filesystem writes before requesting deletion.
 - Keep the current synchronous in-memory filesystem API where possible. Any async content resolution required by a referenced file must be designed explicitly; do not silently turn `readFile()` into a promise while existing callers expect a string. A compatibility/cache layer may hydrate content into the in-memory tree, but it must not reintroduce duplicate persisted payloads.
 
+
+#### Per-computer divergence and common-file semantics
+
+The common content repository is an immutable source of payloads, **not** a shared writable filesystem. A common file may initially be referenced by file entries on many computers, but each entry belongs to exactly one computer's filesystem and owns its own path/name, owner, permissions, attributes and other mutable metadata.
+
+- **Copy-on-write is scoped to one file entry on one computer.** When a player changes a file on computer A, create or reuse a new immutable content record and update only A's selected file entry to reference it. Never mutate the old common content record in place.
+- Every other computer that still references the old content ID must continue seeing the original bytes. Its file must not change merely because another computer changed a matching path or filename.
+- If multiple entries—even on the same computer—reference one content ID, editing one entry changes only that entry's reference. Do not assume hard-link semantics or propagate writes to other references.
+- A newly created copy may share the source content ID while retaining independently defined metadata. Subsequent edits to either entry diverge independently.
+- Deleting or renaming an entry changes only that computer's filesystem. It must not delete or rename the common content record or affect entries on other computers. Reclaim content only after a complete global reference scan proves it is unreferenced and it is not a protected canonical/common asset.
+- Tests must prove isolation across two computers after save/reload: both start on the same content ID; edit or append on one; verify the other still reads the original; verify both states survive reload. Also cover delete/rename isolation and two entries on one computer that share content.
+- A content ID identifies immutable payload bytes, not a filename, path, machine, owner or mutable file entry. Per-computer divergence is represented by changing the file entry's content reference, not by mutating a common record.
+
+This is a required correctness property, not merely a storage optimization. Any design that deduplicates payloads but allows a write through one reference to alter another computer's file is invalid.
+
 ### Versioning, migration, and recovery
 
 The existing save format is version 2. A new object store requires a database-version upgrade, but opening a version-3 database must not immediately rewrite every filesystem in one unbounded upgrade transaction. IndexedDB upgrade handlers should remain short and structural: create the new stores and migration metadata only. Perform data conversion after opening, in resumable bounded batches.
