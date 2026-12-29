@@ -115,7 +115,7 @@ Files in `js/browser/` implement a DOM parsing/layout/rendering experiment. Thei
 ## Architectural risks
 
 - Shared global namespace and script-order coupling make refactoring risky.
-- The persistence boundary has begun to be centralized; broader global-state and script-order coupling remain.
+- The persistence boundary has begun to be centralized, and world persistence orchestration has been separated from `main.js`; broader global-state and script-order coupling remain.
 - Large generated datasets and per-node filesystems may affect startup time, memory and IndexedDB quota.
 - Save/load stores serialized mutable state; schema changes need explicit migration planning.
 - Playwright browser regression tooling now exists under `tests/` and is run by `.github/workflows/browser-tests.yml`; it is QA-only and gated by temporary test mode. There is still no production build/bundling pipeline.
