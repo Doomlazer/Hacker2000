@@ -269,6 +269,86 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(credentials.local.username).toBe("qa-local");
     expect(credentials.remote.username).toBe("qa-remote");
 
+    progress("Checking authentication failure thresholds and successful credential state transitions");
+    const authenticationProbe = await page.evaluate(() => {
+        const originals = { player, nodes, attachNode, logSSHDisconnect };
+        const messages = [];
+        let savedDirectory = null;
+        try {
+            const remoteFilesystem = {
+                appendFile() {},
+                changeDirectory(path) { savedDirectory = path; }
+            };
+            const remoteNode = {
+                ip_address: "192.0.2.20",
+                accounts: [{ user: "qa-user", pwd: "qa-pass" }],
+                compromisedAccounts: [],
+                compromisedComputers: [],
+                lastAuthAccount: -1,
+                logFile: "C:\\System\\log.txt",
+                fileSystem: remoteFilesystem
+            };
+            const localNode = { ip_address: "192.0.2.10" };
+            player = {
+                askedForName: true,
+                askedForPwd: false,
+                nodeStack: [0, 1],
+                unactivated: false,
+                authAccountIndex: 0,
+                compromisedComputers: []
+            };
+            nodes = [localNode, remoteNode];
+            attachNode = () => {};
+            logSSHDisconnect = () => {};
+            const win = {
+                authTries: 0,
+                node: remoteNode,
+                setText(message) { messages.push(message); },
+                setProxyText() {}
+            };
+
+            handleAuthenticationInput(win, ["missing"]);
+            handleAuthenticationInput(win, ["missing"]);
+            handleAuthenticationInput(win, ["missing"]);
+            const usernameDisconnect = !player.askedForName &&
+                player.nodeStack.length === 1 && win.authTries === 0 &&
+                messages[messages.length - 1].includes("Disconnected");
+
+            player.nodeStack = [0, 1];
+            player.askedForName = false;
+            player.askedForPwd = true;
+            win.authTries = 0;
+            handleAuthenticationInput(win, ["bad"]);
+            handleAuthenticationInput(win, ["bad"]);
+            handleAuthenticationInput(win, ["bad"]);
+            const passwordDisconnect = !player.askedForPwd &&
+                player.nodeStack.length === 1 && win.authTries === 0 &&
+                messages[messages.length - 1].includes("Disconnected");
+
+            player.nodeStack = [0, 1];
+            player.askedForName = false;
+            player.askedForPwd = true;
+            player.authAccountIndex = 0;
+            win.authTries = 0;
+            handleAuthenticationInput(win, ["qa-pass"]);
+            const successfulLogin = !player.askedForPwd &&
+                remoteNode.compromisedAccounts.includes(0) &&
+                player.compromisedComputers.includes(remoteNode.ip_address) &&
+                remoteNode.lastAuthAccount === 0 && savedDirectory === "\\";
+            return { usernameDisconnect, passwordDisconnect, successfulLogin };
+        } finally {
+            player = originals.player;
+            nodes = originals.nodes;
+            attachNode = originals.attachNode;
+            logSSHDisconnect = originals.logSSHDisconnect;
+        }
+    });
+    expect(authenticationProbe).toEqual({
+        usernameDisconnect: true,
+        passwordDisconnect: true,
+        successfulLogin: true
+    });
+
     progress("Authenticating to local computer");
     const localLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(0));
     expect(localLogin.authenticated).toBe(true);
