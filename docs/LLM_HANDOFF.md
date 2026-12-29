@@ -136,3 +136,12 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **Boundary:** this test invokes the awaited `saveAllArrays()` path directly. It does not change or prove the behavior of `commandHandler()`'s fire-and-forget call, and it does not cover a transaction failing after earlier records in a multi-record save have already committed. No schema or runtime save orchestration change was made.
 - **Still open:** player transient window-reference arrays need focused lifecycle verification; the manual fresh-world/resume smoke test remains pending; active nuclear-event persistence is not exercised unless a test world already contains an event.
 - **Verification:** new Actions run is triggered by this commit. Per owner instruction, report the run link and do not poll or wait for completion.
+
+
+## Latest startup regression fix — intro dismissal keypress
+
+- On a fresh game, dismissing the intro could also pass the same keypress to the focused terminal. If that key was Enter, the terminal received an empty command and displayed `SYNTAX ERROR: No command` instead of leaving the initial `mal-90` text visible.
+- Fixed in `js/control.js`: `doKeyDown()` now clears `player.intro` and returns immediately while the intro is active, consuming the dismissal key.
+- Narrow input-routing fix only; no parser or startup changes.
+- Manual confirmation still needed: launch fresh, dismiss intro, verify the `mal-90` startup text remains visible and the terminal does not show the empty-command syntax error.
+- Browser regression workflow was triggered by the change. Per owner instruction, do not poll; wait for the owner to report its result.
