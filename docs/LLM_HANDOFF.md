@@ -8,10 +8,10 @@
 - **Latest verified full regression:** Actions [#256](https://github.com/Doomlazer/Hacker2000/actions/runs/52486223570), successful on self-hosted `win11-arm-h2k`; Playwright job completed successfully for PR #7 code head `eaf8a61e8b370659f288d841f0e7597e8cde1524`.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary (Actions #250 passed); PR #7 world persistence orchestration extraction (Actions #256 passed).
 - **Current work branch:** `refactor/separate-world-initialization`
-- **Current work HEAD:** `e2d9a9ce6d6d73cb4120309051818056392f7093`
+- **Implementation code HEAD:** `e2d9a9ce6d6d73cb4120309051818056392f7093` (subsequent commits update project documentation).
 - **Current work:** extract fresh-world data loading/generation, map setup, filesystem/email population into `js/world/worldInitialization.js`; extract temporary QA account setup and `window.__H2K_TEST__` bridge into `js/testing/developmentTestHarness.js`. `main.js` retains global runtime state, startup entry, and frame loop. `index.html` loads both modules as classic scripts after their dependencies.
 - **Verification status:** IMPLEMENTED — NOT YET AUTOMATED-VERIFIED. Source boundary and script order were inspected. Full Playwright regression is required once for this coherent code batch; do not claim runtime behavior verified until Actions completes.
-- **Next:** finish source/diff review, update docs in this branch, open one PR, start the full browser regression on `win11-arm-h2k`, report the run URL and stop polling.
+- **Pull request:** [#8 — Separate world initialization and development QA harness](https://github.com/Doomlazer/Hacker2000/pull/8), OPEN. The full browser regression is expected from the PR event on `win11-arm-h2k`; its run was not yet visible in the first workflow lookup. Do not repeatedly poll. When the owner reports completion, inspect the run once and update verification status.
 
 ## M1 disposition
 
