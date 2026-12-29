@@ -20,7 +20,12 @@ function generateGiberish(length) {
         str += source.slice(r, r + getRandInt(5));
     }
 
-    return str;
+    // Keep the original generation loop and random-number consumption so
+    // world generation remains deterministic relative to the existing flow.
+    const requestedLength = Number.isFinite(length)
+        ? Math.max(0, Math.floor(length))
+        : str.length;
+    return str.slice(0, requestedLength);
 }
 
 async function createFS(n) {
