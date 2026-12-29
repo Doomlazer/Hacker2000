@@ -19,6 +19,14 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - Existing E2E checks verify selected diagnostic boundaries, not a player-visible explanation or recovery action.
 - A minimal startup error state could identify the failed phase, show a safe message and retry/reload guidance, and preserve saved data. Because this changes the startup UI, defer implementation until the owner chooses the presentation/behavior.
 
+
+### MAL local execution semantics — owner decision
+
+- **Status:** SOURCE-AUDITED; implementation is incomplete and the intended command scope needs owner direction before code changes.
+- `malCommand()` calls `commandHandler(win, true)`. The `mal` flag checks the local Mal90 `C:\\System\\bin` list, but it does not switch `win.node`, the active filesystem, or the effective account to the local computer.
+- Filesystem handlers such as `PWD`, `LS`, `TOUCH`, `WRITE`, and `DEL` therefore continue using the terminal's attached remote node/account. The previous manual claim that MAL fully executes locally was inaccurate; the manual and references now mark it experimental and describe the limitation.
+- A correct local execution context would need defined behavior for commands that manipulate SSH hops, authentication, or global UI. Do not silently change those gameplay semantics; obtain owner direction before implementation.
+
 ### Broader project accuracy review
 
 - **Status:** IN PROGRESS — source/documentation and design-intent alignment.
