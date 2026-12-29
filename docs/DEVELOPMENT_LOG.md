@@ -781,3 +781,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - Existing fresh-world Playwright coverage already checks generated account metadata across locations, representative filesystem layout, provider/DNS mappings, DNS filesystems, mailbox samples, the special node, and filesystem persistence keys/counts after DELETEALL.
 - **Coverage gaps:** no explicit assertion of both dataset counts and their asymmetry; no asserted startup phase-order contract; no injected failure coverage at fresh-world filesystem, DNS-save or email-population phase boundaries.
 - **Next:** extend the existing fresh-world QA probe/test (do not add another costly boot) for count/index invariants and startup async error propagation, then consider a narrowly scoped behavior-preserving orchestration change.
+
+
+## 2026-12-29 — PR #28 world-initialization contracts — VERIFIED / MERGED
+
+- **PR:** [#28 — Lock world initialization contracts](https://github.com/Doomlazer/Hacker2000/pull/28), squash-merged as `71085702157a3a33f1e8e1d64b50027665cfd813`.
+- **Tested head:** `34d8d016f9b41f3c6fee51989c4fb895064d6e61`.
+- Extended the existing fresh-world QA probe with `nodeCount`; extended the existing Playwright boot to assert 10,000 nodes, 9,986 locations, their 14-record difference, and the ordered startup phase markers through the first game frame.
+- **Verification:** **AUTOMATED-VERIFIED.** Full Playwright browser regression passed on the registered self-hosted Windows x64 runner in [Actions run #336](https://github.com/Doomlazer/Hacker2000/actions/runs/52579472483); the Playwright job and every reported step succeeded.
+- Reused the existing expensive fresh-world boot; no second generation was added. Test-only changes: no production runtime/gameplay/visual/persistence-schema/generated-content changes.
+- **Remaining:** startup-phase failure injection and async error propagation are not covered. The detached-promise concern remains a source-audited risk, not a confirmed runtime defect. Next, design narrow tests for filesystem generation/save, DNS save and email population/provider-save failure boundaries before considering a minimal orchestration correction.
