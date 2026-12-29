@@ -50,7 +50,7 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `CLEAR` | Clear terminal output |
 | `DATE` / `CLOCK` | Show date / open clock |
 | `FULLSCREEN` | Toggle fullscreen |
-| `EXIT` | Close current remote connection |
+| `EXIT` | Unwind one remote SSH hop and restore the preceding account; if already local, close the terminal window |
 | `ULIST` | List accounts on current computer |
 | `REG` | Show registration information |
 | `SPEAK [path]` | Toggle speech or read a text file aloud |
