@@ -1,3 +1,15 @@
+# Current pickup — DELETEALL brute-checkpoint cleanup (2026-12-29)
+
+- **User-reported regression:** starting a new game, creating two brute-force windows, then refreshing restored two windows from the prior game.
+- **Source-audited cause:** brute-force checkpoints are stored in the standalone `bruteJobs` arrays-store key. `DELETEALL` requested whole-database deletion, but the live animation loop could continue queuing checkpoint writes while deletion was in flight; a later write could recreate the database/key. Fresh-world startup also had no explicit orphan-key cleanup.
+- **Fix/test code:** `8c02b1d` disables brute checkpoint writes, clears live brute jobs, and drains any queued checkpoint before `DELETEALL` requests database deletion. Fresh-world startup explicitly deletes any orphaned `bruteJobs` key. Regression commit: `e0a7395`.
+- **Status:** IMPLEMENTED — UNVERIFIED. Actions run [#236](https://github.com/Doomlazer/Hacker2000/actions/runs/52478433587) was pending when recorded. Per owner instruction, do not poll; wait for owner to report completion.
+- **Regression scenario:** create at least two active brute jobs, invoke the real terminal `DELETEALL` command, refresh into a fresh world, and assert zero restored windows and no `bruteJobs` record.
+- **Scope:** preserves the existing one-second brute checkpoint cadence and saved-world resume behavior. Does not change IndexedDB schema/version/object stores.
+- **Branch:** `maintenance/m1-test-harness`; PR #1 remains open and unmerged; `main` untouched. No merge without explicit owner approval.
+
+---
+
 # Current pickup — M1 acceptance review (2026-12-28)
 
 - **Branch:** `maintenance/m1-test-harness`; latest docs commit follows the verified code/test HEAD `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`.
