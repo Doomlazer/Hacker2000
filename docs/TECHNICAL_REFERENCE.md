@@ -64,7 +64,7 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `DNSLOOKUP [domain]` | Resolve a domain using simulated DNS |
 | `SSH [IP]` / `SSH [USER@IP]` | Connect to simulated remote computer |
 | `SSH-KEYGEN` | Generate a virtual filesystem-backed simulated key pair for the active account |
-| `SSH-COPY-ID [USER@IP]` | Password-authenticate to the target account and install the public key in its `authorized_keys` file |
+| `SSH-COPY-ID [USER@IP]` | Password-authenticate once, install the public key in the target account's `authorized_keys`, then disconnect back to the source computer |
 | `MAL [COMMAND]` | Run a command locally while connected remotely |
 | `DIAL [number]` | Place a simulated phone call |
 | `HANGUP` | End simulated phone call |
