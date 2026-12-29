@@ -123,8 +123,15 @@ async function init() {
     h2kStartupMark("indexeddb-world-check-complete", { hasSavedWorld });
     if (hasSavedWorld) {
         h2kStartupMark("resume-load-start");
-        await loadAllArrays();
-        h2kStartupMark("resume-load-complete");
+        try {
+            await loadAllArrays();
+            h2kStartupMark("resume-load-complete");
+        } catch (error) {
+            h2kStartupMark("resume-startup-failed", {
+                message: error?.message || String(error)
+            });
+            console.error("Saved-world resume failed", error);
+        }
     } else {
         h2kStartupMark("fresh-world-start");
         // A fresh world must never inherit standalone brute-force checkpoints
