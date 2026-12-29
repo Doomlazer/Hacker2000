@@ -209,7 +209,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const terminal = cast[0];
         terminal.inputStr = marker;
         await terminal.keyHandler({ key: "Enter" });
-        return bruteProbe;
+        const persistedCheckpoint = await window.__H2K_TEST__.checkpointBruteResumeProbe();
+        return { ...bruteProbe, ...persistedCheckpoint };
     }, terminalResumeMarker);
 
     progress("Capturing player, map, DNS, and nuclear state after QA actions");
