@@ -271,6 +271,14 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(arraySaveFailureResult.errorMessage).toBe("H2K injected array-storage open failure");
     expect(arraySaveFailureResult.recovered).toBe(true);
 
+    progress("Verifying command-triggered background save failures are reported and recover");
+    const commandSaveFailureResult = await page.evaluate(
+        () => window.__H2K_TEST__.verifyCommandSaveFailureHandling()
+    );
+    expect(commandSaveFailureResult.reported).toBe(true);
+    expect(commandSaveFailureResult.message).toBe("H2K injected command-save failure");
+    expect(commandSaveFailureResult.recovered).toBe(true);
+
     progress("Verifying the email persistence probe deletion survived reload");
     const emailAfterDeletion = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
     expect(emailAfterDeletion.inboxFiles).toEqual(emailBefore.inboxFiles);
