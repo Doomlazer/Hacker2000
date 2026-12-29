@@ -27,6 +27,16 @@ test("temporary local and remote QA accounts authenticate and survive reload", a
     expect(remoteLogin.authenticated).toBe(true);
     expect(remoteLogin.accountIndex).toBe(1);
 
+    const localProbe = await page.evaluate(
+        () => window.__H2K_TEST__.writeFilesystemProbe(0)
+    );
+    expect(localProbe.expectedContent).toContain("node 0");
+
+    const remoteProbe = await page.evaluate(
+        () => window.__H2K_TEST__.writeFilesystemProbe(3)
+    );
+    expect(remoteProbe.expectedContent).toContain("node 3");
+
     await page.evaluate(() => window.__H2K_TEST__.saveWorld());
     await page.reload();
     await page.waitForFunction(
@@ -34,6 +44,16 @@ test("temporary local and remote QA accounts authenticate and survive reload", a
         null,
         { timeout: 280000 }
     );
+
+    const localContentAfterReload = await page.evaluate(
+        () => window.__H2K_TEST__.readFilesystemProbe(0)
+    );
+    expect(localContentAfterReload).toBe(localProbe.expectedContent);
+
+    const remoteContentAfterReload = await page.evaluate(
+        () => window.__H2K_TEST__.readFilesystemProbe(3)
+    );
+    expect(remoteContentAfterReload).toBe(remoteProbe.expectedContent);
 
     const afterReload = await page.evaluate(
         () => window.__H2K_TEST__.authenticate(3)
