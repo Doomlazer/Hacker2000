@@ -1,5 +1,11 @@
 ## 2026-12-29 — isolated shared-content read and hydration primitives
 
+**Status: IMPLEMENTED — AUTOMATED-VERIFIED.** Added `H2KContentRepository.validateRecord()`, callback-based `readPrepared()` and `hydrateEntry()`. Validation checks record version, content identity, encoding, payload type, byte length and digest-metadata consistency. Missing or malformed references fail explicitly. Hydration preserves local entry metadata and clones binary payloads so one runtime entry cannot mutate the stored payload or another entry's content.
+
+Added focused E2E coverage for UTF-8/binary round trips, multiple entries hydrating independently from one immutable record, binary mutation isolation, missing references, unsupported record versions and byte-length mismatch. Full Playwright browser regression passed in GitHub Actions [run #495](https://github.com/Doomlazer/Hacker2000/actions/runs/52635545340), on PR head `a6ac95cfe05afc46276ea55d6a3b7b3198ef1493`. PR [#53](https://github.com/Doomlazer/Hacker2000/pull/53) merged as `0471cb0440789a503449461c0476a57913e1102f`. This remains isolated: no production object store, database version, filesystem serialization, save/load integration or migration changed.
+
+## 2026-12-29 — isolated shared-content read and hydration primitives
+
 **Status: IMPLEMENTED — AUTOMATED VERIFICATION PENDING.** On branch `feature/shared-content-read-hydration`, extended `H2KContentRepository` with record validation, callback-based IndexedDB lookup and runtime file-entry hydration. Validation checks record version, content identity, encoding, payload type, byte length and digest-metadata consistency. Missing or malformed records reject explicitly. Hydration preserves local entry metadata and clones binary payloads so one runtime entry cannot mutate the stored payload or another entry's content.
 
 Added focused E2E coverage for UTF-8/binary round trips, multiple entries hydrating independently from one immutable record, binary mutation isolation, missing references, unsupported record versions and byte-length mismatch. This remains isolated: no production object store, database version, filesystem serialization, save/load integration or migration change. Full browser verification is pending the PR Actions run.
