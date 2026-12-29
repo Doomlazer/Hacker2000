@@ -905,7 +905,7 @@ function handleMailButton(win, button) {
                     win.mailSelected = null;
                 }
                 //console.log("win.inbox ", win.inbox)
-                win.fs.save();
+                handleBackgroundPersistence(win.fs.save(), "Email deletion save");
             }
             break;
 
