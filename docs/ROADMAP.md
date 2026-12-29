@@ -305,3 +305,11 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 ## 2026-12-29 maintenance closeout — PR #27
 
 **VERIFIED / MERGED:** Removed four obsolete inert JSON script tags while retaining the existing explicit dataset-fetch path. Corrected the browser-test runner selector to the registered self-hosted Windows x64 labels. Full Playwright regression passed in [Actions #332](https://github.com/Doomlazer/Hacker2000/actions/runs/52577369096); merged as `32cc968b2b582c1ed28426e2ac41a182afb7a0cb`. No gameplay, visual or persistence changes. The next source-audit target remains `js/world/worldInitialization.js` orchestration.
+
+
+## World-initialization orchestration — source-audited (2026-12-29)
+
+- **OBSERVED / SOURCE-AUDITED:** `js/world/worldInitialization.js` owns dataset loading, node preparation, 50-item filesystem generation/save batches, map/DNS setup and email population. The generation algorithms are already extracted to `computerGeneration.js`; no duplicate extraction is needed.
+- **Risk to investigate:** several async phases are started without being returned/awaited by their caller, leaving filesystem-generation and email-population failures outside a consistent startup error boundary. This is not yet a confirmed runtime defect.
+- **Compatibility constraints:** preserve the 9,986-location / 10,000-node distinction, index alignment, phase order, random-call consumption, batch size/concurrency, filesystem contents and persistence formats.
+- **Next test task:** extend the existing fresh-world QA probe and Playwright scenario to assert both dataset counts/index boundaries and exercise startup phase failure propagation. Reuse the existing fresh-world boot; do not add another expensive boot. No implementation refactor is authorized by this source audit alone.
