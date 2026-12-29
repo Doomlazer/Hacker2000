@@ -208,3 +208,21 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **Performance evidence:** headless Playwright measured about 92.5 seconds fresh-world initialization and 9.1–9.6 seconds for resume. Owner-reported measurements are about 7 seconds locally and under 10 seconds in Edge on the runner. These are differing environments; do not infer a game performance defect or optimize from headless timing alone.
 - **Release cleanup gate — DEFERRED:** remove temporary QA accounts/credentials, ?testMode=1, window.__H2K_TEST__, and temporary test scaffolding before release or before player registration implementation, but not before the agreed human validation.
 - **Next action:** wait for the owner to report the latest Actions run complete; then inspect its result. If it passes, summarize M1 verification gaps and obtain explicit merge authorization. Do not poll Actions or merge autonomously.
+
+
+## M1 global array-save atomicity — IMPLEMENTED, UNVERIFIED
+
+- `ArrayStorage.saveMany(entries)` serializes all values before opening IndexedDB and writes the named records in one `arrays`-store readwrite transaction.
+- `saveAllArrays()` now builds its full world snapshot and submits the ten existing keys together: map, locations, passwords, cities, nodes, emailProviders, DNSServers, DNSKeys, gUsers and nukes.
+- Existing database name/version, object stores, keys and JSON record formats are unchanged.
+- The Playwright QA bridge injects an abort after the second queued put, then checks that neither record changed; the test removes its temporary probe keys afterward.
+- **Status:** IMPLEMENTED — UNVERIFIED until a successful Actions run tests this revision.
+- **Boundary:** atomicity applies to the named records within the `arrays` object store only. Per-computer filesystem records remain separate transactions in the `filesystems` store; there is no cross-store/world-plus-filesystem transaction.
+- **Potential concurrency note:** IndexedDB serializes readwrite transactions on the same object store. The new batch reduces interleaving between global snapshots compared with the previous ten independent writes.
+
+## Player window-reference reload audit — OBSERVED / SOURCE-AUDITED
+
+- `loadAllArrays()` restores `player` from `gUsers[0]`, recreates the main terminal, and explicitly resets `player.proxyWindow = []` and `player.mailWindow = 0`.
+- Other serialized fields include `readerWindow`, `cardWindow`, `bruteWindow`, `audioPlayer`, and a dynamically assigned `minesweeperWindow`.
+- Their semantics differ: reader/card/audio fields primarily reference UI windows; `bruteWindow` is also used by `doBrute()` every frame; Minesweeper's window object contains board state. Clearing them indiscriminately could discard active work/game state; leaving plain deserialized objects may retain stale references to windows that are not reattached to `cast`.
+- **No runtime defect is confirmed and no code change has been made for these fields.** This remains an M1 lifecycle verification gap requiring explicit expected reload behavior and focused tests before normalization.
