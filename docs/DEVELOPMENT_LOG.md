@@ -246,3 +246,15 @@
 - `DECK LOCK` only toggles its current state; it does not accept `ON` or `OFF` arguments. The in-game manual no longer implies an idempotent `DECK LOCK ON` syntax.
 - `DIAL` requires a phone number; the in-game manual now uses `DIAL PHONENUMBER` rather than bracketed placeholder syntax.
 - E2E verifies the in-game manual's EXIT wording in Actions [run #474](https://github.com/Doomlazer/Hacker2000/actions/runs/52621528850), and the EXIT, DECK LOCK, DIAL, and MAL manual descriptions in [run #476](https://github.com/Doomlazer/Hacker2000/actions/runs/52621859755).
+
+
+## Shared file-content architecture source audit (2026-12-29)
+
+- **Status:** **SOURCE-AUDITED / ARCHITECTURE DIRECTION ACCEPTED; NO RUNTIME CHANGE.**
+- Confirmed that each `FileSystem` owns a tree whose file objects embed `String(content)`. The complete root is structured-cloned and stored in the per-node `filesystems` IndexedDB record. The current model therefore serializes repeated payloads per filesystem and has no shared content-addressed repository. No quantitative duplication ratio or savings estimate has been measured.
+- File format is currently filename-extension metadata plus string content. There is no audited magic-number/type registry or format-aware reader; `READ` opens the generic reader. Current size uses JavaScript string length rather than byte length.
+- Generated command files use `generateGiberish()` placeholder content. `commandHandler()` checks the names in the active bin-directory listing and dispatches to hard-coded JavaScript handlers; it does not validate bytecode or trusted executable identity. This means filename presence currently acts as the gate, which does not satisfy the owner's new requirement that arbitrary lookalike files cannot become executable.
+- No general `CP`/`COPY` or `SCP` dispatch was found in the active terminal command handler. Do not describe either as implemented.
+- Architecture direction: shared immutable content records with per-computer filesystem references; copy-on-write edits; independent per-computer metadata/permissions; format registry with magic/header identification and safe format-specific inspectors; trusted canonical command identity mapped to internal handlers; player-inspectable simulated command bytecode that does not claim to encode the JavaScript implementation. Copying remains allowed but never installs/authorizes a command.
+- SCP is staged after repository and ordinary copy primitives and must preserve simulated SSH authentication and chained SSH. Email attachments/downloads are explicitly deferred. On-demand filesystem generation remains a separate future goal.
+- **Next:** measure duplicate payload distribution on representative generated/saved worlds; define content record schema, binary encoding, magic namespace, executable trust, garbage collection and migration/rollback strategy. No IndexedDB schema or save format was changed in this audit.

@@ -21,3 +21,37 @@
 - **Regression checks:** the E2E test checks 10,000 attached filesystems, 9,986 stored records, 14 empty nodes, and non-contiguous/out-of-order IDs `[3, 0, 9999]`. Each real reload must restore all 10,000 filesystems in under 3,000 ms on the dedicated headed-Edge runner.
 - **Measured result:** before the batch change, headed-Edge runs #383 restored in 3,608/3,704 ms. A/B run #387 measured the production batch path at 796/898 ms. After the fix, runs #388/#389 measured 816/801 ms and 808/797 ms respectively.
 - See [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for the historical pre-Edge 9.2-second measurement, A/B details, and the distinction between that old ARM64/Chromium environment and current headed Edge.
+
+
+## Shared file-content architecture — source audit and accepted direction (2026-12-29)
+
+**Status:** SOURCE-AUDITED; target direction ACCEPTED FOR ARCHITECTURE DESIGN. No runtime implementation or save-format migration has been made.
+
+### Current implementation
+
+- Each computer owns an independent in-memory `FileSystem` tree. A file object stores `name`, `owner`, filename-derived `extension`, `size`, a complete string-valued `content`, attributes and permissions.
+- `FileSystem.save()` snapshots the entire root tree with `structuredClone({ root: this.root })` and stores that snapshot under the computer's node ID in the existing IndexedDB `filesystems` object store. Repeated content in different computers is therefore serialized repeatedly; there is no shared content-addressed store or cross-filesystem deduplication layer.
+- `createFile()`, `writeFile()` and `appendFile()` operate directly on the file object's string content. The current file model is text-oriented; it has no general binary-byte representation or registered format/magic-number parser. Extension is derived from the filename and is not a reliable content-type identity.
+- `READ` passes file content to the generic reader window. It does not select an inspector based on a file header or format registry.
+- Computer generation creates command-path files under `C:\\System\\bin` with generated gibberish strings. These are placeholder representations, not faithful bytecode for the actual JavaScript command implementations.
+- `commandHandler()` currently checks the names listed in the active filesystem's `C:\\System\\bin` directory and dispatches matching names to hard-coded JavaScript handlers. The file contents are not verified as a trusted executable identity. Thus a same-named file placed in that directory can currently satisfy the name check; this does not meet the owner's newly stated execution-authorization requirement.
+- The `MAL` path selects the local computer's bin listing, while many handlers continue to use the terminal's attached node/account. Command availability is now owner-decided to be limited by commands installed on the player's terminal; MAL context semantics remain a separate source-level behavior to reconcile without expanding command availability.
+- The active filesystem command set has `TOUCH`, `WRITE`, `DEL`, `READ`, `CD`, `LS` and `PWD`; no general `CP`/`COPY` or `SCP` command is currently dispatched. Copying and transferring files are planned capabilities, not existing verified behavior.
+
+### Accepted design direction
+
+Use one shared content repository **inside the local game save** for unique file payloads, while retaining independent per-computer filesystem entries. A filesystem entry should reference immutable content rather than embed a repeated payload, and carry computer-specific name/path, ownership, permissions, attributes and timestamps. Editing should create or reference a new content version (copy-on-write), not mutate every entry that happens to reference the old content. Content deduplication may use stable IDs and/or content hashes; the exact identity and collision-handling scheme remains to be designed.
+
+Introduce a file-format registry. Format identification should use a defined header/magic sequence where appropriate, not trust filename extension alone. Each recognized format can supply a safe inspection strategy: readable text, structured configuration, generic binary/hex, or simulated executable/bytecode. Unknown or malformed files must still have a safe generic inspection path. Format identification is distinct from executable authorization.
+
+Commands are a special executable category. Their visible file bytes/bytecode are a simulated inspectable representation, not a claim to encode the JavaScript function faithfully. A trusted canonical command definition/registry must map an authorized executable identity to the internal handler. Player-created or copied lookalike files must never acquire that identity merely by filename, extension, header or location. Copying remains permitted; copying alone does not install or authorize a command. Command availability remains bounded by the player's terminal-installed command set, including while connected remotely. Bytecode inspection should expose the simulated header and representation and provide a way to verify it against the canonical command definition.
+
+The repository is a local storage optimization and content model, not a shared writable filesystem and not a real network service. Sharing one immutable payload must not share file permissions or path state across computers.
+
+### Design constraints and unresolved engineering details
+
+- Preserve existing save data and player-visible behavior through a staged, tested migration. Do not change `DB_VERSION`, existing store shapes or save paths until a migration plan and rollback/recovery tests exist.
+- Audit actual payload duplication and estimate storage savings before choosing eager migration versus lazy migration. No quantitative duplication benchmark has yet been run; the source audit establishes repeated per-filesystem payload serialization, not the percentage of bytes that can be deduplicated.
+- Define binary representation, magic-number namespace/versioning, text encoding, file-size semantics, missing/corrupt content handling, reference cleanup/garbage collection, transactional consistency, and quota/error behavior.
+- Keep player-created file types extensible without allowing arbitrary content to register executable handlers.
+- Design SCP only after the shared-content and filesystem-copy primitives are defined. Preserve simulated SSH authentication, chained SSH routes and hop-by-hop `EXIT`; email attachments remain deferred.
