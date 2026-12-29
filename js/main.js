@@ -204,6 +204,8 @@ function installDevelopmentTestBridge() {
 
     window.__H2K_TEST__ = {
         credentials: structuredClone(H2K_TEST_ACCOUNTS),
+        isReady: () => !!cast[0] && !!nodes[3]?.accounts?.[1],
+        saveWorld: async () => await saveAllArrays(),
         authenticate(nodeId) {
             const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
                 .find(account => account.nodeId === nodeId);
