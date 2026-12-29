@@ -340,6 +340,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(repeatScanProbe.secondFound).toBe(false);
     expect(repeatScanProbe.finalQueueLength).toBe(1);
 
+    // Exercise the extracted classic-script handlers with isolated collaborators;
+    // restore all touched globals in the probe's finally block.
     progress("Checking extracted SSH and telephone command handlers");
     const networkCommandProbe = await page.evaluate(() => {
         const terminal = cast[0];
