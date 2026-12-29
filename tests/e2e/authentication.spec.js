@@ -1,7 +1,19 @@
 const { test, expect } = require("@playwright/test");
 
-test("world, filesystem, and email persistence survive reloads", async ({ page }) => {
+test("world, filesystem, and email persistence survive reloads", async ({ page }, testInfo) => {
     const testStartedAt = Date.now();
+    const browser = page.context().browser();
+    const testEnvironment = {
+        project: testInfo.project.name,
+        browserName: testInfo.project.use.browserName || "unknown",
+        browserVersion: browser?.version() || null,
+        browserChannel: process.env.H2K_BROWSER_CHANNEL || "playwright-default",
+        headless: process.env.H2K_HEADLESS !== "0",
+        runner: process.env.GITHUB_RUNNER_NAME || null,
+        os: process.env.OS || process.platform,
+        architecture: process.env.PROCESSOR_ARCHITECTURE || null
+    };
+    console.log("[H2K TEST ENVIRONMENT]", JSON.stringify(testEnvironment));
     const progress = message => {
         const elapsed = ((Date.now() - testStartedAt) / 1000).toFixed(1);
         console.log(`[H2K TEST +${elapsed}s] ${message}`);
@@ -46,7 +58,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                     }))
             };
         });
-        console.log(`[H2K STARTUP DIAGNOSTICS] ${label}: ${JSON.stringify(report)}`);
+        console.log(`[H2K STARTUP DIAGNOSTICS] ${label}: ${JSON.stringify({ environment: testEnvironment, ...report })}`);
     };
 
 
