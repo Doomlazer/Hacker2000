@@ -846,3 +846,14 @@ Historical entries remain chronological, but when a later investigation corrects
 The owner clarified that each SSH hop must be closable independently, returning the player to the preceding device, and the chain must be unwindable all the way to the player's machine. Source inspection confirms the existing implementation: `exitCommand()` in `computerCommands.js` pops one remote node from `player.nodeStack`, reattaches the terminal to the preceding node, refreshes proxy text and restores that node's last-authenticated account context. Repeating `EXIT` unwinds successive hops; local `EXIT` closes the terminal. `HANGUP` is for dialed phone calls and does not pop the SSH stack.
 
 **Status:** behavior source-audited; the explicit multi-hop regression remains pending. No runtime code changed in this clarification.
+
+
+## 2026-12-29 — Regression overlap review and chained SSH coverage
+
+- **Branch:** `test/chained-ssh-unwind-regression`; PR #33.
+- **Review finding:** M1 already covers local and remote filesystem create/write/delete persistence across real reloads. The remote QA helper uses the actual SSH/authentication path, then explicitly binds the target node's filesystem to the terminal before issuing filesystem commands. This verifies remote-node data persistence but does not independently verify production filesystem resolution inside `attachNode()`.
+- **Network test refinement:** replaced the standalone pre-populated SSH stack probe with a chained-session probe that calls the real `sshCommand()` twice, verifies the intermediate and third-node stack/active-node/authentication contexts, then calls `exitCommand()` at each level and checks restoration and local terminal closure. Network side effects are stubbed; this is handler-level integration, not a live external network test. Existing isolated SSH/DIAL/HANGUP probe remains because those commands have separate contracts.
+- **Redundancy removed:** removed separate DNS server/key assertions immediately following full world-state snapshot equality; the snapshot comparison already covers both fields.
+- **Efficiency decision:** preserve one expensive fresh-world browser boot and real reloads where persistence is the behavior under test. Keep subsystem ownership visible through named progress sections and QA helpers; do not create duplicate remote persistence boots or duplicate SSH setup probes.
+- **Verification:** prior Actions run #364 failed on the original stack-only test's disconnect-log expectation. The test was revised to exercise the actual SSH handler twice and to observe disconnects from the active terminal node. The corrected revision is **IMPLEMENTED — AWAITING AUTOMATED VERIFICATION**; no pass is claimed yet.
+- **Runtime impact:** test and documentation changes only; no game runtime, gameplay, visual, network, or persistence-schema changes.
