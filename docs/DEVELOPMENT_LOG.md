@@ -721,3 +721,12 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Compatibility:** gibberish generation retains the existing random-call sequence. No intended gameplay, UI, persistence-schema or world-generation behavior change.
 - **Regression coverage:** brute-job isolation, 150-to-100-line log cleanup, repeated SCAN deduplication, all-node discovery initialization, and generated output lengths/RNG call counts.
 - **Status:** AUTOMATED-VERIFIED and MERGED. This supersedes the preceding IMPLEMENTED — UNVERIFIED entry for this batch.
+
+## 2026-12-29 — Extract network session and telephone commands
+
+- **PR:** [#25 — Extract network session and telephone commands](https://github.com/Doomlazer/Hacker2000/pull/25).
+- **Branch:** `refactor/network-session-commands`, based on `main` at `e44593f2b73b5ff296972c8dfca06f173d1c9e91`.
+- **Implemented — UNVERIFIED:** moved `sshCommand()`, `hangupCommand()` and `dialCommand()` from `js/computer/computerCommands.js` into new `js/computer/networkCommands.js`; added its classic-script include in `index.html`. Existing global function names and dispatcher calls remain unchanged.
+- **Dependency boundary:** SSH logging remains in `logging.js`; proxy-window creation remains in `computerUtils.js`; DTMF/audio implementations remain in `audio.js`. No shared service or new abstraction was introduced.
+- **Regression added:** Playwright probes cover SSH connection-stack update, proxy setup, connection logging call and cached-account authentication; HANGUP audio trigger/output; DIAL phone-message selection, digit filtering and DTMF dispatch. Test stubs restore all replaced globals and terminal methods.
+- **Verification:** pending Actions [#52570085295](https://github.com/Doomlazer/Hacker2000/actions/runs/52570085295) on self-hosted `win11-arm-h2k`. Status remains IMPLEMENTED — UNVERIFIED; do not merge until the browser regression passes.
