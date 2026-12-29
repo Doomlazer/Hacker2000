@@ -186,3 +186,12 @@
 - **VERIFIED:** updated browser regression suite passed in GitHub Actions [run #415](https://github.com/Doomlazer/Hacker2000/actions/runs/52612134167), commit `9d4e93f00104fe04a09e427c381b76c698020d23`. The test covers the scale-5 MAP RESET behavior, deterministic SCAN discovery, service output, multi-record SCAN REG results and repeat-scan behavior.
 - The run includes the SCAN source and E2E test commits. Subsequent commits on this branch through the current documentation refresh change documentation only.
 - **Limit:** this verifies the implemented behavior in the automated browser suite; it is not a manual visual review.
+
+
+## 2026-12-29 — Unix-like SU and per-hop SSH session identity (owner-authorized)
+
+- **IMPLEMENTED — pending browser verification:** replaced `SU`'s terminal-window `admins` list mutation with `SU [username]` (default `root`). Root may switch without a password; non-root users must authenticate against the target account. Failed SU password challenges do not disconnect the SSH session or change the active identity.
+- Added `player.authAccountStack` and helpers to keep effective account identity aligned with the SSH hop stack. Successful SSH authentication sets the active account; `EXIT` and failed-login disconnects restore the preceding hop's identity. Legacy saves without the new stack are reconstructed from current node/account state.
+- SSH success logs now identify `password` versus `cached credentials`; SU switches are logged. Removed full-node `console.log` calls from SSH connection logging.
+- Added E2E coverage for root-to-user switching, non-root password challenge/failure/success, filesystem permission identity, per-hop account restoration, and auth-method log output. Verification is pending.
+- Public-key authentication is not yet implemented. The lightweight simulated keypair + authorized-keys design is recommended and tracked in ROADMAP.md; current cached-account auto-authentication must not be described as SSH key authentication.
