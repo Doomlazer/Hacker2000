@@ -783,7 +783,7 @@ function installDevelopmentTestBridge() {
 
             return { rejected: true, errorMessage: observedMessage, recovered };
         },
-        authenticate(nodeId) {
+        authenticate(nodeId, username = null) {
             const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
                 .find(account => account.nodeId === nodeId);
             if (!accountConfig) throw new Error(`No QA account configured for node ${nodeId}`);
@@ -792,7 +792,7 @@ function installDevelopmentTestBridge() {
             const node = nodes[nodeId];
             if (!win || !node) throw new Error("Game terminal or QA node is not ready.");
 
-            win.inputStr = `ssh ${node.ip_address}`;
+            win.inputStr = `ssh ${username ? username + "@" : ""}${node.ip_address}`;
             commandHandler(win);
             if (player.askedForName) {
                 win.inputStr = accountConfig.username;
