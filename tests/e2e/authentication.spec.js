@@ -284,10 +284,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     });
 
     const scanTarget = await page.evaluate(() => {
-        const index = nodes.findIndex(node =>
-            node.country === player.selCountry && !node.discovered && !node.nuked
+        const index = nodes.findIndex((node, nodeIndex) =>
+            node.country === player.selCountry &&
+            !node.discovered &&
+            !node.nuked &&
+            !!locations[nodeIndex]
         );
-        if (index < 0) throw new Error("No undiscovered scan target exists in the selected country.");
+        if (index < 0) throw new Error("No undiscovered scan target with registration data exists in the selected country.");
         return { index, ip: nodes[index].ip_address, street: nodes[index].street };
     });
     const scanResult = await page.evaluate(async targetIndex => {
