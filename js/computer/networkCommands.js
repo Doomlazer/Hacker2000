@@ -78,9 +78,10 @@ function sshKeygenCommand(win) {
         win.setText("ssh-keygen: key files already exist; remove them before generating a replacement");
         return;
     }
-    if (!fs.exists(paths.directory)) fs.createFolder(paths.directory, accountIndex, accountIndex);
+    let directoryResult = true;
+    if (!fs.exists(paths.directory)) directoryResult = fs.createFolder(paths.directory, accountIndex, accountIndex);
     if (!fs.exists(paths.directory)) {
-        win.setText("ssh-keygen: unable to create " + paths.directory);
+        win.setText("ssh-keygen: unable to create " + paths.directory + " (" + String(directoryResult) + ")");
         return;
     }
 
