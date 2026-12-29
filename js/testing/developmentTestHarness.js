@@ -273,6 +273,114 @@ function installDevelopmentTestBridge() {
                 }
             };
         },
+        profileFileContentDeduplication() {
+            const encoder = new TextEncoder();
+            const contents = new Map();
+            const extensionCounts = new Map();
+            let fileCount = 0;
+            let fileSystemCount = 0;
+            let totalUtf16CodeUnits = 0;
+            let totalUtf8Bytes = 0;
+            let commandFileCount = 0;
+            let commandUtf8Bytes = 0;
+            const commandPayloads = new Map();
+            let emptyContentFileCount = 0;
+
+            for (const node of nodes) {
+                const fs = node?.fileSystem;
+                if (!fs?.root) continue;
+                fileSystemCount++;
+
+                const visit = folder => {
+                    for (const file of Object.values(folder.files || {})) {
+                        if (!file || file.type !== "file") continue;
+                        const content = typeof file.content === "string" ? file.content : String(file.content ?? "");
+                        const bytes = encoder.encode(content).byteLength;
+                        fileCount++;
+                        totalUtf16CodeUnits += content.length;
+                        totalUtf8Bytes += bytes;
+                        if (content.length === 0) emptyContentFileCount++;
+
+                        const extension = String(file.extension || "").toLowerCase();
+                        extensionCounts.set(extension, (extensionCounts.get(extension) || 0) + 1);
+                        const isCommandPath = folder === fs.getFolder("C:\\System\\bin");
+                        if (isCommandPath) {
+                            commandFileCount++;
+                            commandUtf8Bytes += bytes;
+                            let command = commandPayloads.get(file.name);
+                            if (!command) {
+                                command = { name: file.name, count: 0, totalBytes: 0, onePayloadBytes: bytes };
+                                commandPayloads.set(file.name, command);
+                            }
+                            command.count++;
+                            command.totalBytes += bytes;
+                        }
+
+                        let record = contents.get(content);
+                        if (!record) {
+                            record = { count: 0, nodeIDs: new Set(), bytes };
+                            contents.set(content, record);
+                        }
+                        record.count++;
+                        record.nodeIDs.add(node.id);
+                    }
+
+                    for (const child of Object.values(folder.folders || {})) visit(child);
+                };
+
+                visit(fs.root);
+            }
+
+            let uniqueUtf8Bytes = 0;
+            const oneExistingPayloadPerCommandNameBytes = Array.from(commandPayloads.values())
+                .reduce((total, command) => total + command.onePayloadBytes, 0);
+            let duplicateContentGroups = 0;
+            let duplicateFileOccurrences = 0;
+            let crossNodeDuplicateBytes = 0;
+            const largestRepeatedPayloads = [];
+
+            for (const record of contents.values()) {
+                uniqueUtf8Bytes += record.bytes;
+                if (record.count <= 1) continue;
+                duplicateContentGroups++;
+                duplicateFileOccurrences += record.count - 1;
+                largestRepeatedPayloads.push({
+                    bytes: record.bytes,
+                    occurrences: record.count,
+                    computers: record.nodeIDs.size
+                });
+                crossNodeDuplicateBytes += Math.max(0, record.nodeIDs.size - 1) * record.bytes;
+            }
+
+            largestRepeatedPayloads.sort((a, b) =>
+                (b.bytes * (b.occurrences - 1)) - (a.bytes * (a.occurrences - 1))
+            );
+
+            return {
+                nodeCount: nodes.length,
+                fileSystemCount,
+                fileCount,
+                uniqueContentCount: contents.size,
+                totalUtf16CodeUnits,
+                totalUtf8Bytes,
+                uniqueUtf8Bytes,
+                theoreticalDuplicateUtf8Bytes: totalUtf8Bytes - uniqueUtf8Bytes,
+                crossNodeDuplicateUtf8Bytes: crossNodeDuplicateBytes,
+                duplicateContentGroups,
+                duplicateFileOccurrences,
+                emptyContentFileCount,
+                commandFileCount,
+                commandUtf8Bytes,
+                commandTypeCount: commandPayloads.size,
+                oneExistingPayloadPerCommandNameBytes,
+                estimatedCommandPayloadBytesSaved: commandUtf8Bytes - oneExistingPayloadPerCommandNameBytes,
+                commandPayloadsByName: Array.from(commandPayloads.values())
+                    .sort((a, b) => b.totalBytes - a.totalBytes),
+                filesByExtension: Array.from(extensionCounts, ([extension, count]) => ({ extension, count }))
+                    .sort((a, b) => b.count - a.count),
+                largestRepeatedPayloads: largestRepeatedPayloads.slice(0, 10)
+            };
+        },
         async verifyStartupPersistenceFailureBoundaries() {
             const originalExists = ArrayStorage.exists;
             const originalDelete = ArrayStorage.delete;

@@ -55,3 +55,19 @@ The repository is a local storage optimization and content model, not a shared w
 - Define binary representation, magic-number namespace/versioning, text encoding, file-size semantics, missing/corrupt content handling, reference cleanup/garbage collection, transactional consistency, and quota/error behavior.
 - Keep player-created file types extensible without allowing arbitrary content to register executable handlers.
 - Design SCP only after the shared-content and filesystem-copy primitives are defined. Preserve simulated SSH authentication, chained SSH routes and hop-by-hop `EXIT`; email attachments remain deferred.
+
+
+### Baseline duplication profile — headed Edge E2E #479 (2026-12-29)
+
+**Status:** MEASURED on a fresh generated world; payload-content measurement, not an IndexedDB disk-usage measurement.
+
+- Environment: Microsoft Edge 159.0.4402.78, headed, Windows x64, self-hosted runner `win11-arm-h2k`.
+- World: 10,000 nodes, 9,986 attached filesystems, 209,526 files.
+- Exact string-content payload: 15,565,381 UTF-8 bytes across all file instances; 15,551,084 bytes across unique exact content strings. Exact-content deduplication alone would remove 14,297 bytes (about 0.092% of content payload). Content shared across distinct computers accounts for 13,416 bytes under the probe's cross-node estimate.
+- Command files: 179,765 entries across 34 command names, with 10,363,588 UTF-8 payload bytes. One representative existing payload per command name totals 3,498 bytes. If every command name instead referenced one canonical shared representation, the current generated command payload strings suggest a theoretical reduction of 10,360,090 bytes (about 99.97% of command payload bytes), before reference metadata and IndexedDB/object overhead.
+- The ordinary non-command file content is therefore where future user-created copies may create additional value; the current generated corpus has little exact duplicate content outside the command-file representation.
+- The profile is deterministic in method but the generated world is random; a separate run had 209,532 files and 14,605 duplicate bytes. Treat these as representative baseline observations, not exact constants.
+
+**Interpretation limits:** the probe measures UTF-8 encoding of string payloads using `TextEncoder`. It does not measure IndexedDB's physical/quota accounting, structured-clone metadata, object overhead, or future reference-record overhead. The one-payload-per-command-name estimate assumes a canonical payload for each command identity and is a design opportunity estimate, not an implemented saving.
+
+**Design implication:** prioritize canonical command definitions/representations as the first high-value shared-content use case. Keep command identity and authorization separate from payload bytes. Ordinary file content should use immutable shared records and copy-on-write, but avoid adding complexity on the assumption that the current generated corpus has large non-command duplication.

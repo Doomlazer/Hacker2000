@@ -11,14 +11,14 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - Target: store unique immutable content once in a shared local IndexedDB repository; keep per-computer filesystem entries independent and lightweight, with separate ownership, permissions, paths and attributes. Use copy-on-write/versioned content so editing one entry does not alter other computers' files.
 - Add format identification from defined magic/header bytes and a registry of safe inspectors (text, structured formats, generic binary/hex, simulated executable/bytecode). Filename extensions may assist presentation but must not be trusted as format or executable identity.
 - Commands must use trusted canonical executable identities mapped to internal handlers. Their simulated bytecode is inspectable but need not reproduce the JavaScript implementation. Copying a command file remains allowed and must not install/authorize it. Command availability is limited to the player's terminal-installed command set, including during remote sessions.
-- Stage 1: benchmark actual duplicate payloads and audit serialization, file mutation, deletion and quota paths.
+- Stage 1: **PARTIALLY COMPLETE** — source audit and fresh-world exact-content profile completed in headed Edge E2E #479. The profile found 14,297 duplicate UTF-8 payload bytes out of 15,565,381 total; command files account for 10,363,588 bytes across 179,765 entries and 34 command names. One canonical payload per command name would reduce command payload strings by an estimated 10,360,090 bytes before reference overhead. IndexedDB physical usage and mutation/deletion/quota paths remain to be profiled.
 - Stage 2: specify content IDs/hashes, immutable content records, filesystem references, file metadata, binary encoding, format headers, executable trust, garbage collection and atomicity.
 - Stage 3: add the repository and compatibility adapter/migration with legacy string-file reads, save preservation and rollback tests.
 - Stage 4: migrate generated and player-created files to references; measure storage and load/save impact.
 - Stage 5: add format registry and safe inspection; migrate command representations to canonical verified executable identities.
 - Stage 6: add ordinary file-copy support if still absent, then SCP using simulated SSH authorization and chained-hop routing.
 - **Not included in this phase:** email attachments or email downloads. On-demand filesystem generation/caching remains a separate future lifecycle goal and must be designed to coexist with this repository.
-- No runtime changes have been made; no storage savings are claimed until measured.
+- No runtime or save-format changes have been made. The E2E payload profile is an estimate of string-content bytes, not measured IndexedDB disk/quota savings; see ARCHITECTURE.md and DEVELOPMENT_LOG.md for provenance and limitations.
 
 
 ### Startup failure presentation — owner decision recorded
