@@ -972,6 +972,30 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     await waitForGameReady("First reload");
     await reportStartupDiagnostics("first reload");
 
+    const filesystemRestoreShape = await page.evaluate(async () => {
+        const probe = await FileSystem.loadMany([3, 0, 9999]);
+        return {
+            nodeCount: nodes.length,
+            attachedCount: nodes.filter(node => node.fileSystem?.loaded).length,
+            persistedCount: nodes.filter(node => node.fileSystem?.existsOnDisk).length,
+            missingCount: nodes.filter(node => !node.fileSystem?.existsOnDisk).length,
+            probe: probe.map(fs => ({
+                nodeID: fs.nodeID,
+                loaded: fs.loaded,
+                existsOnDisk: fs.existsOnDisk
+            }))
+        };
+    });
+    expect(filesystemRestoreShape.nodeCount).toBe(10000);
+    expect(filesystemRestoreShape.attachedCount).toBe(10000);
+    expect(filesystemRestoreShape.persistedCount).toBe(9986);
+    expect(filesystemRestoreShape.missingCount).toBe(14);
+    expect(filesystemRestoreShape.probe).toEqual([
+        { nodeID: 3, loaded: true, existsOnDisk: true },
+        { nodeID: 0, loaded: true, existsOnDisk: true },
+        { nodeID: 9999, loaded: true, existsOnDisk: false }
+    ]);
+
     progress("Comparing saved-filesystem restore strategies without changing the active world");
     const filesystemLoadStrategyBenchmark = await page.evaluate(async () => {
         const count = nodes.length;
@@ -1013,48 +1037,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         // One readonly transaction reads the complete store. Rehydrate the
         // same FileSystem instances/flags after the records have been fetched.
         const singleBatch = async () => {
-            const db = await FileSystem.openDatabase();
-            let values;
-            let keys;
-            try {
-                await new Promise((resolve, reject) => {
-                    const transaction = db.transaction("filesystems", "readonly");
-                    const store = transaction.objectStore("filesystems");
-                    const valuesRequest = store.getAll();
-                    const keysRequest = store.getAllKeys();
-                    let valuesDone = false;
-                    let keysDone = false;
-                    const finish = () => {
-                        if (valuesDone && keysDone) resolve();
-                    };
-                    valuesRequest.onsuccess = () => {
-                        values = valuesRequest.result;
-                        valuesDone = true;
-                        finish();
-                    };
-                    keysRequest.onsuccess = () => {
-                        keys = keysRequest.result;
-                        keysDone = true;
-                        finish();
-                    };
-                    valuesRequest.onerror = () => reject(valuesRequest.error);
-                    keysRequest.onerror = () => reject(keysRequest.error);
-                    transaction.onerror = () => reject(transaction.error);
-                    transaction.onabort = () => reject(transaction.error || new Error("Batch read aborted."));
-                });
-            } finally {
-                db.close();
-            }
-
-            const recordsByNode = new Map(keys.map((key, index) => [key, values[index]]));
-            for (let i = 0; i < count; i++) {
-                const fs = new FileSystem(i);
-                const data = recordsByNode.get(i) || null;
-                fs.existsOnDisk = !!data;
-                if (data) fs.root = data.root;
-                fs.loaded = true;
-            }
-            return { storedFilesystemCount: keys.length };
+            const filesystems = await FileSystem.loadMany(
+                Array.from({ length: count }, (_, index) => index)
+            );
+            return {
+                loadedFilesystemCount: filesystems.filter(fs => fs.loaded).length,
+                storedFilesystemCount: filesystems.filter(fs => fs.existsOnDisk).length
+            };
         };
 
         const measure = async (name, operation) => {
@@ -1072,10 +1061,10 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             [
                 ["current-sequential", currentSequential],
                 ["legacy-request-success-sequential", legacySequential],
-                ["single-transaction-getAll", singleBatch]
+                ["production-batch-loadMany", singleBatch]
             ],
             [
-                ["single-transaction-getAll", singleBatch],
+                ["production-batch-loadMany", singleBatch],
                 ["legacy-request-success-sequential", legacySequential],
                 ["current-sequential", currentSequential]
             ]
