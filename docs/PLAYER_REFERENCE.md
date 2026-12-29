@@ -51,7 +51,7 @@ Command availability can depend on which virtual computer you are using and whic
 | `SSH [IP]` | Uses the local account name as the default remote username; tries its installed public key, then a cached successful account, then a username/password prompt |
 | `SSH [USER@IP]` | Attempts the exact specified account; uses that account's installed public key when authorized, otherwise prompts for its password |
 | `SSH-KEYGEN` | Generate a simulated public/private key pair for the current account |
-| `SSH-COPY-ID [USER@IP]` | Install the current account's public key on a remote account after password authentication |
+| `SSH-COPY-ID [USER@IP]` | Install the current account's public key on a remote account after password authentication, then return to the source computer |
 | `ULIST` | Lists accounts on the current computer |
 | `REG` | Displays registration information |
 
