@@ -284,3 +284,20 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Applied to current M1 status:** Actions #102 is labeled VERIFIED only for its tested commit (71c0e25...). The subsequent keyboard-only intro test and mouse-path restoration are labeled IMPLEMENTED — UNVERIFIED pending a new successful Actions run. The previously working mouse-dismissal path is explicitly described as unchanged, not a fix.
 - **Current branch pickup point:** maintenance/m1-test-harness; latest documented commit at this entry: dac21d9d0da7bd58858f3b97e83d1a5c92a6fdac. Verify remote HEAD before the next edit.
 - **Next:** Wait for the owner to report the final Actions run; inspect it then update this status with the exact run and tested commit. Do not poll.
+
+## 2026-12-29 — M1 atomic world-array batch persistence (implemented; test pending)
+
+- **Scope:** Strengthen the existing M1 requirement that failed/incomplete world-state saves be detectable, without changing IndexedDB schema or record formats.
+- **Source finding:** `saveAllArrays()` previously issued ten independent `ArrayStorage.save()` operations. A later failure could occur after earlier named records had committed, leaving a mixed world-array snapshot. The prior failure regression injected an IndexedDB-open failure before any record was written and did not cover a mid-batch abort.
+- **Implementation:** Added `ArrayStorage.saveMany(entries)`. It serializes all records before opening the database and writes them in one readwrite transaction on the existing `arrays` store. `saveAllArrays()` now submits its ten existing named records in one batch.
+- **Regression:** Added a QA probe that seeds two temporary keys, injects an abort after the second put is queued, verifies the transaction rejects and both previous values remain unchanged, then deletes the probe keys.
+- **Compatibility:** Database name/version, object stores, record keys and JSON formats are unchanged. Filesystem snapshots remain separate per-node writes in the `filesystems` store; no cross-store atomicity is claimed.
+- **Status:** IMPLEMENTED — UNVERIFIED. Await the next Actions result; do not mark the batch rollback verified until the run passes.
+- **Commits:** `0d5988d50e560eb27ef43ce1e19c7ee51abf2b50` (batch API); `d07b437932ef42ef9273c746db19ca7e72b02c56` (world save integration); `be113da54881623de98ffb5922aeb12cc2aa9ead` (abort/rollback regression).
+
+## 2026-12-29 — Player window-reference reload source audit
+
+- **Scope:** Read-only audit of player fields serialized inside `gUsers[0]` and the saved-world reconstruction path.
+- **Observed:** The resume path reconstructs the main terminal and explicitly clears proxy/mail window references. Reader/card/brute/audio/Minesweeper window fields are not similarly normalized. The application does not rebuild these child windows into `cast` on resume.
+- **Important distinction:** `bruteWindow` participates in the per-frame brute-force simulation, and the Minesweeper window object contains board state; these are not merely disposable UI handles. Reader/card/audio references have different roles. A blanket reset could alter gameplay.
+- **Status:** OBSERVED / SOURCE-AUDITED only. This does not establish a runtime failure or authorize a lifecycle change. Define expected reload behavior and add focused tests before changing these fields.
