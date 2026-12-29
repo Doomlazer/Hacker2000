@@ -255,3 +255,12 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - **Regression:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948) passed on self-hosted `win11-arm-h2k`. Playwright covered map node/city toggles, centering/reset/zoom, deterministic SCAN discovery and SCAN REG registration output.
 - **Compatibility boundary:** extracted function bodies were source-compared with the originals and moved unchanged. Existing shared map/player/world globals and renderer/input ownership remain in place. No intended gameplay, map algorithm, persistence-format or UI change.
 - **Status:** AUTOMATED-VERIFIED and MERGED. This supersedes the earlier IMPLEMENTED — UNVERIFIED entry.
+
+
+## 2026-12-29 — Obvious runtime bug fixes (verification pending)
+
+- **Branch:** `fix/obvious-runtime-bugs`, based on main `9cf034b61d7ccd69d5b3e1f10b40039689050d29`.
+- **Implemented — UNVERIFIED:** brute-force processing now skips a nuked target instead of aborting the entire job loop; log cleanup checks the correct array length before joining retained lines; SCAN checks the consistently named `discovered` property and fresh-world node setup initializes it while removing the old typo; generated gibberish now respects the requested output length.
+- **Compatibility detail:** gibberish generation retains the existing loop and random-number consumption, then truncates to the requested length. This avoids shifting subsequent world-generation randomness while fixing oversized generated file contents.
+- **Regression coverage added:** multiple brute jobs with a nuked first target; 150-line log cleanup retaining the final 100 newline-delimited lines; repeat SCAN avoiding rediscovery/requeue; consistent fresh-world discovery state; requested gibberish lengths with unchanged RNG call counts.
+- **Verification:** pending self-hosted Playwright regression. Do not mark these changes verified until the workflow passes.

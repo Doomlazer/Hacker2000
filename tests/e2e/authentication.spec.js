@@ -307,6 +307,167 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(registration.output).toContain(scanTarget.ip);
     expect(registration.output).toContain(scanTarget.street);
 
+    progress("Checking repeat SCAN does not rediscover or requeue a known node");
+    const repeatScanTarget = await page.evaluate(() => {
+        const index = nodes.findIndex(node =>
+            node.country === player.selCountry && !node.discovered && !node.nuked
+        );
+        if (index < 0) throw new Error("No second undiscovered scan target exists.");
+        return { index, ip: nodes[index].ip_address };
+    });
+    const repeatScanProbe = await page.evaluate(async target => {
+        const originalRandom = Math.random;
+        const originalQueue = player.lastScanIP;
+        player.lastScanIP = [];
+        Math.random = () => (target.index + 0.25) / nodes.length;
+        try {
+            const first = await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
+            const firstQueueLength = player.lastScanIP.length;
+            const second = await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
+            return {
+                firstFound: first.output.includes(target.ip),
+                secondFound: second.output.includes(target.ip),
+                firstQueueLength,
+                finalQueueLength: player.lastScanIP.length
+            };
+        } finally {
+            Math.random = originalRandom;
+            player.lastScanIP = originalQueue;
+        }
+    }, repeatScanTarget);
+    expect(repeatScanProbe.firstFound).toBe(true);
+    expect(repeatScanProbe.firstQueueLength).toBe(1);
+    expect(repeatScanProbe.secondFound).toBe(false);
+    expect(repeatScanProbe.finalQueueLength).toBe(1);
+
+    progress("Checking brute-force jobs continue past a nuked target");
+    const bruteIsolationProbe = await page.evaluate(() => {
+        const originals = {
+            nodes,
+            bruteWindow: player.bruteWindow,
+            passwords,
+            timer: gameTimer.timer,
+            logFailedAuth,
+            persistBruteJobs
+        };
+        try {
+            const nextJob = {
+                type: "brute",
+                cracked: false,
+                qaResumePaused: false,
+                bNode: 1,
+                authAccountIndex: 0,
+                user: "qa",
+                ip: "192.0.2.2",
+                loops: 0,
+                tryAuthPwd: 0,
+                time: 0
+            };
+            nodes = [
+                { nuked: true, accounts: [] },
+                { nuked: false, accounts: [{ pwd: "not-the-first-password" }], city: "Test", country: "Test" }
+            ];
+            player.bruteWindow = [
+                { type: "brute", cracked: false, qaResumePaused: false, bNode: 0 },
+                nextJob
+            ];
+            passwords = ["first-password", "second-password"];
+            gameTimer.timer = () => ({ days: 0, hours: 0, minutes: 0, seconds: 1 });
+            logFailedAuth = () => {};
+            persistBruteJobs = () => {};
+            doBrute();
+            return { nextJobAdvanced: nextJob.tryAuthPwd === 1 };
+        } finally {
+            nodes = originals.nodes;
+            player.bruteWindow = originals.bruteWindow;
+            passwords = originals.passwords;
+            gameTimer.timer = originals.timer;
+            logFailedAuth = originals.logFailedAuth;
+            persistBruteJobs = originals.persistBruteJobs;
+        }
+    });
+    expect(bruteIsolationProbe.nextJobAdvanced).toBe(true);
+
+    progress("Checking log cleanup preserves the final 100 lines as newline-delimited text");
+    const logCleanupProbe = await page.evaluate(() => {
+        const originals = {
+            nodes,
+            locations,
+            cleanSegment: player.cleanSegment,
+            handleBackgroundPersistence
+        };
+        const sourceLines = Array.from({ length: 150 }, (_, index) => "line-" + index);
+        let written;
+        const filesystem = {
+            readFile: () => sourceLines.join("\n"),
+            writeFile: (path, content) => { written = content; },
+            save: () => Promise.resolve()
+        };
+        try {
+            nodes = [{ fileSystem: filesystem }];
+            locations = [{}];
+            player.cleanSegment = 0;
+            handleBackgroundPersistence = () => {};
+            doCleanLogs();
+            const resultLines = written.split("\n");
+            return {
+                isString: typeof written === "string",
+                lineCount: resultLines.length,
+                firstLine: resultLines[0],
+                lastLine: resultLines[resultLines.length - 1],
+                commaSeparated: written.includes("line-50,line-51")
+            };
+        } finally {
+            nodes = originals.nodes;
+            locations = originals.locations;
+            player.cleanSegment = originals.cleanSegment;
+            handleBackgroundPersistence = originals.handleBackgroundPersistence;
+        }
+    });
+    expect(logCleanupProbe).toEqual({
+        isString: true,
+        lineCount: 100,
+        firstLine: "line-50",
+        lastLine: "line-149",
+        commaSeparated: false
+    });
+
+    progress("Checking generated gibberish honors requested lengths without changing RNG consumption");
+    const gibberishProbe = await page.evaluate(() => {
+        const originalRandom = getRandInt;
+        let calls = 0;
+        getRandInt = max => {
+            calls++;
+            return max === 5 ? 4 : 0;
+        };
+        try {
+            const shortText = generateGiberish(32);
+            const shortCalls = calls;
+            calls = 0;
+            const longText = generateGiberish(113);
+            const longCalls = calls;
+            return {
+                shortLength: shortText.length,
+                longLength: longText.length,
+                sameRandomConsumption: shortCalls === longCalls && shortCalls > 0
+            };
+        } finally {
+            getRandInt = originalRandom;
+        }
+    });
+    expect(gibberishProbe.shortLength).toBe(32);
+    expect(gibberishProbe.longLength).toBe(113);
+    expect(gibberishProbe.sameRandomConsumption).toBe(true);
+
+    const discoveryInitializationProbe = await page.evaluate(() => ({
+        hasConsistentState: nodes.every(node => typeof node.discovered === "boolean"),
+        hasMisspelledState: nodes.some(node =>
+            Object.prototype.hasOwnProperty.call(node, "dicovered")
+        )
+    }));
+    expect(discoveryInitializationProbe.hasConsistentState).toBe(true);
+    expect(discoveryInitializationProbe.hasMisspelledState).toBe(false);
+
     const localContent = "H2K filesystem persistence verified after reload for node 0.";
     const remoteContent = "H2K filesystem persistence verified after reload for node 3.";
 

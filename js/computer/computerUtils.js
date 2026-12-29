@@ -151,7 +151,7 @@ function doBrute() {
             //let stack = player.nodeStack;
             let node = nodes[c.bNode];
             if (node.nuked) {
-                return;
+                continue;
             }
             let account = node.accounts[c.authAccountIndex];
 
@@ -222,7 +222,7 @@ function doCleanLogs() {
             changed = true;
         }
         if (changed) {
-            if (j.lenght > 1) {
+            if (j.length > 1) {
                 j = j.join('\n');
             }
             fs.writeFile("C:\\System\\logs\\logs.txt", j, 0);

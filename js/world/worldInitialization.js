@@ -35,6 +35,13 @@ function loadNodes() {
         .then(result => {
             shuffle(nodes);
 
+            // Discovery state applies to every node, including entries without
+            // a corresponding location record in the generated world dataset.
+            for (const node of nodes) {
+                node.discovered = false;
+                delete node.dicovered;
+            }
+
             ip_addresses = generateIPs();
             shuffle(ip_addresses);
 
@@ -65,7 +72,6 @@ function loadNodes() {
                 node.country = city.country;
                 node.latitude = city.lat;
                 node.longitude = city.lon;
-                node.dicovered = false;
                 node.fileSystem = [];
                 node.dns = [];
                 node.dns.push(DNSServers[getRandInt(DNSServers.length-1)]);
