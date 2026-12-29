@@ -7,10 +7,9 @@
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
 - Default branch: `main`.
-- Current main HEAD: `916b5422c470a1cb91e530810e1e07d2017ac430` (PRs #39 and #40 documentation audit corrections merged). Resolve live `main` before relying on this SHA in a later session.
-- Latest merged application change: PR [#37](https://github.com/Doomlazer/Hacker2000/pull/37), squash merge `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d).
-- Tested PR head: `8d0c84ec2c4b18efed38e416d5c1544992e3d054).
-- Latest verification: full `npm run test:e2e` passed on PR [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577) and merged-main [run #390](https://github.com/Doomlazer/Hacker2000/actions/runs/52601717765). Run #390 tested main merge commit `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d`. Both used headed Microsoft Edge 159.0.4402.78 on self-hosted `win11-arm-h2k`, Windows x64.
+- Current main HEAD immediately before this handoff refresh: `3b42f9e38a6a903db212bcef3f4d65f579342353` (PRs #39, #40 and #41 merged; subsequent audit documentation updates committed). Resolve live `main` before relying on this SHA in a later session.
+- Latest merged application change: PR [#41](https://github.com/Doomlazer/Hacker2000/pull/41), squash merge `0884c8e55610626188d440db92af6357d2a6a1c8` (path-specific fresh-world progress wording). Tested PR head: `659e3f9dc39c6fe08b8355a13a77b832376938fc`.
+- Latest verification: full `npm run test:e2e` passed on PR [run #394](https://github.com/Doomlazer/Hacker2000/actions/runs/52606376838) and merged-main [run #395](https://github.com/Doomlazer/Hacker2000/actions/runs/52606665772). Run #395 tested main merge commit `0884c8e55610626188d440db92af6357d2a6a1c8`. Both used headed Microsoft Edge on the configured self-hosted `win11-arm-h2k` Windows x64 runner.
 - PR #37 branch `perf/batch-world-filesystem-restore` is merged; no active PR remains for that work.
 
 ### Completed investigation — saved-world reload performance
