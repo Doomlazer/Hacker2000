@@ -179,3 +179,13 @@ The owner explicitly deferred human repetition of filesystem persistence tests; 
 **Known deferred issue:** clicking inside the email body unexpectedly changes the selected email (OBSERVED / USER-REPORTED). Keep out of M1 unless it blocks the newly verified direct-mailbox access path. Do not start a mail-app overhaul.
 
 **Temporary QA cleanup:** test accounts, credentials, `?testMode=1`, `window.__H2K_TEST__`, and Playwright scaffolding remain intentionally in place for validation. Remove them before release or player-registration implementation, as previously agreed.
+
+
+### DELETEALL and fresh-game brute checkpoint isolation — IMPLEMENTED, awaiting verification
+
+- **User-reported:** brute-force windows from a previous game reappeared after starting a new game and refreshing.
+- **Source-audited:** the standalone `bruteJobs` checkpoint could be written by the still-running frame loop while `DELETEALL` was deleting IndexedDB; fresh-world startup also lacked explicit orphan-key cleanup.
+- **Implemented on `maintenance/m1-test-harness`:** stop and drain brute checkpoint writes before whole-database deletion; clear in-memory jobs; delete any orphaned `bruteJobs` key on fresh-world startup.
+- **Regression added:** create two active jobs, execute the real `DELETEALL` terminal command, reload into a new world, assert no old jobs/windows return.
+- **Status:** IMPLEMENTED — UNVERIFIED pending Actions [#236](https://github.com/Doomlazer/Hacker2000/actions/runs/52478433587). Do not mark fixed until the run passes.
+- **Preserved:** ordinary saved-world brute progress restoration and one-second checkpoint cadence; no IndexedDB schema changes.
