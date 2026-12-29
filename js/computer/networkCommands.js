@@ -54,7 +54,7 @@ function findAuthorizedSSHAccount(sourceNode, sourceAccountIndex, targetNode, re
     const pair = readSSHKeyPair(sourceNode, sourceAccountIndex);
     if (!pair) return null;
     const start = requestedUsername
-        ? targetNode.accounts.findIndex(account => account.user.toLowerCase() === requestedUsername.toLowerCase())
+        ? targetNode.accounts.findIndex(account => account.user === requestedUsername)
         : 0;
     if (requestedUsername && start === -1) return null;
     const end = requestedUsername ? start + 1 : targetNode.accounts.length;
@@ -170,7 +170,7 @@ function sshCopyIdCommand(win, command) {
         win.setText("ssh-copy-id: host not found or unavailable");
         return;
     }
-    const accountIndex = target.accounts.findIndex(account => account.user.toLowerCase() === parts[0].toLowerCase());
+    const accountIndex = target.accounts.findIndex(account => account.user === parts[0]);
     if (accountIndex === -1) {
         win.setText("ssh-copy-id: target account does not exist");
         return;
