@@ -409,7 +409,7 @@ test("filesystem content adapter round-trips a detached tree and preserves local
     expect(result.originalStillInline).toBe(true);
     expect(result.formatVersion).toBe(1);
     expect(result.persistedFileHasNoInlineContent).toBe(true);
-    expect(result.deduplicatedCopies).toBe(false);
+    expect(result.deduplicatedCopies).toBe(true);
     expect(result.idsShared).toBe(true);
     expect(result.textA).toBe("café 🌍");
     expect(result.textB).toBe("café 🌍");
