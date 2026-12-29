@@ -283,16 +283,25 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         y: mapInitial.height / 2
     });
 
-    const scanTarget = await page.evaluate(() => {
-        const index = nodes.findIndex((node, nodeIndex) =>
-            node.country === player.selCountry &&
-            !node.discovered &&
-            !node.nuked &&
-            !!locations[nodeIndex]
-        );
-        if (index < 0) throw new Error("No undiscovered scan target with registration data exists in the selected country.");
-        return { index, ip: nodes[index].ip_address, street: nodes[index].street };
+    const scanCountry = await page.evaluate(() => {
+        const candidatesByCountry = new Map();
+        nodes.forEach((node, nodeIndex) => {
+            if (node.discovered || node.nuked || !locations[nodeIndex]) return;
+            if (!candidatesByCountry.has(node.country)) candidatesByCountry.set(node.country, []);
+            candidatesByCountry.get(node.country).push(nodeIndex);
+        });
+        const match = Array.from(candidatesByCountry.entries()).find(([, indexes]) => indexes.length >= 2);
+        if (!match) throw new Error("No country has two undiscovered scan targets with registration data.");
+        const originalCountry = player.selCountry;
+        player.selCountry = match[0];
+        const [firstIndex, secondIndex] = match[1];
+        return {
+            originalCountry,
+            first: { index: firstIndex, ip: nodes[firstIndex].ip_address, street: nodes[firstIndex].street },
+            second: { index: secondIndex, ip: nodes[secondIndex].ip_address }
+        };
     });
+    const scanTarget = scanCountry.first;
     const scanResult = await page.evaluate(async targetIndex => {
         const originalRandom = Math.random;
         Math.random = () => (targetIndex + 0.25) / nodes.length;
@@ -311,13 +320,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(registration.output).toContain(scanTarget.street);
 
     progress("Checking repeat SCAN does not rediscover or requeue a known node");
-    const repeatScanTarget = await page.evaluate(() => {
-        const index = nodes.findIndex(node =>
-            node.country === player.selCountry && !node.discovered && !node.nuked
-        );
-        if (index < 0) throw new Error("No second undiscovered scan target exists.");
-        return { index, ip: nodes[index].ip_address };
-    });
+    const repeatScanTarget = scanCountry.second;
     const repeatScanProbe = await page.evaluate(async target => {
         const originalRandom = Math.random;
         const originalQueue = player.lastScanIP;
@@ -342,6 +345,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(repeatScanProbe.firstQueueLength).toBe(1);
     expect(repeatScanProbe.secondFound).toBe(false);
     expect(repeatScanProbe.finalQueueLength).toBe(1);
+    await page.evaluate(originalCountry => { player.selCountry = originalCountry; }, scanCountry.originalCountry);
 
     // Exercise the extracted classic-script handlers with isolated collaborators;
     // restore all touched globals in the probe's finally block.
