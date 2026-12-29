@@ -299,6 +299,43 @@ function installDevelopmentTestBridge() {
             }
             return !!folder.files[filename];
         },
+        getGameClockProbe() {
+            const [datePart, timePart] = gameTimer.formatted().split(" ");
+            const [year, month, day] = datePart.split("-").map(Number);
+            const [hours, minutes, seconds] = timePart.split(":").map(Number);
+            return {
+                formatted: gameTimer.formatted(),
+                gameTimeMs: new Date(year, month - 1, day, hours, minutes, seconds).getTime(),
+                wallTimeMs: Date.now()
+            };
+        },
+        async verifyArraySaveFailureRecovery() {
+            const expectedMessage = "H2K injected array-storage open failure";
+            const originalOpenDatabase = ArrayStorage.openDatabase;
+            let observedMessage = null;
+            ArrayStorage.openDatabase = async () => {
+                throw new Error(expectedMessage);
+            };
+
+            try {
+                await saveAllArrays();
+            } catch (error) {
+                observedMessage = error.message;
+            } finally {
+                ArrayStorage.openDatabase = originalOpenDatabase;
+            }
+
+            if (observedMessage !== expectedMessage) {
+                throw new Error("Global array save did not report the injected failure.");
+            }
+
+            await saveAllArrays();
+            return {
+                rejected: true,
+                errorMessage: observedMessage,
+                recovered: true
+            };
+        },
         getWorldStatePersistenceProbe() {
             return {
                 player: {

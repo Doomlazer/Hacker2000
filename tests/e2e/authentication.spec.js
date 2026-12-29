@@ -102,6 +102,11 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         expect(write.output).toContain("File updated");
     }
 
+    progress("Capturing game-clock time before save/reload");
+    const gameClockBeforeReload = await page.evaluate(
+        () => window.__H2K_TEST__.getGameClockProbe()
+    );
+
     progress("Saving world before first reload");
     await page.evaluate(() => window.__H2K_TEST__.saveWorld());
     progress("Reloading game to verify saved file contents");
@@ -113,6 +118,14 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
     );
     expect(worldStateAfter).toEqual(worldStateBefore);
+
+    progress("Verifying game-clock continuity across reload");
+    const gameClockAfterReload = await page.evaluate(
+        () => window.__H2K_TEST__.getGameClockProbe()
+    );
+    const wallElapsed = gameClockAfterReload.wallTimeMs - gameClockBeforeReload.wallTimeMs;
+    const gameElapsed = gameClockAfterReload.gameTimeMs - gameClockBeforeReload.gameTimeMs;
+    expect(Math.abs(gameElapsed - wallElapsed)).toBeLessThan(3000);
 
     progress("Verifying local and remote file contents after reload");
     expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(0, path), localPath)).toBe(localContent);
@@ -170,6 +183,14 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(saveFailureResult.errorMessage).toBe("H2K injected IndexedDB open failure");
     expect(saveFailureResult.recovered).toBe(true);
 
+    progress("Verifying global array-save failure is reported and subsequent save recovers");
+    const arraySaveFailureResult = await page.evaluate(
+        () => window.__H2K_TEST__.verifyArraySaveFailureRecovery()
+    );
+    expect(arraySaveFailureResult.rejected).toBe(true);
+    expect(arraySaveFailureResult.errorMessage).toBe("H2K injected array-storage open failure");
+    expect(arraySaveFailureResult.recovered).toBe(true);
+
     progress("Verifying the email persistence probe deletion survived reload");
     const emailAfterDeletion = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
     expect(emailAfterDeletion.inboxFiles).toEqual(emailBefore.inboxFiles);
@@ -179,5 +200,5 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
 
     const unexpectedPageErrors = pageErrors.filter(error => error.message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
-    progress("All authentication, filesystem, email mailbox, and save-failure checks passed");
+    progress("All authentication, filesystem, email, world-state, game-clock, and save-failure checks passed");
 });

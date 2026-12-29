@@ -142,3 +142,14 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Game clock:** `gUsers[1]` persists the game-clock origin and resume restores it, but the current world-state probe does not compare the formatted game time across reload.
 - **Changes:** documentation only. No runtime code, IndexedDB schema/version, save format or game behavior changed.
 - **Next:** await the owner-reported result of Actions [run #53](https://github.com/Doomlazer/Hacker2000/actions/runs/52451376258) without polling; then decide whether to add narrow tests for global-array save failure and game-clock continuity. Manual fresh-world/resume smoke test remains required.
+
+
+## 2026-12-29 — Global array-save and game-clock regression probes added
+
+- **Branch/base:** `maintenance/m1-test-harness` at `b1ba3fe34d79d5f1d1a9347003508ccda982793c`.
+- **QA bridge additions:** read-only game-clock probe returns the formatted game date plus comparable local timestamps; a controlled array-storage failure helper injects an `ArrayStorage.openDatabase()` rejection, awaits `saveAllArrays()`, restores the real opener, then verifies a subsequent full save succeeds.
+- **Playwright coverage:** checks game-clock progression across the first full reload against elapsed wall time (three-second tolerance); checks global array-save rejection and recovery independently of the existing per-filesystem save-failure test. Both existing reloads remain unchanged.
+- **Failure-test boundary:** direct awaited `saveAllArrays()` is tested. The fire-and-forget invocation from `commandHandler()` remains unmodified and its rejection handling is not established. A transaction failure after some earlier array records have committed is also not simulated.
+- **Scope:** QA-only probes and regression assertions; no production save orchestration, schema, DB version or record format changes.
+- **Still outstanding:** targeted verification of transient player window references; user-run fresh-world/resume smoke test; active nuclear-event persistence only if a suitable existing event is available.
+- **Verification:** Actions run triggered by this commit; link to be recorded after creation. Do not poll; owner will report when the run finishes.
