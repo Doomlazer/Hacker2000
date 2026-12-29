@@ -4,11 +4,11 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** PR #16 merge commit `d9b4b4b919f38eeaf428a7d990aa189943b1d03e` (filesystem command extraction; browser regression passed).
-- **Latest verified full regression:** Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935), successful on self-hosted `win11-arm-h2k` for PR #16 filesystem command extraction.
+- **Current main HEAD:** `473110943c11c5ef105102a84e0334697058f2e9` (PR #13; latest verified main before current work).
+- **Latest verified full regression:** Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515), successful on self-hosted `win11-arm-h2k`; Playwright passed for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Later PR-branch commits were documentation-only.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation extraction.
-- **Current work branch:** none; PR #16 filesystem command extraction is merged and automated-verified.
-- **Latest completed batch:** filesystem command target resolution and TOUCH/WRITE/DEL/READ/CD/LS/PWD handlers now live in `js/computer/filesystemCommands.js`; PR #16 is merged and automated-verified. Player mail-window extraction is also complete in `js/computer/mailWindow.js`.
+- **Current work branch:** `refactor/extract-mail-window-runtime`; player-mail window helper extraction is implemented but awaiting regression verification and PR review.
+- **Latest completed batch:** six procedural computer-generation functions now live in `js/computer/computerGeneration.js`; PR #10 is merged and automated-verified. Current batch moves player-mail window setup into `js/computer/mailWindow.js`; it is implemented but not yet verified.
 - **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), MERGED.
 - **Merge commit:** `02c8a4e999a33659a85fc13055170516733382ed`.
 - **Verification status:** AUTOMATED-VERIFIED for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on `win11-arm-h2k`; the Playwright job and browser regression step passed. No application-code changes followed the tested revision in PR #10.
@@ -48,22 +48,16 @@ M1 persistence hardening is closed out and merged. The latest full regression be
 
 Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_TEST__`, and Playwright QA scaffold for now because they support ongoing regression coverage. Remove them before release or before implementing player registration, as previously agreed. Treat that cleanup as a separately scoped task; do not remove the harness in this baseline follow-up.
 
-## Completed — player mail window extraction
+## Current work — player mail window extraction
 
-- PR #15 merged at `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`.
-- Browser regression Actions [#52494203488](https://github.com/Doomlazer/Hacker2000/actions/runs/52494203488) passed on `win11-arm-h2k`.
-- Mail filesystem attachment, mailbox loading and window construction now live in `js/computer/mailWindow.js`; classic-script globals and call sites are preserved.
-
-## Completed — filesystem command extraction
-
-- PR [#16](https://github.com/Doomlazer/Hacker2000/pull/16) merged at `d9b4b4b919f38eeaf428a7d990aa189943b1d03e`.
-- Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935) passed on self-hosted `win11-arm-h2k`; Playwright browser regression completed successfully.
-- Shared file-target resolution and TOUCH, WRITE, DEL, READ, CD, LS and PWD handlers now live in `js/computer/filesystemCommands.js`. Existing global names and dispatch are preserved.
-- Added browser regression for PWD/CD/LS and invalid file/path targets; existing end-to-end persistence coverage remains active.
+- Branch: `refactor/extract-mail-window-runtime`, based on `473110943c11c5ef105102a84e0334697058f2e9`.
+- Moved `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` to `js/computer/mailWindow.js`; `computerUtils.js` reduced from 387 to 304 lines.
+- Added the new classic-script include after `computerUtils.js`; global names and call sites remain unchanged.
+- **Status: IMPLEMENTED — UNVERIFIED.** Browser regression has not yet run for this branch. Run Actions on the PR and merge only after success.
 
 ## Next recommended work
 
-Continue auditing computer/runtime responsibility boundaries from the new `main` HEAD. Preserve command semantics, terminal UI and filesystem formats; raise meaningful architectural or gameplay tradeoffs before implementation.
+After this batch is verified and merged, continue auditing computer/runtime responsibility boundaries. Keep mail UI behavior and design unchanged; any mail UI redesign is a separate owner decision.
 
 ## Development constraints
 
