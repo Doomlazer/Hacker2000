@@ -99,7 +99,7 @@ These are fictional game mechanics and do not perform attacks against real syste
 - `DECK LOCK` and `DECK QUIT` — additional Solitaire controls.
 - `MS [size]` — Minesweeper.
 - `MS QUIT` — exits Minesweeper.
-- `NUKE` — opens the nuclear simulation command path. Consult the in-game manual for current syntax.
+- `NUKE` — invokes the experimental nuclear simulation. The in-game manual does not document this command, and its current targeting behavior is not described here.
 
 ## Saving and troubleshooting
 
