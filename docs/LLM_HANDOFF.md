@@ -155,3 +155,12 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - DELETEALL sets persistence-disabled first, then drains all filesystem queue tails plus H2K_BRUTE_SAVE_PROMISE before database deletion. Future migration/repair/GC must use the same admission/drain gate.
 - Keep synchronous in-memory file APIs, no legacy fallback after failed content commit, no eager content deletion, and no cross-tab ordering guarantee.
 - Next: implement/test an isolated injectable coordinator in a temporary IndexedDB database. Do not wire production FileSystem save/load or bump DB_VERSION until those tests pass and migration is separately planned.
+
+
+## Isolated content save coordinator — PR #56
+
+- **IMPLEMENTED — UNVERIFIED:** H2KContentSaveCoordinator captures root snapshots synchronously, queues by node ID, prepares content inside the queue, and uses the unqueued atomic commit primitive.
+- closeAndDrain closes admission, waits for in-flight operations, cancels pre-commit preparation after closure, and waits for already-admitted commits.
+- New E2E coverage exercises snapshot timing/order and reset/drain races. Full regression pending.
+- Not wired to FileSystem.save/delete or DELETEALL. No production contents store, DB version change, migration or runtime behavior change.
+- Next: verify PR #56's full Playwright regression, then merge if green. Production wiring and migration remain separate later gates.

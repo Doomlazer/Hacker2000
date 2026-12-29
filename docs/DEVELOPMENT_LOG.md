@@ -358,3 +358,8 @@ Added tests/e2e/indexeddb-transactions.spec.js to verify two-store commit, expli
 DELETEALL must disable admission synchronously, drain all filesystem per-node queue tails (which cover both preparation and transactions), drain the existing brute-force checkpoint promise, and only then request database deletion. Migration, repair and GC must later participate in the same coordinator gate. No legacy inline-save fallback after a content commit failure; no eager content deletion; no cross-tab ordering claim.
 
 Defined focused tests for snapshot timing/order, two-store atomicity, failure/quota rollback, cross-computer and same-computer copy-on-write, delete isolation, and reset races. No production code, DB_VERSION or record format changed. Next: implement the coordinator as an isolated injectable primitive with temporary-database browser tests.
+
+
+## 2026-12-29 — isolated content save coordinator implementation
+
+Added H2KContentSaveCoordinator in PR #56. The coordinator captures a detached root synchronously, serializes by node ID, performs async preparation only after entering the queue, and calls the new unqueued atomic commit primitive. closeAndDrain closes admission and waits for admitted work; a preparation that completes after closure cannot begin a commit. The existing commitPreparedBatch wrapper retains its independent isolated queue for existing tests. Added E2E coverage for snapshot-at-invocation, same-node order, close during preparation, and drain during an admitted commit. Verification pending. No production FileSystem wiring, DELETEALL integration, object store or schema change.
