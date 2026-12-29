@@ -269,3 +269,11 @@
 - A prior fresh-world run #478 measured 209,532 files and 14,605 duplicate bytes, demonstrating small generation variance. Treat results as representative, not exact constants.
 - The data changes the implementation priority: canonical shared command representations are the clear first storage optimization. General exact-content deduplication of the current generated non-command corpus offers little immediate saving, though shared references/copy-on-write remain useful for future player-created and copied files.
 - Evidence: [Actions #478](https://github.com/Doomlazer/Hacker2000/actions/runs/52626199899) verified the initial profiler; [Actions #479](https://github.com/Doomlazer/Hacker2000/actions/runs/52626433749) verified the expanded command-name estimate. Both full E2E tests passed.
+
+## 2026-12-29 — Shared-content schema and migration design
+
+**Status: DESIGN PROPOSED; no runtime or database changes.** Source inspection confirmed that filesystem snapshots are written independently from world arrays: `FileSystem.save()` writes a single node record in the `filesystems` store, while `ArrayStorage.saveMany()` commits only the `arrays` store. `loadMany()` batches filesystem reads but does not alter the stored format. `DELETEALL` has a persistence-disable barrier and drains brute-force checkpoint writes before deleting the database; future content writes must participate in that barrier.
+
+The proposed design keeps immutable UTF-8/binary payload records in a new local `contents` store, uses content IDs from collision-checked hashes, keeps per-computer metadata on filesystem entries, and commits content plus filesystem-reference mutations atomically. Copy shares content; edit uses copy-on-write. A conservative mark-and-sweep cleanup avoids reference-count drift. Migration should add stores structurally, then convert legacy filesystems in resumable, idempotent batches while retaining v2 records for rollback and validation. Format inspection is header-driven and separate from trusted command identity and the player's terminal-installed command manifest.
+
+No implementation or verification is claimed. Detailed schema, transaction, migration, recovery and test gates are recorded in [ARCHITECTURE.md](ARCHITECTURE.md); staged work is in [ROADMAP.md](ROADMAP.md).

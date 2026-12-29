@@ -59,3 +59,10 @@
 - [Architecture](ARCHITECTURE.md) and [Technical Reference](TECHNICAL_REFERENCE.md) — current technical contracts.
 - [Development Log](DEVELOPMENT_LOG.md) — dated history, test evidence and corrections.
 - [Browser QA tests](../tests/README.md) — test setup and harness constraints.
+
+## Shared-content design checkpoint — 2026-12-29
+
+- Current main at start of this design pass: `cd231ffff26b08106b82a29601e90b26cb47bd03`.
+- Shared-content source audit and #479 payload profile are merged and documented. The follow-on schema/lifecycle design is recorded as a proposal in `docs/ARCHITECTURE.md`; no runtime/schema changes have been made.
+- Key constraint: DB v2 stores per-node filesystem snapshots separately from world arrays. New content+reference writes require multi-store atomicity; migration must be resumable and preserve legacy records until validation/rollback are proven.
+- Next: review the proposed schema against all filesystem mutators/deletion paths and command-installation semantics; then implement isolated repository primitives and compatibility tests before changing the database version.

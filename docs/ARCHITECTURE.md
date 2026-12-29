@@ -71,3 +71,79 @@ The repository is a local storage optimization and content model, not a shared w
 **Interpretation limits:** the probe measures UTF-8 encoding of string payloads using `TextEncoder`. It does not measure IndexedDB's physical/quota accounting, structured-clone metadata, object overhead, or future reference-record overhead. The one-payload-per-command-name estimate assumes a canonical payload for each command identity and is a design opportunity estimate, not an implemented saving.
 
 **Design implication:** prioritize canonical command definitions/representations as the first high-value shared-content use case. Keep command identity and authorization separate from payload bytes. Ordinary file content should use immutable shared records and copy-on-write, but avoid adding complexity on the assumption that the current generated corpus has large non-command duplication.
+
+## Shared content repository — schema and lifecycle design (2026-12-29)
+
+**Status:** DESIGN PROPOSAL — source-audited; not implemented. This section specifies the recommended next implementation boundary. It does not authorize changing the IndexedDB schema or runtime behavior by itself.
+
+### Persistence boundary and proposed records
+
+Keep the repository in the existing local `VirtualFileSystemDB` database. Do not introduce a remote service, second database, or network dependency. The current database is version 2 and has `filesystems` and `arrays` stores. A future schema revision should add a `contents` store and a small `metadata`/migration store in the same database so filesystem references and content records can be committed in one IndexedDB transaction.
+
+Recommended immutable content record (logical shape; field names can be finalized during implementation):
+
+- `contentId`: opaque stable identifier derived from a SHA-256 digest plus collision-safe verification; never trust the digest alone without comparing the payload when an existing key is reused.
+- `recordVersion`: content-record schema version, independent of the database version.
+- `encoding`: explicit `utf8` or `bytes` representation. Text is stored as text; binary is stored as a byte sequence (prefer IndexedDB structured-clone `Uint8Array` rather than base64 expansion).
+- `payload`: immutable string or byte sequence matching `encoding`.
+- `byteLength`: actual UTF-8/binary byte length, not JavaScript string length.
+- `hashAlgorithm` and `hash`: explicit digest metadata for verification and deduplication.
+- Optional format hints may be cached, but the inspector must be able to re-identify the format from the payload header. A filename extension is not authoritative.
+
+A filesystem file entry should retain its existing per-computer metadata and replace embedded content with a `contentId` reference. Keep name, owner, extension/display hint, attributes, permissions, and any existing timestamps on the filesystem entry. Add explicit file-entry schema/version metadata so readers can distinguish legacy inline-content entries from referenced entries. Do not put mutable per-computer metadata in the shared content record.
+
+Use an opaque content ID rather than treating a filename, path, extension, or command name as content identity. Hash collision handling must compare encoding, byte length, and payload before reusing an existing record; a mismatch must produce a distinct collision-safe ID rather than overwrite content.
+
+### Mutation and transaction rules
+
+- Content records are immutable after creation. A write or append creates a new payload record (or reuses an exactly identical existing record) and updates only the selected filesystem entry: copy-on-write.
+- A copy operation duplicates the filesystem entry and its metadata according to the command's defined ownership/permission semantics, while sharing the same immutable `contentId`. Editing either copy then gives it a new content ID.
+- Create/update/delete of a file entry and insertion of its new content record must be one readwrite transaction spanning `filesystems` and `contents`. A failed transaction must leave the prior reference and content intact. Extend the IndexedDB helper to accept a list of store names rather than nesting transactions or writing content and references independently.
+- Existing `FileSystem.save()` snapshots a whole tree and currently serializes writes only per instance. Before adopting reference records, route every save path through the same transaction boundary and account for queued snapshots so an older save cannot overwrite a newer content reference.
+- A first implementation should not depend on eager reference counts for correctness. Whole-filesystem snapshot writes, legacy saves, and future cross-node copies make count maintenance easy to desynchronize. Use a conservative mark-and-sweep garbage collector: enumerate all filesystem references, mark live content IDs, then delete unreferenced content in a separate maintenance transaction after a complete successful scan. Never sweep during an incomplete migration or after a failed/partial scan. GC is maintenance, not part of a player's foreground write.
+- Deleting a filesystem or file must remove only its reference; shared content remains until the sweep proves it is unreferenced. `DELETEALL` continues to delete the whole local database and must drain/disable all new content and filesystem writes before requesting deletion.
+- Keep the current synchronous in-memory filesystem API where possible. Any async content resolution required by a referenced file must be designed explicitly; do not silently turn `readFile()` into a promise while existing callers expect a string. A compatibility/cache layer may hydrate content into the in-memory tree, but it must not reintroduce duplicate persisted payloads.
+
+### Versioning, migration, and recovery
+
+The existing save format is version 2. A new object store requires a database-version upgrade, but opening a version-3 database must not immediately rewrite every filesystem in one unbounded upgrade transaction. IndexedDB upgrade handlers should remain short and structural: create the new stores and migration metadata only. Perform data conversion after opening, in resumable bounded batches.
+
+Recommended migration sequence:
+
+1. Preserve every version-2 filesystem record unchanged as the rollback source. Add migration metadata with a schema version, phase, and per-filesystem completion/checkpoint state.
+2. Read one legacy filesystem record (or a small bounded batch), extract each inline string as UTF-8 content, create/reuse immutable content records, and produce a referenced filesystem snapshot.
+3. Write the content records, converted filesystem snapshot, and that filesystem's migration checkpoint in one multi-store transaction. Re-running a completed batch must be idempotent.
+4. Validate converted trees: every reference resolves, byte lengths and hashes match, and metadata/permissions/paths are preserved. Keep the legacy record or a separately retained backup until the full world has passed validation.
+5. Only after all records validate, mark the world as using the new format. Keep a read-only legacy fallback for recovery until a later, explicitly tested cleanup milestone.
+6. On quota, abort, or validation failure, leave the last committed batch recoverable, show the startup-error recovery state, and never auto-delete or reset the user's save.
+
+The migration must tolerate interrupted tabs/reloads and repeated startup. It must also account for worlds with missing filesystem records, sparse node IDs, empty files, malformed legacy values, and partially migrated content. Do not claim rollback safety until tests prove that both the old and new readers can recover the intended state at each migration checkpoint.
+
+### Format inspection and executable trust
+
+Use a versioned file-format registry with bounded header/magic matching and safe fallbacks. A recognized header selects an inspector; extension is only a display hint. Initial inspectors can cover UTF-8 text, structured text/config, generic binary/hex, and the simulated executable format. Unknown, truncated, or malformed content must remain inspectable through a safe generic byte/hex view. Inspection must not execute content.
+
+For command files, separate three concepts:
+
+1. **File format:** the visible simulated executable header/bytecode and inspector representation.
+2. **Canonical command identity:** a trusted registry entry mapping a stable command ID to its internal JavaScript handler and canonical simulated representation. The representation is intentionally not a faithful serialization of JavaScript.
+3. **Installation authorization:** a trusted installed-command manifest belonging to the player's terminal. Dispatch checks this manifest and canonical identity, not a remote `C:\\System\\bin` filename or arbitrary file header. A copied command file remains ordinary inspectable/copyable content and cannot install or authorize itself.
+
+The manifest and command identity must be populated only through trusted generation/migration/installation code, not ordinary `TOUCH`, `WRITE`, copy, or user-controlled file metadata. The exact persisted manifest location and how existing saves are migrated remain implementation decisions, but remote filesystems must never grant extra commands. MAL must use the same terminal-installed authorization boundary while retaining its existing context semantics until those are separately corrected and tested.
+
+### Implementation gates and unresolved choices
+
+Before production code changes, build focused tests for content identity/collision handling, UTF-8 and binary lengths, shared references, copy-on-write isolation, atomic abort behavior, deletion/GC, concurrent queued saves, legacy reads, migration interruption/resume, quota failure, and preservation of permissions/metadata. Add an E2E save/reload case that copies a file between two computers, edits one copy, and proves the other is unchanged after reload.
+
+Still to decide during implementation: exact ID encoding and collision suffix strategy; exact file-entry schema; whether content records are deduplicated across all payload types or only above a size threshold; canonical executable manifest location; how the current in-memory tree is hydrated without breaking synchronous callers; migration batch size and progress UX; and when legacy backups can safely be retired. These are engineering design choices unless they change player-visible behavior or gameplay, in which case raise them for owner input.
+
+### Current persistence constraints confirmed by source
+
+- `FileSystem.save()` snapshots `{root: this.root}` and writes one node key in its own `filesystems` transaction.
+- `FileSystem.loadMany()` reads all filesystem values and keys in one readonly transaction, then rebuilds the requested node-ID order in memory.
+- `ArrayStorage.saveMany()` serializes its input before opening IndexedDB and writes its named records in one `arrays` transaction. It does not atomically include filesystem records.
+- `saveAllArrays()` intentionally excludes each node's `fileSystem`; filesystem persistence is separate. Thus a world save currently has no single transaction spanning world arrays and all filesystem trees.
+- `DELETEALL` disables the existing persistence paths, drains queued brute-force checkpoint writes, then requests deletion of the complete database. A future content writer must join the same shutdown barrier.
+- Startup compatibility code may create missing command files and save each affected filesystem independently. Migration must account for this existing legacy-world mutation path.
+
+These constraints make a staged, per-filesystem migration with atomic content+filesystem batches safer than a single giant world transaction. They also mean the new design must explicitly solve ordering between background saves and migration before enabling writes to the new format.
