@@ -64,6 +64,7 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Shared content — read and hydration primitives
 
-- **IMPLEMENTED — AUTOMATED VERIFICATION PENDING:** added content record validation, callback-based IndexedDB lookup, and runtime file-entry hydration with defensive binary copies.
+- **IMPLEMENTED — AUTOMATED-VERIFIED:** added content record validation, callback-based IndexedDB lookup, and runtime file-entry hydration with defensive binary copies. Full Playwright regression passed in [Actions run #495](https://github.com/Doomlazer/Hacker2000/actions/runs/52635545340).
 - Missing/malformed references fail explicitly; hydration preserves each entry's independent metadata while materializing its own content value.
 - Focused tests cover UTF-8/binary reads, shared-reference metadata isolation, binary mutation isolation, missing IDs, unsupported versions and byte-length mismatch. No production schema/store/version/save/load changes.
+- Next gate: design and test prepared atomic content+filesystem-reference batches, including copy-on-write divergence, abort/quota handling and save ordering; re-audit mutation/save callers before production integration.
