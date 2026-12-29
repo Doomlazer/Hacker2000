@@ -187,3 +187,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full source findings, design cons
 - Command payloads: 179,765 command-file entries, 34 names, 10,363,588 UTF-8 bytes. One representative existing payload per command name: 3,498 bytes; estimated canonical-payload reduction: 10,360,090 bytes before filesystem reference/record overhead.
 - This benchmark measures UTF-8 string payloads only, not actual IndexedDB physical storage or quota consumption. The generated world is random; a separate E2E profile showed 209,532 files and 14,605 duplicate bytes. Use as a baseline range, not a fixed invariant.
 - Evidence: [GitHub Actions run #479](https://github.com/Doomlazer/Hacker2000/actions/runs/52626433749), commit `75e182f2cccab6bd1076341e969f48b387d5aea8`.
+
+### IndexedDB transaction helpers
+
+- H2KIndexedDB.withTransaction(storeName, mode, enqueue, openDatabase?) remains the existing single-store API used by ArrayStorage and FileSystem.
+- H2KIndexedDB.withTransactionStores(storeNames, mode, enqueue, openDatabase?) is an additional multi-store API. Its callback receives (stores, transaction, setResult, fail), where stores[name] is the native object store for each requested name. Requests must be enqueued synchronously while the transaction is active; do not await asynchronous work inside the callback.
+- Both helpers resolve on transaction completion and reject on failure/abort. The multi-store helper is currently unused by production persistence code and has not yet passed browser regression verification.
