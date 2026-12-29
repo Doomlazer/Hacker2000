@@ -796,6 +796,11 @@ function doMouseUp(e) {
 }
 
 function doKeyDown(e) {
+    // Drop input during fresh-world generation or saved-world restoration.
+    // Do not retain it for later: startup input must never dismiss the intro
+    // or become a terminal command once the first game frame begins.
+    if (!H2K_GAME_READY) return;
+
     if (player.intro) {
         player.intro = false;
         return; // Consume the intro-dismissal key so it cannot reach the terminal.
