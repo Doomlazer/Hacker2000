@@ -285,9 +285,9 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - No intended gameplay, UI, persistence schema or player-facing command behavior changes. PR #25 is merged.
 
 
-## 2026-12-29 — Brute-force subsystem extraction (verification pending)
+## 2026-12-29 — Brute-force subsystem extraction
 
-- Active branch: `refactor/brute-force-subsystem`.
-- `brutecCommand()`, `spawnBruteWin()` and `doBrute()` are grouped in `js/computer/bruteForce.js`; existing global function names and collaborator ownership are retained.
-- Direct command lifecycle regression probes were added. Full browser regression is running in Actions [#52575857223](https://github.com/Doomlazer/Hacker2000/actions/runs/52575857223), run #327.
-- **IMPLEMENTED — UNVERIFIED.** Do not merge until the full browser regression passes.
+- **AUTOMATED-VERIFIED / MERGED:** PR [#26](https://github.com/Doomlazer/Hacker2000/pull/26), squash merge `4c8635defaadf2916670c139111e96fdb8b9d5ba`.
+- Extracted the brute-force command and simulation functions into `js/computer/bruteForce.js`, retaining existing global interfaces and collaborator ownership.
+- Full Playwright regression passed against final PR head in Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687).
+- No intended gameplay, UI, authentication-policy or persistence-schema changes.
