@@ -402,6 +402,31 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(localLogin.authenticated).toBe(true);
     expect(localLogin.accountIndex).toBe(1);
 
+    progress("Checking the in-game SSH help matches public-key and cached-account behavior");
+    const sshHelpText = await page.evaluate(() => {
+        const originalCast = cast;
+        const originalReaderWindows = player.readerWindow;
+        const terminal = originalCast[0];
+        const originalDisplayLines = terminal.displayLines;
+        const originalSpeech = player.t2s;
+        try {
+            cast = originalCast.slice();
+            player.readerWindow = originalReaderWindows.slice();
+            terminal.displayLines = [...originalDisplayLines];
+            player.t2s = false;
+            helpCommand(terminal);
+            return player.readerWindow[player.readerWindow.length - 1].originalText;
+        } finally {
+            cast = originalCast;
+            player.readerWindow = originalReaderWindows;
+            terminal.displayLines = originalDisplayLines;
+            player.t2s = originalSpeech;
+        }
+    });
+    expect(sshHelpText).toContain("first tries public-key authentication for the local account's username");
+    expect(sshHelpText).toContain("logs record whether authentication used publickey, a password, or cached credentials");
+    expect(sshHelpText).toContain("Cached credentials are separate from SSH public-key authentication.");
+
     progress("Checking Unix-like SU account switching and filesystem identity");
     const suProbe = await page.evaluate(async () => {
         if (player.nodeStack.length !== 1) throw new Error("SU test requires the local computer session.");
