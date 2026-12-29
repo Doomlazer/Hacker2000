@@ -313,7 +313,7 @@ test("filesystem content adapter round-trips a detached tree and preserves local
         const dbName = "__h2k_filesystem_adapter_test__";
         const openTestDatabase = () => new Promise((resolve, reject) => {
             const request = indexedDB.open(dbName, 1);
-            request.onupgradeneeded = () => request.result.createObjectStore("contents");
+            request.onupgradeneeded = () => { request.result.createObjectStore("contents"); request.result.createObjectStore("filesystems"); };
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
         });
