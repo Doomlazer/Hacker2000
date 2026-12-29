@@ -43,3 +43,12 @@
 - **Verification:** push-triggered Actions [run #388](https://github.com/Doomlazer/Hacker2000/actions/runs/52601281577) passed; first/second reload restores were 816/801 ms. PR-triggered Actions [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577) also passed; first/second reload restores were 808/797 ms. Both used headed Microsoft Edge 159.0.4402.78 on `win11-arm-h2k`, Windows x64. The full `npm run test:e2e` suite passed in both runs.
 - **Interpretation boundary:** the historical 9.2-second and current headed-Edge results use different runner/browser environments and are not a controlled before/after. The user's reported sudden slowdown was not reproduced as a same-device regression. The algorithmic bottleneck was reproduced and the batch implementation verified to reduce filesystem restore from about 3.6-4.2 seconds to about 0.8 seconds in the same headed-Edge environment.
 - **Separate open request:** change the fresh-world progress label from “Loading game data” to wording such as “Creating game world”. This is unrelated UI text and was intentionally not bundled into PR #37.
+
+## PR #37 post-merge verification — Actions run #390 (2026-12-29)
+
+- **Status:** **AUTOMATED-VERIFIED on main.**
+- **Merged application revision:** `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d`.
+- **Workflow:** push-triggered [Actions run #390](https://github.com/Doomlazer/Hacker2000/actions/runs/52601717765), head SHA is the merge commit above; full `npm run test:e2e` passed.
+- **Environment:** headed Microsoft Edge 159.0.4402.78, self-hosted `win11-arm-h2k`, Windows x64.
+- **Reload measurements:** first reload restored 10,000 filesystems in 813 ms; second reload in 793 ms. Both were below the 3,000 ms regression guard.
+- This post-merge run confirms the PR #37 behavior on the actual main merge commit, in addition to PR-head runs #388 and #389.
