@@ -416,15 +416,52 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         { timeout: 15000 }
     );
 
-    progress("Refreshing into a new game and checking that no old brute windows return");
+    progress("Verifying DELETEALL removed the entire IndexedDB database before any new-world startup");
+    const databaseAfterDeleteAll = await page.evaluate(async () => {
+        if (typeof indexedDB.databases !== "function") {
+            throw new Error("This browser does not support IndexedDB database enumeration required by the DELETEALL test.");
+        }
+        return await indexedDB.databases();
+    });
+    expect(databaseAfterDeleteAll.some(database => database.name === "VirtualFileSystemDB")).toBe(false);
+
+    progress("Refreshing into a new game and checking every persistence store is newly initialized");
     await page.reload();
     await waitForGameReady("Fresh game after DELETEALL");
-    const freshGameBruteState = await page.evaluate(async () => ({
-        windowCount: player.bruteWindow.length,
-        savedJobs: await ArrayStorage.load("bruteJobs")
-    }));
-    expect(freshGameBruteState.windowCount).toBe(0);
-    expect(freshGameBruteState.savedJobs).toBeNull();
+    const freshGamePersistence = await page.evaluate(async () => {
+        const db = await ArrayStorage.openDatabase();
+        try {
+            return await new Promise((resolve, reject) => {
+                const transaction = db.transaction(["arrays", "filesystems"], "readonly");
+                const arraysStore = transaction.objectStore("arrays");
+                const filesystemsStore = transaction.objectStore("filesystems");
+                const arraysKeysRequest = arraysStore.getAllKeys();
+                const filesystemKeysRequest = filesystemsStore.getAllKeys();
+                const arraysCountRequest = arraysStore.count();
+                const filesystemsCountRequest = filesystemsStore.count();
+                transaction.oncomplete = () => resolve({
+                    arraysKeys: arraysKeysRequest.result,
+                    filesystemKeys: filesystemsKeysRequest.result,
+                    arraysCount: arraysCountRequest.result,
+                    filesystemsCount: filesystemsCountRequest.result,
+                    expectedFilesystemCount: nodes.length,
+                    windowCount: player.bruteWindow.length
+                });
+                transaction.onerror = () => reject(transaction.error);
+                transaction.onabort = () => reject(transaction.error || new Error("Fresh-world persistence inspection aborted."));
+            });
+        } finally {
+            db.close();
+        }
+    });
+    expect(freshGamePersistence.windowCount).toBe(0);
+    expect(freshGamePersistence.arraysKeys.sort()).toEqual([
+        "DNSServers", "DNSKeys", "cities", "emailProviders", "gUsers",
+        "locations", "map", "nodes", "nukes", "passwords"
+    ].sort());
+    expect(freshGamePersistence.arraysCount).toBe(10);
+    expect(freshGamePersistence.filesystemsCount).toBe(freshGamePersistence.expectedFilesystemCount);
+    expect(freshGamePersistence.filesystemKeys).toHaveLength(freshGamePersistence.expectedFilesystemCount);
 
     const unexpectedPageErrors = pageErrors.filter(error => error.message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
