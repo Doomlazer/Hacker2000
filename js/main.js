@@ -12,6 +12,7 @@ const H2K_TEST_ACCOUNTS = {
 let cast = [];
 let gUsers = [];
 let player;
+let H2K_GAME_READY = false;
 let locations = [];
 let map = [];
 let mapScale = 5;
@@ -230,7 +231,7 @@ function installDevelopmentTestBridge() {
 
     window.__H2K_TEST__ = {
         credentials: structuredClone(H2K_TEST_ACCOUNTS),
-        isReady: () => !!cast[0] && !!nodes[3]?.accounts?.[1],
+        isReady: () => H2K_GAME_READY && !!cast[0] && !!nodes[3]?.accounts?.[1],
         saveWorld: async () => await saveAllArrays(),
         async runTerminalCommand(nodeId, commandText) {
             const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
@@ -382,6 +383,7 @@ async function loadMap() {
 }
 
 function frame(timestamp) {
+    H2K_GAME_READY = true;
     //renderer.beginFrame();
     doBrute();
     doCleanLogs();
