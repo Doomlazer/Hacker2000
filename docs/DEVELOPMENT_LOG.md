@@ -122,12 +122,14 @@
 
 ## Broader project accuracy review — SCAN and SU command semantics (2026-12-29)
 
-- **Status:** **DOCUMENTATION CORRECTION IMPLEMENTED; PR AUTOMATED TEST PENDING.**
+- **Status:** **AUTOMATED-VERIFIED / MERGED.**
 - **Source evidence:** `scanCommand()` samples 100 entries from the existing `nodes` array, marks eligible undiscovered/non-nuked nodes in `player.selCountry` as discovered, and appends their IPs to `player.lastScanIP`. It does not create SSH/network connections.
 - **Source evidence:** `SCAN REG` loops through queued IPs and calls `regCommand()` for each match. Each call replaces the terminal text, so the final visible output is the last matching record rather than a list of all records.
 - **Source evidence:** `suCommand()` only mutates `win.admins`, an array owned by the current terminal window. No account or filesystem permission code reads this array; this is not privilege escalation.
 - **Corrections:** embedded HELP text, Player Reference, Technical Reference and Feature Inventory now state the actual behavior and experimental status. DIAL documentation now makes its required number explicit.
-- **Scope:** no command implementation, authentication, permission, network or gameplay behavior was changed. PR #42 browser regression validation is pending.
+- **Merge:** PR #42 squash-merged as `edde26b23089309834b7a9b9e3860ab9228e66c0`.
+- **Verification:** final-PR-revision Actions [run #398](https://github.com/Doomlazer/Hacker2000/actions/runs/52608465053) passed; merged-main [run #399](https://github.com/Doomlazer/Hacker2000/actions/runs/52608657116) passed.
+- **Scope:** no command implementation, authentication, permission, network or gameplay behavior was changed.
 
 ## PR #43 — explicit SSH username authentication (2026-12-29)
 
@@ -137,19 +139,28 @@
 - **Finding:** `sshCommand()` compared a username string to an array of account objects with `includes()`, so an explicit `USER@IP` could be rejected and ask for the username again. It also printed a generated account username/password to the browser console.
 - **Fix:** resolve the matching account object by `account.user`, set `player.authAccountIndex` before the password prompt, normalize username/password prompt flags, and remove credential logging.
 - **Regression:** E2E asserts explicit username selection, correct account index, password-prompt state, and zero credential-related console calls.
-- **Verification:** PR Actions [run #402](https://github.com/Doomlazer/Hacker2000/actions/runs/52608850939) passed. Post-merge main run #403 was queued at the time of this entry.
+- **Verification:** PR Actions [run #402](https://github.com/Doomlazer/Hacker2000/actions/runs/52608850939) passed. Post-merge main [run #403](https://github.com/Doomlazer/Hacker2000/actions/runs/52609085919) passed on merge commit `a434c761baaf002f7afc892ac43481f872104561`.
 - **Scope:** preserves cached-account auto-authentication and chained SSH/hop-by-hop EXIT behavior; no authentication policy, password rules, filesystem permissions or real network behavior changed.
 
 
 ## Broader project accuracy review — MAP RESET behavior (2026-12-29)
 
-- **Status:** **SOURCE-AUDITED; help/documentation correction in progress.**
+- **Status:** **SOURCE-AUDITED; HELP/DOCUMENTATION CORRECTION MERGED in PR #44.**
 - `mapScale` initializes to 5 on fresh startup, but `MAP RESET` sets it to 4, re-centers the map and resets render-progress counters. It does not reset city/node visibility or the city population threshold.
-- In-game MAP help, the embedded Mal90 manual, Player Reference and Technical Reference now describe the actual behavior rather than claiming all map settings return to defaults.
+- In-game MAP help, the embedded Mal90 manual, Player Reference and Technical Reference now describe the actual behavior rather than claiming all map settings return to defaults. PR #44 merged as `ea1aa2ad317cc7de2440e953e8f5a445becd60c6`.
 - Whether MAP RESET should restore the fresh-start zoom scale of 5 or intentionally use 4 is a small visual/UX decision for the owner. No scale behavior change was made.
 
 ## Broader project accuracy review — command-listing help (2026-12-29)
 
-- **Status:** **SOURCE-AUDITED; correction included in PR #44.**
+- **Status:** **SOURCE-AUDITED; correction merged in PR #44.**
 - The embedded HELP text said to type `BIN` to list installed commands, but there is no `BIN` command in the dispatcher or generated command files.
 - Replaced the incorrect instruction with `LS C:\\System\\bin`, which uses the existing filesystem listing command.
+
+## PR #44 — MAP RESET and command-listing help accuracy (2026-12-29)
+
+- **Status:** **AUTOMATED-VERIFIED / MERGED.**
+- **PR:** [#44 — Describe MAP RESET behavior accurately](https://github.com/Doomlazer/Hacker2000/pull/44), final branch head `ad69105f2df07fa7b6786c04973b157c496513ba`.
+- **Merge:** `ea1aa2ad317cc7de2440e953e8f5a445becd60c6`.
+- **Changes:** MAP RESET help/manual and confirmation now say it re-centers the map and sets zoom scale to 4; documentation clarifies it does not reset visibility/population settings. Embedded HELP now directs players to `LS C:\\System\\bin` rather than the nonexistent `BIN` command.
+- **Verification:** PR push Actions [run #407](https://github.com/Doomlazer/Hacker2000/actions/runs/52609453831) passed on source commit `5f65948b813806575ed9af66c87031bed55e347c`. Post-merge main run #408 is validating merge commit `ea1aa2ad317cc7de2440e953e8f5a445becd60c6`.
+- **Scope:** help/confirmation wording and documentation only; map scale and visibility behavior were not changed.
