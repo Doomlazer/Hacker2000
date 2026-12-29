@@ -20,10 +20,10 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Owner-authorized command and SSH-auth modernization — final verification
 
-- **Status:** IMPLEMENTED on `feature/unix-scan-su-ssh-keys`; final full E2E run #465 is pending.
+- **Status:** IMPLEMENTED and AUTOMATED-VERIFIED in Actions run #466; pending PR #45 merge.
 - `MAP RESET` now restores zoom scale 5, matching fresh-world initialization.
 - `SCAN` uses deterministic country-scoped batches of up to 100 undiscovered, non-nuked hosts, reports simulated services, queues discoveries, and supports repeated scans. `SCAN REG` aggregates all queued registration records.
 - `SU [username]` defaults to root; root can switch without a password, while non-root users authenticate against the target account. The active account index drives existing filesystem permissions. SSH hop identity is tracked per hop and restored by `EXIT`.
 - SSH logs distinguish `publickey`, `password`, and `cached credentials`. `SSH-KEYGEN` and `SSH-COPY-ID USER@IP` implement persistent virtual key identities and `authorized_keys`; this is a lightweight game simulation, not real cryptography or networking.
 - Dedicated tests cover SCAN discovery/service/registration behavior, SU identity and failed authentication, chained SSH restoration, SSH key generation/installation/permissions, explicit target-account public-key login, legacy-save command migration, and key authentication after reload.
-- The latest exact-username refinement is awaiting Actions run #465. Once it passes, update the evidence links and remove this item from the open roadmap.
+- Final exact-username public-key matching passed in Actions run #466. Remove this item after PR #45 is merged; no further design decision is pending within the authorized scope.
