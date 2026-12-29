@@ -147,3 +147,9 @@
 - `mapScale` initializes to 5 on fresh startup, but `MAP RESET` sets it to 4, re-centers the map and resets render-progress counters. It does not reset city/node visibility or the city population threshold.
 - In-game MAP help, the embedded Mal90 manual, Player Reference and Technical Reference now describe the actual behavior rather than claiming all map settings return to defaults.
 - Whether MAP RESET should restore the fresh-start zoom scale of 5 or intentionally use 4 is a small visual/UX decision for the owner. No scale behavior change was made.
+
+## Broader project accuracy review — command-listing help (2026-12-29)
+
+- **Status:** **SOURCE-AUDITED; correction included in PR #44.**
+- The embedded HELP text said to type `BIN` to list installed commands, but there is no `BIN` command in the dispatcher or generated command files.
+- Replaced the incorrect instruction with `LS C:\\System\\bin`, which uses the existing filesystem listing command.
