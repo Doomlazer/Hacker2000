@@ -85,7 +85,7 @@ SSH connections can be chained through intermediate computers. The player's node
 
 ## Startup progress semantics
 
-- `drawFSProgress(current, total, num)` is a shared display helper, not a single workload counter. Its case-0 label currently reads “Loading game data” for both fresh-world filesystem generation and saved-world resume.
+- `drawFSProgress(current, total, num, labelOverride)` is a shared display helper, not a single workload counter. Its default case-0 label is “Loading game data” for saved-world resume; fresh-world filesystem generation supplies the override “Creating game world”.
 - Fresh-world generation in `createAllFS()` advances by batches of generated location-backed filesystems and uses `locations.length` as its denominator. The checked-in seed data has 9,986 locations, so this path reports 9,986.
 - Saved-world resume in `loadAllArrays()` uses `arrayTotal = 9` plus `nodes.length`. With 10,000 node records, its total is 10,009: nine coarse progress increments for array-loading stages plus 10,000 filesystem restores. This is a progress-unit total, not a count of every underlying IndexedDB operation. DNS server and DNS key reads share one increment, and the optional `bruteJobs` read is not separately counted.
 - The 10,000 node records versus 9,986 location records is intentional in current seed data; 14 nodes have no generated location-backed filesystem. Persistence tests verify the 10,000 in-memory attachments and 9,986 persisted filesystem records.
