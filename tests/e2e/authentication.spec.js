@@ -23,44 +23,14 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
 
     const pageErrors = [];
     const consoleErrors = [];
-    const reportStartupDiagnostics = async label => {
-        const report = await page.evaluate(() => {
-            const navigation = performance.getEntriesByType("navigation")[0];
-            const resources = performance.getEntriesByType("resource");
-            const startup = window.__H2K_STARTUP_DIAGNOSTICS__;
-            return {
-                navigation: navigation ? {
-                    responseStartMs: Math.round(navigation.responseStart),
-                    domContentLoadedMs: Math.round(navigation.domContentLoadedEventEnd),
-                    loadEventMs: Math.round(navigation.loadEventEnd),
-                    transferSize: navigation.transferSize
-                } : null,
-                startupEvents: startup?.events || [],
-                resources: resources
-                    .filter(entry => /\\.js(?:$|\\?)|\\/data\\//i.test(entry.name))
-                    .map(entry => ({
-                        resource: entry.name.split("/").slice(-2).join("/"),
-                        type: entry.initiatorType,
-                        durationMs: Math.round(entry.duration),
-                        transferSize: entry.transferSize
-                    }))
-            };
-        });
-        console.log(`[H2K STARTUP DIAGNOSTICS] ${label}: ${JSON.stringify(report)}`);
-    };
-
-
     const failedRequests = [];
     page.on("pageerror", error => pageErrors.push({ message: error.message, stack: error.stack }));
     page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
     page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
 
     progress("Opening game in QA mode");
-    const initialNavigationStartedAt = Date.now();
     await page.goto("/?testMode=1");
-    progress(`Initial navigation completed in ${((Date.now() - initialNavigationStartedAt) / 1000).toFixed(1)}s`);
     await waitForGameReady("Initial startup");
-    await reportStartupDiagnostics("initial startup");
 
     const diagnostics = await page.evaluate(() => ({
         commandHandlerType: typeof window.commandHandler,
@@ -147,11 +117,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     progress("Saving world before first reload");
     await page.evaluate(() => window.__H2K_TEST__.saveWorld());
     progress("Reloading game to verify saved file contents");
-    const firstReloadStartedAt = Date.now();
     await page.reload();
-    progress(`First reload navigation completed in ${((Date.now() - firstReloadStartedAt) / 1000).toFixed(1)}s`);
     await waitForGameReady("First reload");
-    await reportStartupDiagnostics("first reload");
 
     progress("Verifying player, map, and nuclear state after reload");
     const worldStateAfter = await page.evaluate(
@@ -216,11 +183,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     }, originalDnsServers);
 
     progress("Reloading game to verify deletions and DNS restoration persisted");
-    const secondReloadStartedAt = Date.now();
     await page.reload();
-    progress(`Second reload navigation completed in ${((Date.now() - secondReloadStartedAt) / 1000).toFixed(1)}s`);
     await waitForGameReady("Second reload");
-    await reportStartupDiagnostics("second reload");
 
     progress("Verifying deleted files remain absent");
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(0, path), localPath)).toBe(false);

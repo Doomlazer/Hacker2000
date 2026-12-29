@@ -1,0 +1,106 @@
+# Feature Inventory
+
+This inventory maps capabilities visible in the checked-in source. **Source-present does not mean runtime-verified.** Unless explicitly noted, status below means the implementation is present in source; this audit did not execute the game.
+
+## Status vocabulary
+
+- **Implemented (source):** Relevant implementation and/or command path exists in the current branch.
+- **Partial / uncertain:** Some implementation exists, but the complete behavior, integration or reliability is unclear.
+- **Prototype / dormant:** Code exists but is not wired into the active game path.
+- **Known limitation:** Explicitly documented by the repository or directly evident in the integration.
+- **Not established:** No reliable evidence in the inspected source; do not treat as promised functionality.
+
+## Player shell and presentation
+
+| Feature | Status | Evidence / notes |
+|---|---|---|
+| Full-window Canvas game surface | Implemented (source) | `index.html`, `js/main.js`, `js/draw.js` |
+| Animated/movable terminal windows | Implemented (source) | `aniRect` in `js/animate.js`; window input/drawing in control/draw |
+| Mouse, keyboard, wheel input | Implemented (source) | Event handlers registered in `init()`; `js/control.js` |
+| Clipboard paste into terminal | Implemented (source) | Paste listener in `js/main.js` |
+| Responsive canvas resizing | Implemented (source) | `doResize()` in `js/util.js` |
+| Retro fonts and intro artwork | Implemented (source) | `fonts/`, `pics/intro.png`; font declarations in `index.html` |
+| WebGL renderer | Prototype / dormant | `GLRenderer` instantiated, but begin/flush calls are commented out in active frame loop |
+| In-game HTML browser | Prototype / dormant | `js/browser/` contains a canvas-browser implementation; startup includes are commented out and the active test block is commented out |
+
+## Mal90 operating system and terminal
+
+| Feature | Status | Evidence / notes |
+|---|---|---|
+| Command interpreter and installed-command check | Implemented (source) | `commandHandler()` checks the node's `C:\\System\\bin` |
+| HELP / scrollable reader | Implemented (source) | `helpCommand()`, `spawnReadWin()` |
+| PWD, LS, CD, READ, CLEAR, DATE, CLOCK | Implemented (source) | Command dispatch and helper functions |
+| FULLSCREEN, EXIT, ULIST, REG, SPEAK | Implemented (source) | Command dispatch |
+| Local MAL command execution | Implemented (source) | `MAL [COMMAND]` dispatch path |
+| Text-to-speech output and voice selection | Implemented (source) | `speak()`, player voice/toggle fields |
+| Tab completion | Partial / uncertain | In-game manual says it is "nearly adequate" and lists it as a known bug |
+| Window priority/focus | Partial / uncertain | In-game manual says window priority is still broken sometimes |
+| DELETEALL reset/debug command | Implemented (source) | Deletes IndexedDB database; destructive and should be clearly documented |
+
+## Simulated network and hacking
+
+| Feature | Status | Evidence / notes |
+|---|---|---|
+| Global map display and pan/zoom | Implemented (source) | `drawMap()`, map input and `MAP` command |
+| City markers and population filter | Implemented (source) | `MAP CITY`, `MAP POP` |
+| Discovered node markers | Implemented (source) | `MAP NODE`; player state stores map display preferences |
+| Node/IP generation and simulated network | Implemented (source) | `loadNodes()`, `generateIPs()` |
+| DNS lookup | Implemented (source) | `DNSLOOKUP` command and DNS data |
+| SSH remote connections | Implemented (source) | `sshCommand()`, node stack and authentication |
+| Cached remote credentials | Implemented (source) | Successful auth stored in compromised account/device state |
+| SCAN and SCAN REG | Implemented (source) | `scanCommand()`; registration queue |
+| BRUTE and BRUTE SCAN | Implemented (source) | `brutecCommand()`, brute window and password dataset |
+| Proxy/node routing visualization | Implemented (source) | Proxy stack and connection drawing routines |
+| Log cleaning | Implemented (source) | `doCleanLogs()` in active frame loop |
+| SU privilege escalation | Partial / uncertain | Command exists; source comment says "might need work" |
+| Network behavior against real computers | Not a feature | README explicitly says the simulated SSH environment is local and fictional |
+
+## Simulated computers and content
+
+| Feature | Status | Evidence / notes |
+|---|---|---|
+| Per-node simulated filesystem | Implemented (source) | `FileSystem`, `createFS()` |
+| File/folder operations and access model | Implemented (source) | `js/computer/filesystemDB.js` |
+| Simulated accounts and authentication | Implemented (source) | User/account creation and SSH auth flow |
+| Generated email servers/accounts | Implemented (source) | `populateEmailServers()` |
+| Email client, inbox and sent-mail UI | Implemented (source) | Mail commands, windows and draw/control handlers |
+| Generated phone numbers | Implemented (source) | `phoneGenerator.js` |
+| Simulated DIAL calls and phone messages | Implemented (source) | `DIAL`, `HANGUP`, DTMF and phone audio |
+| BBS/text artifacts | Implemented as data | `data/text/` contains text content; full in-game discovery path needs runtime validation |
+| Generated user identities | Implemented (source) | `User`, `Player`, user/account creation |
+| Procedural filesystem content | Implemented (source) | `createFS()` and filesystem helpers |
+
+## Side activities and world simulation
+
+| Feature | Status | Evidence / notes |
+|---|---|---|
+| Solitaire / DECK | Implemented (source) | `js/cards.js`, `DECK` commands |
+| Minesweeper / MS | Implemented (source) | `js/mineSweeper.js`, `MS` commands |
+| Audio player and playlist | Implemented (source) | `js/audio.js`, `AUDIO` command |
+| External audio streaming | Implemented (source) | Real URL playback; only explicitly documented real network activity |
+| DTMF tone generation | Implemented (source) | Web Audio oscillators in `playTone()` |
+| Clock window | Implemented (source) | `CLOCK` command and `GameTimer` |
+| Nuclear launch/world simulation | Implemented (source) | `js/nukes.js`, `NUKE` command and map visualization |
+| Economy (cash/crypto) | Partial / uncertain | Player fields exist; full loop and persistence semantics need review |
+| Campaign, missions, win/lose states | Not established | No documented campaign contract identified in this audit |
+
+## Persistence and data
+
+| Feature | Status | Evidence / notes |
+|---|---|---|
+| IndexedDB database | Implemented (source) | Database name `VirtualFileSystemDB`, schema version 2 |
+| Key/value array storage | Implemented (source) | `ArrayStorage` |
+| Per-node filesystem persistence | Implemented (source) | `FileSystem.save/load` |
+| Save/load of world and player state | Implemented (source) | `saveAllArrays()`, `loadAllArrays()` |
+| Persistence reliability | Known limitation | README explicitly calls persistence a work in progress and documents database reset workaround |
+| Migration/backup/import/export | Not established | No supported user-facing workflow confirmed by this audit |
+
+## Important audit findings
+
+1. **Source-only audit:** No browser launch or end-to-end test was run. Treat all feature statuses as source presence until manually tested.
+2. **Dormant browser prototype:** Browser files exist but the script tags and test instantiation are commented out.
+3. **Dormant WebGL path:** A WebGL renderer object is created, but the active frame loop currently uses Canvas drawing; WebGL frame calls are commented.
+4. **Legacy/stale script includes:** `index.html` contains script tags with `type="tex.javascript"` pointing at JSON files. Runtime data is separately loaded with `fetch()`; the tags appear unnecessary and include `data/countries.json`, which was not present in the enumerated `data/` directory.
+5. **Persistence warning:** The README documents a recovery path that deletes all local game data. Treat this as destructive troubleshooting, not normal operation.
+6. **In-game manual known bugs:** Window priority and tab completion are explicitly called out as imperfect.
+7. **Documentation drift:** README and in-game help both describe features, but neither is a complete, source-verified technical specification. This documentation set is intended to close that gap.
