@@ -284,6 +284,35 @@ function installDevelopmentTestBridge() {
         credentials: structuredClone(H2K_TEST_ACCOUNTS),
         isReady: () => H2K_GAME_READY && !!cast[0] && !!nodes[3]?.accounts?.[1],
         saveWorld: async () => await saveAllArrays(),
+        async verifyCommandSaveFailureHandling() {
+            const expectedMessage = "H2K injected command-save failure";
+            const originalOpenDatabase = ArrayStorage.openDatabase;
+            const previousCount = H2K_PERSISTENCE_DIAGNOSTICS.length;
+            ArrayStorage.openDatabase = async () => {
+                throw new Error(expectedMessage);
+            };
+
+            try {
+                // Exercise the real terminal dispatcher and its background save call.
+                const terminal = cast[0];
+                terminal.inputStr = "help";
+                commandHandler(terminal);
+                await Promise.resolve();
+                await Promise.resolve();
+            } finally {
+                ArrayStorage.openDatabase = originalOpenDatabase;
+            }
+
+            const diagnostic = H2K_PERSISTENCE_DIAGNOSTICS
+                .slice(previousCount)
+                .find(entry => entry.context === "World state command save");
+            if (!diagnostic || diagnostic.message !== expectedMessage) {
+                throw new Error("Command-triggered save failure was not captured by the background handler.");
+            }
+
+            await saveAllArrays();
+            return { reported: true, message: diagnostic.message, recovered: true };
+        },
         async runTerminalCommand(nodeId, commandText) {
             const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
                 .find(account => account.nodeId === nodeId);
