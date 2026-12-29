@@ -16,8 +16,8 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Broader project accuracy review
 
-- **Status:** IN PROGRESS — phase 1 source/documentation audit.
-- Audit baseline: `main` at `d87833dbbf738e4b2104484acece509d3804322e` (2026-12-29).
-- Confirmed documentation drift: README and Player Reference still described persistence as work in progress despite M1 automated persistence coverage and the later PR #37 reload optimization; Game Bible snapshot still claimed no automated test suite existed and referenced a stale 2026-10 source SHA; Feature Inventory repeated that stale persistence status and listed obsolete JSON script tags that are absent from current `index.html`.
-- Phase-1 documentation corrections were merged in [PR #39](https://github.com/Doomlazer/Hacker2000/pull/39) as `7538a4a356e975b7b224305c26954596d4445583`. No runtime/gameplay code changes were made in this pass.
-- Continue by comparing remaining player-facing status/help, startup diagnostics, command documentation and test claims against source and current test evidence. Record evidence-backed discrepancies and proposed corrections before expanding scope. This is not approval for gameplay redesign or broad architecture changes.
+- **Status:** IN PROGRESS — source/documentation and design-intent alignment.
+- Phase 1 documentation corrections were merged in [PR #39](https://github.com/Doomlazer/Hacker2000/pull/39) as `7538a4a356e975b7b224305c26954596d4445583`.
+- Phase 2 is recording owner-established design goals separately from implemented features. The Game Bible and Feature Inventory now distinguish accepted mission/story, morality, law-enforcement, device-diversity and network-boundary goals from current implementation.
+- **Confirmed implementation gap:** on-demand filesystem generation is an accepted goal, but current fresh-world initialization eagerly generates and persists all 9,986 location-backed filesystems in batches of 50; saved-world resume restores all 10,000 node filesystem objects. Record this as future architecture work; do not implement it as part of this audit.
+- Continue comparing player-facing status/help, startup diagnostics, command documentation and test claims against source and current test evidence. Record evidence-backed discrepancies and proposed corrections before expanding scope. This is not approval for gameplay redesign or broad architecture changes.
