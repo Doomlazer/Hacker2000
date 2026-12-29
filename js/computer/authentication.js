@@ -150,7 +150,7 @@ function handleAuthenticationInput(win, command) {
             } else if (installResult.alreadyInstalled) {
                 win.setText("Public key was already installed for " + account.user);
             } else {
-                win.setText("Number of key(s) added: 1\\nNow try: ssh " + node.ip_address +
+                win.setText("Number of key(s) added: 1\nNow try: ssh " + node.ip_address +
                     " (public-key authentication: " + installResult.fingerprint + ")");
             }
             return true;
