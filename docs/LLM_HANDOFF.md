@@ -131,7 +131,17 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 ## Current feature work — filesystem content compatibility adapter
 
 - Branch: `feature/shared-content-filesystem-adapter`, based on main `d86fdfd685938325f133c64565f70d8a9a7e03ec`.
-- **IMPLEMENTED — UNVERIFIED:** `H2KContentRepository.prepareFilesystemSnapshot(root)` produces detached prepared content entries and a synchronous version-1 reference-snapshot builder for the existing nested folder/file tree. `hydrateFilesystemSnapshot(snapshot, openDatabase)` supports legacy inline snapshots and hydrates version-1 references while retaining local metadata and removing storage-only fields from runtime entries.
-- E2E round-trip coverage has been added for nested folders, UTF-8/binary payloads, duplicate references, metadata preservation, non-mutation of the source root, and legacy compatibility. Full browser regression has not yet run.
+- **IMPLEMENTED — AUTOMATED-VERIFIED in PR #55:** `H2KContentRepository.prepareFilesystemSnapshot(root)` produces detached prepared content entries and a synchronous version-1 reference-snapshot builder for the existing nested folder/file tree. `hydrateFilesystemSnapshot(snapshot, openDatabase)` supports legacy inline snapshots and hydrates version-1 references while retaining local metadata and removing storage-only fields from runtime entries.
+- E2E round-trip coverage for nested folders, UTF-8/binary payloads, duplicate references, metadata preservation, non-mutation of the source root, and legacy compatibility passed in full Playwright browser regression [run #506](https://github.com/Doomlazer/Hacker2000/actions/runs/52637794522). PR #55 merged as `eebc1c5ca5ec21d9aad82cde379c06b8183e6ffb`.
 - No production `contents` store, DB_VERSION change, `FileSystem.save/load/loadMany` integration, migration, or mutation path changes. This adapter is a compatibility test surface only.
 - After browser verification, repeat the mutation/save call-site audit and define migration/recovery/quota and GC gates before integrating anything into production.
+
+
+## Current verified checkpoint — 2026-12-29 (PR #55 and follow-up audit)
+
+- Main merge commit: `eebc1c5ca5ec21d9aad82cde379c06b8183e6ffb`; docs-only audit updates follow this merge.
+- PR [#55](https://github.com/Doomlazer/Hacker2000/pull/55) merged; full Playwright regression [run #506](https://github.com/Doomlazer/Hacker2000/actions/runs/52637794522) passed.
+- `prepareFilesystemSnapshot()` / `hydrateFilesystemSnapshot()` are AUTOMATED-VERIFIED isolated compatibility adapters. No production `contents` store, DB version change, filesystem save/load wiring or migration exists.
+- The mutation/save audit is complete at source level. Key categories: terminal file commands; SSH key and authorized_keys operations; SSH/auth/session/chained-hop logs; brute-force logs; log grooming; email read-state and Inbox deletion; resume compatibility creation; lazy SSH utility installation; initial filesystem generation and DNS setup. `deleteFolder()` has no production caller. `saveAllArrays()` excludes filesystem trees.
+- `DELETEALL` currently disables persistence, disables brute-force checkpoint writes, drains the brute-force checkpoint promise and deletes the database. Future content/migration/GC writes must join this barrier.
+- **Next:** specify the production content-aware save coordinator and its relationship to the existing per-node save queue and reset barrier. Keep schema migration and production integration deferred until that coordinator has focused browser coverage.
