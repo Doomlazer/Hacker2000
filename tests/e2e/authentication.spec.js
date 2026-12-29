@@ -474,6 +474,12 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const publicContent = nodes[0].fileSystem.readFile(localPublicPath, 0);
         const privateFileExists = nodes[0].fileSystem.exists(localPrivatePath);
         const publicFileExists = nodes[0].fileSystem.exists(localPublicPath);
+        const privateKeyFile = nodes[0].fileSystem.getItem(localPrivatePath);
+        const publicKeyFile = nodes[0].fileSystem.getItem(localPublicPath);
+        const sshDirectory = nodes[0].fileSystem.getItem("C:\\Users\\root\\.ssh");
+        const privateKeyReadableByOtherUser = nodes[0].fileSystem.hasPermission(privateKeyFile, 1, "read");
+        const sshDirectoryTraversableByOtherUser = nodes[0].fileSystem.hasPermission(sshDirectory, 1, "execute");
+        const publicKeyReadableByOtherUser = nodes[0].fileSystem.hasPermission(publicKeyFile, 1, "read");
         if (privateContent === "File not found") return { keygenOutput, privateContent, publicContent, privateFileExists, publicFileExists, directoryExists: nodes[0].fileSystem.exists("C:\\Users\\root\\.ssh"), binaryExists: nodes[0].fileSystem.exists("C:\\System\\bin\\ssh-keygen"), accountIndex: player.authAccountIndex, currentUser: nodes[0].accounts[player.authAccountIndex]?.user };
         const pair = JSON.parse(privateContent);
         const copyPrompt = await run("SSH-COPY-ID " + targetUsername + "@" + remote.ip_address);
@@ -481,6 +487,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const copyOutput = await run(targetPassword);
         const authorizedPath = "C:\\Users\\" + targetUsername + "\\.ssh\\authorized_keys";
         const authorizedContent = remote.fileSystem.readFile(authorizedPath, 0);
+        const authorizedFile = remote.fileSystem.getItem(authorizedPath);
+        const authorizedKeyReadableByOtherUser = remote.fileSystem.hasPermission(authorizedFile, 2, "read");
         await run("EXIT");
         const keyLoginOutput = await run("SSH " + remote.ip_address);
         const keyLogin = {
@@ -494,11 +502,15 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             privateFileCreated: privateContent !== "File not found",
             privateFileExists,
             publicFileExists,
+            privateKeyReadableByOtherUser,
+            sshDirectoryTraversableByOtherUser,
+            publicKeyReadableByOtherUser,
             publicFileMatchesPrivate: publicContent.trim() === pair.publicLine,
             copyPrompt,
             copyPrompted,
             copyOutput,
             authorizedKeyInstalled: authorizedContent.includes(pair.publicLine),
+            authorizedKeyReadableByOtherUser,
             fingerprint: pair.fingerprint,
             keyLoginOutput,
             keyLogin,
@@ -509,11 +521,15 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(sshKeyProbe.privateFileCreated).toBe(true);
     expect(sshKeyProbe.privateFileExists).toBe(true);
     expect(sshKeyProbe.publicFileExists).toBe(true);
+    expect(sshKeyProbe.privateKeyReadableByOtherUser).toBe(false);
+    expect(sshKeyProbe.sshDirectoryTraversableByOtherUser).toBe(false);
+    expect(sshKeyProbe.publicKeyReadableByOtherUser).toBe(true);
     expect(sshKeyProbe.publicFileMatchesPrivate).toBe(true);
     expect(sshKeyProbe.copyPrompt.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("Enter password to install the SSH public key");
     expect(sshKeyProbe.copyPrompted).toBe(true);
     expect(sshKeyProbe.copyOutput.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("Number of key(s) added: 1");
     expect(sshKeyProbe.authorizedKeyInstalled).toBe(true);
+    expect(sshKeyProbe.authorizedKeyReadableByOtherUser).toBe(false);
     expect(sshKeyProbe.keyLoginOutput.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("authenticated using SSH public key");
     expect(sshKeyProbe.keyLogin.accountIndex).toBe(1);
     expect(sshKeyProbe.keyLogin.stack).toEqual([0, 3]);
