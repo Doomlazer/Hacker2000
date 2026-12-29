@@ -1,112 +1,171 @@
-// Interactive SSH username/password authentication for the classic-script terminal runtime.
-// Keep authentication state and player-visible responses compatible with the legacy dispatcher.
+// Interactive SSH and SU authentication for the classic-script terminal runtime.
+// Account indexes are also the filesystem permission identities on each computer.
+
+function ensureAuthAccountStack() {
+    if (!Array.isArray(player.authAccountStack) || player.authAccountStack.length !== player.nodeStack.length) {
+        player.authAccountStack = player.nodeStack.map((nodeID, index) => {
+            const node = nodes[nodeID];
+            if (index === player.nodeStack.length - 1) {
+                return Number.isInteger(player.authAccountIndex)
+                    ? player.authAccountIndex
+                    : (Number.isInteger(node?.authAccountIndex) ? node.authAccountIndex : -1);
+            }
+            if (Number.isInteger(node?.authAccountIndex)) return node.authAccountIndex;
+            return index === 0 ? 0 : -1;
+        });
+    }
+    return player.authAccountStack;
+}
+
+function setCurrentAuthAccount(accountIndex) {
+    const authStack = ensureAuthAccountStack();
+    if (authStack.length === 0) authStack.push(accountIndex);
+    else authStack[authStack.length - 1] = accountIndex;
+    player.authAccountIndex = accountIndex;
+    const nodeID = player.nodeStack[player.nodeStack.length - 1];
+    if (nodes[nodeID]) nodes[nodeID].authAccountIndex = accountIndex;
+}
+
+function beginSSHAuthSession() {
+    const authStack = ensureAuthAccountStack();
+    const currentNode = nodes[player.nodeStack[player.nodeStack.length - 1]];
+    if (currentNode) currentNode.authAccountIndex = player.authAccountIndex;
+    authStack.push(-1);
+    player.authAccountIndex = -1;
+}
+
+function restorePreviousAuthSession() {
+    if (Array.isArray(player.authAccountStack) && player.authAccountStack.length > 1) {
+        player.authAccountStack.pop();
+    }
+    const nodeID = player.nodeStack[player.nodeStack.length - 1];
+    const fallback = Number.isInteger(nodes[nodeID]?.authAccountIndex)
+        ? nodes[nodeID].authAccountIndex
+        : 0;
+    const authStack = Array.isArray(player.authAccountStack) ? player.authAccountStack : [];
+    const restored = authStack.length ? authStack[authStack.length - 1] : fallback;
+    player.authAccountIndex = Number.isInteger(restored) && restored >= 0 ? restored : fallback;
+    if (nodes[nodeID]) nodes[nodeID].authAccountIndex = player.authAccountIndex;
+}
+
+function disconnectSSHSession(win, node) {
+    logSSHDisconnect(win, node);
+    player.nodeStack.pop();
+    restorePreviousAuthSession();
+    attachNode(win, nodes[player.nodeStack[player.nodeStack.length - 1]]);
+    win.setProxyText();
+}
 
 function handleAuthenticationInput(win, command) {
-    // Check if the player is entering a username or password,
-    // if not procees the commands
     if (player.askedForName) {
-        // check USERNAME
-        let notFound = true;
-        let stack = player.nodeStack;
-        let node = nodes[stack[stack.length-1]];
+        const node = nodes[player.nodeStack[player.nodeStack.length - 1]];
+        const username = Array.isArray(command) ? command.join(" ") : String(command);
+        player.tryAuthName = username;
+        let accountIndex = -1;
 
-        // the account name the player entered
-        player.tryAuthName = command;
-
-        // try to match an account username
         for (let i = 0; i < node.accounts.length; i++) {
-            // this is for setting the players 
-            // name at the start of the game
-            if (player.unactivated && i == 1) {
-                node.accounts[i].user = player.tryAuthName;
-            }
-
-            if (node.accounts[i].user == player.tryAuthName) {
-                // the entered username was valid, 
-                // so ask for pwd next command
-                notFound = false;
-                player.authAccountIndex = i;
-                player.askedForName = false;
-                player.askedForPwd = true;
-                win.authTries = 0;
-                win.text = `${node.ip_address}: Enter password`;
-                win.setText(win.text);
+            if (player.unactivated && i === 1) node.accounts[i].user = username;
+            if (node.accounts[i].user === username) {
+                accountIndex = i;
+                break;
             }
         }
 
-        // didn't match any accounts on the system
-        if (notFound) {
-            win.authTries ++;
+        if (accountIndex !== -1) {
+            player.pendingAuth = player.pendingAuth || { kind: "ssh" };
+            player.pendingAuth.accountIndex = accountIndex;
+            player.askedForName = false;
+            player.askedForPwd = true;
+            win.authTries = 0;
+            win.setText(node.ip_address + ": Enter password");
+        } else {
+            win.authTries = (win.authTries || 0) + 1;
             if (win.authTries >= 3) {
-                win.setText("Invalid user. Too many attempts\nDisconnected...");
                 player.askedForName = false;
                 win.authTries = 0;
-                logSSHDisconnect(win, node);
-                player.nodeStack.pop();
-                attachNode(win, nodes[stack.length-1]);
-                win.setProxyText();
+                if (player.nodeStack.length > 1) {
+                    player.pendingAuth = null;
+                    win.setText("Invalid user. Too many attempts\nDisconnected...");
+                    disconnectSSHSession(win, node);
+                } else {
+                    win.setText("Invalid user. Too many attempts");
+                }
             } else {
                 win.setText("Invalid user. Enter username");
             }
         }
-    } else if (player.askedForPwd) {
-        // check user entered password
+        return true;
+    }
 
-        let stack = player.nodeStack;
-        let node = nodes[stack[stack.length-1]];
-        let account = node.accounts[player.authAccountIndex];
+    if (!player.askedForPwd) return false;
 
-        player.tryAuthPwd = command;
+    const node = nodes[player.nodeStack[player.nodeStack.length - 1]];
+    const pending = player.pendingAuth || {
+        kind: player.nodeStack.length > 1 ? "ssh" : "activation",
+        accountIndex: player.authAccountIndex
+    };
+    const accountIndex = Number.isInteger(pending.accountIndex)
+        ? pending.accountIndex
+        : player.authAccountIndex;
+    const account = node.accounts[accountIndex];
+    const password = Array.isArray(command) ? command.join(" ") : String(command);
+    player.tryAuthPwd = password;
 
-        // this is for setting the players password 
-        // at the start of the game
-        if (player.unactivated) {
-            account.pwd = player.tryAuthPwd;
-            player.unactivated = false;
+    if (!account) {
+        player.askedForPwd = false;
+        player.pendingAuth = null;
+        win.setText("Authentication failed: account no longer exists.");
+        return true;
+    }
+
+    if (player.unactivated) {
+        account.pwd = password;
+        player.unactivated = false;
+    }
+
+    if (account.pwd === password) {
+        win.authTries = 0;
+        player.askedForPwd = false;
+        player.pendingAuth = null;
+
+        if (pending.kind === "su") {
+            const previousAccount = node.accounts[player.authAccountIndex];
+            setCurrentAuthAccount(accountIndex);
+            logSUSwitch(node, previousAccount, account);
+            win.setText("Switched to " + account.user);
+            return true;
         }
 
-        // password was correct
-        if (account.pwd == player.tryAuthPwd) {
-            win.setText(`Welcome, ${account.user}`);
-            let str = `${gameTimer.formatted()} - ${nodes[stack[stack.length-2]].ip_address} authenitcated with account ${account.user}\n`
-            node.fileSystem.appendFile(node.logFile, str);
-
-            // remember account for future auto authenitcation
-            if (!node.compromisedAccounts.includes(player.authAccountIndex)) {
-                node.compromisedAccounts.push(player.authAccountIndex);
-            }
-            if (!player.compromisedComputers.includes(node.ip_address)) {
-                player.compromisedComputers.push(node.ip_address);
-            }
-
-            // remember who signed in
-            node.lastAuthAccount = player.authAccountIndex; 
-
-            // clear fs dir (needed?)
-            win.node.fileSystem.changeDirectory("\\"); 
-
-            player.askedForPwd = false;
-            win.authTries = 0;
-            //notFound = false;
-            node.compromisedAccounts.push(player.authAccountIndex);
-        } else {
-            // wrong password entered
-            win.authTries ++;
-            if (win.authTries >= 3) {
-                win.setText("Invalid password. Too many attempts\nDisconnected...");
-                win.authTries = 0;
-                player.askedForPwd = false;
-                logSSHDisconnect(win);
-                player.nodeStack.pop();
-                attachNode(win, nodes[stack.length-1]);
-                win.setProxyText();
-                win.askedForPwd = false;
-            } else {
-                win.setText("Incorrect. Enter password");
-            }
+        setCurrentAuthAccount(accountIndex);
+        if (player.nodeStack.length > 1) {
+            logSSHAuthentication(win, node, account, "password");
+            if (!Array.isArray(node.compromisedAccounts)) node.compromisedAccounts = [];
+            if (!node.compromisedAccounts.includes(accountIndex)) node.compromisedAccounts.push(accountIndex);
+            if (!Array.isArray(player.compromisedComputers)) player.compromisedComputers = [];
+            if (!player.compromisedComputers.includes(node.ip_address)) player.compromisedComputers.push(node.ip_address);
+            node.lastAuthAccount = accountIndex;
         }
+        if (node.fileSystem && typeof node.fileSystem.changeDirectory === "function") {
+            node.fileSystem.changeDirectory("\\", accountIndex);
+        }
+        win.setText("Welcome, " + account.user);
     } else {
-        return false;
+        win.authTries = (win.authTries || 0) + 1;
+        if (win.authTries >= 3) {
+            win.authTries = 0;
+            player.askedForPwd = false;
+            player.pendingAuth = null;
+            if (pending.kind === "su") {
+                win.setText("su: Authentication failure");
+            } else if (player.nodeStack.length > 1) {
+                win.setText("Invalid password. Too many attempts\nDisconnected...");
+                disconnectSSHSession(win, node);
+            } else {
+                win.setText("Invalid password. Too many attempts");
+            }
+        } else {
+            win.setText(pending.kind === "su" ? "su: Incorrect password. Try again" : "Incorrect. Enter password");
+        }
     }
     return true;
 }
