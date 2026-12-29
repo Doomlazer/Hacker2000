@@ -45,6 +45,119 @@ function installDevelopmentTestBridge() {
     window.__H2K_TEST__ = {
         credentials: structuredClone(H2K_TEST_ACCOUNTS),
         isReady: () => H2K_GAME_READY && !!cast[0] && !!nodes[3]?.accounts?.[1],
+        getComputerGenerationProbe() {
+            const requiredCommands = [
+                "exit", "ls", "ulist", "read", "cd", "pwd", "ssh", "clear",
+                "su", "mail", "reg", "date", "clock", "touch", "write", "del"
+            ];
+            const sampleNodeIds = [0, 3, 256, 512];
+            const sampleNodes = sampleNodeIds.map(nodeId => {
+                const node = nodes[nodeId];
+                const fs = node?.fileSystem;
+                const account = node?.accounts?.[1];
+                const bin = fs?.getFolder("C:\\System\\bin");
+                return {
+                    nodeId,
+                    idMatches: node?.id === nodeId,
+                    hasIpAddress: typeof node?.ip_address === "string" && node.ip_address.length > 0,
+                    hasRootAccount: node?.accounts?.[0]?.user === "root",
+                    hasUserAccount: !!account?.user && !!account?.pwd && account.userId === 1,
+                    hasFilesystem: !!fs,
+                    hasSystemFolder: !!fs?.getFolder("C:\\System"),
+                    hasRootUsersFolder: !!fs?.getFolder("C:\\Users\\root"),
+                    hasHomeFolder: !!(account?.user && fs?.getFolder("C:\\Users\\" + account.user)),
+                    missingCommands: requiredCommands.filter(command => !bin?.files?.[command])
+                };
+            });
+
+            const accountDataErrors = [];
+            for (let i = 0; i < locations.length; i++) {
+                const node = nodes[i];
+                const account = node?.accounts?.[1];
+                const emailParts = typeof locations[i]?.email === "string"
+                    ? locations[i].email.split("@")
+                    : [];
+                if (!node || node.id !== i || !node.ip_address ||
+                    !Array.isArray(node.accounts) || !account?.user || !account?.pwd ||
+                    account.userId !== 1 || !Array.isArray(node.dns) || node.dns.length !== 2 ||
+                    node.logFile !== "C:\\System\\logs\\logs.txt" ||
+                    emailParts.length !== 2 || !emailParts[0] || !emailProviders.includes(emailParts[1])) {
+                    accountDataErrors.push(i);
+                }
+            }
+
+            const providerMappings = emailProviders.map((provider, index) => {
+                const nodeId = (index + 1) * 256;
+                const node = nodes[nodeId];
+                const fs = node?.fileSystem;
+                return {
+                    provider,
+                    nodeId,
+                    nodeIsEmailServer: node?.type === "eMail Server",
+                    dnsMatches: DNSKeys[provider.toLocaleLowerCase()] === node?.ip_address,
+                    filesystemLoaded: !!fs,
+                    emailRootExists: !!fs?.getFolder("C:\\Email")
+                };
+            });
+
+            const dnsFileSystems = [1, 2].map(nodeId => {
+                const fs = nodes[nodeId]?.fileSystem;
+                const bin = fs?.getFolder("C:\\System\\bin");
+                const contents = fs?.readFile("C:\\System\\DNS\\entries.txt", 0);
+                let entries = null;
+                try {
+                    entries = contents ? JSON.parse(contents) : null;
+                } catch (error) {
+                    // Missing or malformed DNS data remains a failed invariant.
+                }
+                return {
+                    nodeId,
+                    hasDnsFolder: !!fs?.getFolder("C:\\System\\DNS"),
+                    hasDnsCommand: !!bin?.files?.dns,
+                    dnsEntriesMatch: !!entries && JSON.stringify(entries) === JSON.stringify(DNSKeys)
+                };
+            });
+
+            const mailboxSamples = [0, 3].map(nodeId => {
+                const email = locations[nodeId]?.email;
+                const parts = typeof email === "string" ? email.split("@") : [];
+                const providerIndex = emailProviders.indexOf(parts[1]);
+                const providerNodeId = providerIndex >= 0 ? (providerIndex + 1) * 256 : -1;
+                const fs = nodes[providerNodeId]?.fileSystem;
+                const basePath = "C:\\Email\\" + parts[0];
+                const accountFolder = fs?.getFolder(basePath + "\\Acct");
+                const inboxFolder = fs?.getFolder(basePath + "\\Inbox");
+                const sentFolder = fs?.getFolder(basePath + "\\Sent");
+                const password = fs && fs.readFile(basePath + "\\Acct\\pswd.txt", 0);
+                return {
+                    nodeId,
+                    providerNodeId,
+                    hasAccountFolder: !!accountFolder,
+                    hasInboxFolder: !!inboxFolder,
+                    hasSentFolder: !!sentFolder,
+                    passwordMatches: password === nodes[nodeId]?.accounts?.[1]?.pwd
+                };
+            });
+
+            const specialNode = nodes[locpnum];
+            const specialFilesystem = specialNode?.fileSystem;
+            const specialBin = specialFilesystem?.getFolder("C:\\System\\bin");
+            return {
+                locationCount: locations.length,
+                accountDataErrorCount: accountDataErrors.length,
+                accountDataErrors: accountDataErrors.slice(0, 10),
+                sampleNodes,
+                providerMappings,
+                dnsFileSystems,
+                mailboxSamples,
+                specialNode: {
+                    nodeId: locpnum,
+                    hasSpecialAccount: !!specialNode?.accounts?.some(account => account.user === "V1d30Dr0m3"),
+                    hasSourceFolder: !!specialFilesystem?.getFolder("C:\\Users\\V1d30Dr0m3\\Documents\\mal90\\SourceCode\\TonySoft"),
+                    hasNukeCommand: !!specialBin?.files?.nuke
+                }
+            };
+        },
         saveWorld: async () => await saveAllArrays(),
         async createBruteResumeProbe() {
             const node = nodes[3];
