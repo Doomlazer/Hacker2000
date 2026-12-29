@@ -242,7 +242,9 @@ function sshCommand(win, command) {
 
     const sourceNode = nodes[player.nodeStack[player.nodeStack.length - 1]];
     const sourceAccountIndex = player.authAccountIndex;
-    const keyMatch = findAuthorizedSSHAccount(sourceNode, sourceAccountIndex, target, explicitUsername ? player.tryAuthName : null);
+    // Match the requested remote login name exactly. Without USER@IP, player.tryAuthName
+    // is the local account name, matching ordinary SSH's default username behavior.
+    const keyMatch = findAuthorizedSSHAccount(sourceNode, sourceAccountIndex, target, player.tryAuthName);
     beginSSHAuthSession();
     player.nodeStack.push(target.id);
     player.pendingAuth = { kind: "ssh" };
