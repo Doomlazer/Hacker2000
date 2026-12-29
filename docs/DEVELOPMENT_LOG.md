@@ -334,3 +334,15 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Scope:** Does not restore or clear reader/card/audio/Minesweeper windows. Their reload behavior remains a separate lifecycle question. No IndexedDB schema, object-store, key or record-format change.
 - **Verification:** IMPLEMENTED — UNVERIFIED. The new code/test revision has been committed and triggers the browser workflow. Await the owner's completion signal; do not poll or claim a passing result before it is reported.
 - **Next:** Inspect the Actions result when the owner reports completion; fix any regression within this approved scope, then update this status. Keep the branch unmerged until M1 review and explicit merge approval.
+
+
+## 2026-12-29 — M1 reload restoration regression verified
+
+- **Workflow:** [Browser regression tests, run #52464050008](https://github.com/Doomlazer/Hacker2000/actions/runs/52464050008)
+- **Result:** SUCCESS — one Playwright end-to-end test passed in 2.2 minutes on self-hosted runner `win11-arm-h2k`.
+- **Covered reload behavior:** A unique terminal transcript marker survived reload and appeared before `Welcome back...`; the active QA brute-force job was restored as a live `aniRect`, reattached to `cast`, and advanced another brute-search step after reload.
+- **Broader suite:** Authentication, local/remote filesystem mutations and reload persistence, email provider filesystem and synthetic email persistence/deletion, world/player/map/nuclear state, DNS data, game clock, injected filesystem and array-save failures, atomic multi-record rollback, and command-triggered background save failure recovery all passed.
+- **Startup diagnostics:** Fresh-world first frame at approximately 90.9 seconds in this headless Playwright run; resume first frame at approximately 11.0 seconds on first reload and 8.6 seconds on second reload. As previously documented, this headless timing is not representative of the owner's local/Edge startup timing.
+- **Expected environment diagnostic:** The exact `WebGL unavailable` page error was filtered as the known headless-browser condition; no unexpected console errors or failed requests were reported.
+- **Status update:** Active brute-job restoration and terminal transcript restoration move from IMPLEMENTED — UNVERIFIED to VERIFIED. The overall M1 automation suite is green at this commit. Manual fresh-world/resume testing by the owner remains pending before merge.
+- **Branch/merge:** PR #1 remains open on `maintenance/m1-test-harness`; `main` remains untouched.
