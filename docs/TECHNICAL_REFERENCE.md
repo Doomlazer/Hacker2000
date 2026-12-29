@@ -193,3 +193,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full source findings, design cons
 - H2KIndexedDB.withTransaction(storeName, mode, enqueue, openDatabase?) remains the existing single-store API used by ArrayStorage and FileSystem.
 - H2KIndexedDB.withTransactionStores(storeNames, mode, enqueue, openDatabase?) is an additional multi-store API. Its callback receives (stores, transaction, setResult, fail), where stores[name] is the native object store for each requested name. Requests must be enqueued synchronously while the transaction is active; do not await asynchronous work inside the callback.
 - Both helpers resolve on transaction completion and reject on failure/abort. The multi-store helper is currently unused by production persistence code and has not yet passed browser regression verification.
+
+
+### FileSystem persistence ordering
+
+`FileSystem._enqueueNodePersistence(nodeID, operation)` serializes filesystem writes and deletes by node ID across instances in the current JavaScript realm. `save()` captures its structured-clone snapshot synchronously at invocation, then queues persistence; `delete()` enters the same queue. The returned operation promise rejects on its own failure, while the internal queue tail recovers so subsequent operations can proceed. This is not cross-tab coordination.
