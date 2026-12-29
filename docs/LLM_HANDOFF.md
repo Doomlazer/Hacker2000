@@ -145,3 +145,13 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - The mutation/save audit is complete at source level. Key categories: terminal file commands; SSH key and authorized_keys operations; SSH/auth/session/chained-hop logs; brute-force logs; log grooming; email read-state and Inbox deletion; resume compatibility creation; lazy SSH utility installation; initial filesystem generation and DNS setup. `deleteFolder()` has no production caller. `saveAllArrays()` excludes filesystem trees.
 - `DELETEALL` currently disables persistence, disables brute-force checkpoint writes, drains the brute-force checkpoint promise and deletes the database. Future content/migration/GC writes must join this barrier.
 - **Next:** specify the production content-aware save coordinator and its relationship to the existing per-node save queue and reset barrier. Keep schema migration and production integration deferred until that coordinator has focused browser coverage.
+
+
+## Production content-aware save coordinator — design checkpoint
+
+- **Status: DESIGN DEFINED; not implemented.** See the detailed contract in ARCHITECTURE.md.
+- Preserve FileSystem.save() snapshot-at-invocation: clone synchronously, enqueue immediately on the existing per-node queue, then prepare/hash content inside the queued operation before the atomic contents + filesystems transaction. This prevents async digest work from reordering same-node saves.
+- Production must use FileSystem._enqueueNodePersistence as the sole per-node ordering authority. Refactor the isolated batch transaction body into an unqueued internal primitive at integration; do not stack the isolated _batchQueues as another production authority.
+- DELETEALL sets persistence-disabled first, then drains all filesystem queue tails plus H2K_BRUTE_SAVE_PROMISE before database deletion. Future migration/repair/GC must use the same admission/drain gate.
+- Keep synchronous in-memory file APIs, no legacy fallback after failed content commit, no eager content deletion, and no cross-tab ordering guarantee.
+- Next: implement/test an isolated injectable coordinator in a temporary IndexedDB database. Do not wire production FileSystem save/load or bump DB_VERSION until those tests pass and migration is separately planned.
