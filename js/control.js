@@ -369,7 +369,6 @@ function doMouseDown(e) {
     //gameTimer.setTime(10000);
     if (player.intro) {
         player.intro = false;
-        return; // Consume the click used to dismiss the intro.
     }
 
     if (e.button === 2) {
