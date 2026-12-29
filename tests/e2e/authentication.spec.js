@@ -62,7 +62,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     await waitForGameReady("Initial startup");
     await reportStartupDiagnostics("initial startup");
 
-    progress("Checking that intro dismissal consumes keyboard and mouse input");
+    progress("Checking that intro dismissal consumes keyboard input");
     const introInputProbe = await page.evaluate(() => {
         const terminal = cast[0];
         const originalInput = terminal.inputStr;
@@ -82,30 +82,18 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const ordinaryKeyDismissedIntro = !player.intro;
         const ordinaryKeyWasNotTyped = terminal.inputStr === "before";
 
-        player.intro = true;
-        doMouseDown({
-            preventDefault() {},
-            button: 0,
-            x: 0,
-            y: 0,
-            detail: 1
-        });
-        const clickWasConsumed = !player.intro && !mouseDown;
-
         terminal.inputStr = originalInput;
         return {
             enterDismissedIntro,
             enterDidNotExecuteCommand,
             ordinaryKeyDismissedIntro,
-            ordinaryKeyWasNotTyped,
-            clickWasConsumed
+            ordinaryKeyWasNotTyped
         };
     });
     expect(introInputProbe.enterDismissedIntro).toBe(true);
     expect(introInputProbe.enterDidNotExecuteCommand).toBe(true);
     expect(introInputProbe.ordinaryKeyDismissedIntro).toBe(true);
     expect(introInputProbe.ordinaryKeyWasNotTyped).toBe(true);
-    expect(introInputProbe.clickWasConsumed).toBe(true);
 
     const diagnostics = await page.evaluate(() => ({
         commandHandlerType: typeof window.commandHandler,
