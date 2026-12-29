@@ -252,6 +252,8 @@ function installDevelopmentTestBridge() {
                 !player.askedForName &&
                 !player.askedForPwd &&
                 node.compromisedAccounts.includes(1);
+            const accountIndex = node.lastAuthAccount;
+            const compromisedAccounts = [...node.compromisedAccounts];
 
             while (player.nodeStack.length > 1) {
                 win.inputStr = "exit";
@@ -261,8 +263,8 @@ function installDevelopmentTestBridge() {
             return {
                 authenticated,
                 nodeId,
-                accountIndex: node.lastAuthAccount,
-                compromisedAccounts: [...node.compromisedAccounts]
+                accountIndex,
+                compromisedAccounts
             };
         }
     };
