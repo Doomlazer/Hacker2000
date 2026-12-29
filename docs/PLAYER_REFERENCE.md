@@ -45,8 +45,8 @@ Command availability can depend on which virtual computer you are using and whic
 | `MAP POP [threshold]` | Filters city markers by population |
 | `MAP ZOOM [level]` | Changes map zoom |
 | `MAP RESET` | Re-centers the map and sets its default zoom scale to 5; it does not reset city/node visibility or the population filter |
-| `SCAN` | Scans for simulated nodes in the selected country |
-| `SCAN REG` | Displays registration details for matching queued nodes; current output is overwritten per match, so only the last matching record remains visible |
+| `SCAN` | Scans up to 100 undiscovered hosts in the selected country, reports simulated open services, and queues results. Repeat to continue. |
+| `SCAN REG` | Displays registration details for all queued scan results |
 | `DNSLOOKUP [domain]` | Looks up a domain using simulated DNS |
 | `SSH [IP]` | Connects to a simulated computer |
 | `SSH [USER@IP]` | Attempts a connection using a specified account |
