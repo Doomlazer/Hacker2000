@@ -4,10 +4,10 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `41fc40e72d0a41a8ba18feab29381866a56a0f4b` (PR #12 documentation update; latest main at handoff refresh).
+- **Current main HEAD:** `473110943c11c5ef105102a84e0334697058f2e9` (PR #13; base for the current work branch).
 - **Latest verified full regression:** Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515), successful on self-hosted `win11-arm-h2k`; Playwright passed for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Later PR-branch commits were documentation-only.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation extraction.
-- **Current work branch:** none; PR #10 is merged. Continue from `main`.
+- **Current work branch:** `refactor/extract-computer-window-factories`, based on the `main` SHA above; PR not yet opened.
 - **Latest completed batch:** six procedural computer-generation functions now live in `js/computer/computerGeneration.js`; `computerUtils.js` remains focused on interactive/runtime behavior.
 - **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), MERGED.
 - **Merge commit:** `02c8a4e999a33659a85fc13055170516733382ed`.
@@ -53,7 +53,7 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 1. PR #10 is MERGED at `02c8a4e999a33659a85fc13055170516733382ed`; its application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98` passed Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) on `win11-arm-h2k`.
 2. The six generation functions now live in `js/computer/computerGeneration.js`; `computerUtils.js` retains interactive/runtime behavior.
 3. The existing Playwright scenario verifies generated account/node metadata, filesystem roots and commands, provider/DNS mappings, mailbox consistency and special Mal90 content.
-4. **Next:** re-audit the remaining computer/runtime responsibility boundaries on the merged `main` and select the next cohesive, behavior-preserving extraction. Do not change gameplay or visuals without first discussing the impact.
+4. **Current batch:** review and validate the computer window-factory extraction on `refactor/extract-computer-window-factories`; merge after the existing browser regression passes.\n5. **After this batch:** re-audit the remaining computer/runtime responsibility boundaries and select the next cohesive, behavior-preserving extraction. Do not change gameplay or visuals without first discussing the impact.
 
 ## Development constraints
 
