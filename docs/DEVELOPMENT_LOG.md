@@ -487,3 +487,16 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Brute-force checkpoint tolerance:** the owner explicitly accepts that a reload may repeat up to roughly the last second of search due to periodic checkpointing. The required behavior is to resume near the saved position rather than restart from the beginning.
 - **Verification boundary:** the new brute-force exact-checkpoint and direct-player-mailbox changes remain **IMPLEMENTED — UNVERIFIED** pending Actions #233 at the last known status. Do not promote them to VERIFIED until the owner reports completion and the run is inspected.
 - **Next:** finish verification of the current changes, then close remaining M1 gaps using the roadmap. Keep the file-persistence human retest deferred; its covered paths are automated-verified only.
+
+
+## 2026-12-28 — Brute-force checkpoint and direct mailbox access VERIFIED (Actions #233)
+
+- **Tested code HEAD:** `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae` on `maintenance/m1-test-harness`.
+- **Evidence:** [Actions #233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) completed successfully on self-hosted `win11-arm-h2k`; Playwright regression: 1 passed in 59.6 seconds.
+- **Brute-force resume — VERIFIED:** test saved a nonzero search checkpoint, captured the persisted password index and loop count immediately before reload, then asserted the restored job matched both values before allowing another search step. The window rehydrated and continued. Owner accepts up to approximately one second of repeated search work due to checkpoint cadence; a restart from the beginning is not acceptable.
+- **Direct player mailbox — VERIFIED:** normal terminal `MAIL` command opened the player's assigned mailbox without entering address/provider credentials. Test checked resolved host/user, attached provider filesystem, and Inbox/Sent counts. Existing mail UI/storage retained; overhaul remains out of scope.
+- **Regression — VERIFIED:** full suite also passed local/remote authentication and file create/write/delete across two actual reloads, email-provider data/message persistence, DNS restoration, player/map/nuclear snapshot, game-clock continuity, transcript restoration, save failure reporting/recovery, and atomic array-batch rollback.
+- **Filesystem boundary:** automated tests establish the covered persistence paths; owner explicitly deferred human repetition. Do not claim human verification or universal durability.
+- **Known email UI issue:** owner reports clicking in email body changes the current email unexpectedly. **OBSERVED / USER-REPORTED**, deferred for follow-up; no mail overhaul during M1 unless it blocks the approved direct-access path.
+- **Remaining gaps:** ordinary-browser fresh-world/resume smoke test and broader interaction coverage remain distinct from this automated pass. Existing documented gaps include full email UI send/receive, active nuclear-event persistence, independent failure injection at every background save callsite, and reader/card/audio/Minesweeper child-window lifecycle. Review roadmap to determine which are M1 acceptance blockers versus deferred coverage.
+- **Branch/PR:** PR #1 remains open and unmerged; `main` untouched. Do not merge without explicit approval.
