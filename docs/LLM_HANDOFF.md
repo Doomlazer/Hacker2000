@@ -1,15 +1,18 @@
 ## Current pickup — terminal filesystem attachment audit (2026-12-29)
 
-- **Active branch:** `fix/attach-node-filesystem-reference`, based on main after handoff commit `17a77b7174151299a393a99e2ef6d5dc13ee1499`.
-- **Change:** source audit found `attachNode()` assigned `window.fileSystem = FileSystem[node.id]`; the authoritative instance is `node.fileSystem`. It now attaches that exact instance.
-- **Regression:** the existing QA terminal helper no longer overwrites the local or remote terminal filesystem after attachment. It asserts strict identity (`win.fileSystem === node.fileSystem`) for both the local path and remote path after real SSH authentication. Existing local/remote filesystem command and reload-persistence coverage is reused; no extra fresh-world boot or duplicate persistence test.
-- **Status:** IMPLEMENTED — AWAITING PR CI. Do not call this automated-verified until the full Playwright workflow passes.
+- **Main HEAD:** documentation refresh in progress; PR #35 merge commit is `350b2791c217720c8bb1dbaf16976a66f43d7ed8`.
+- **Merged PR:** [#35 — Attach terminal windows to their node filesystem](https://github.com/Doomlazer/Hacker2000/pull/35).
+- **Code/test head:** `857e8d643b813d75f01079cfdeb7bb8096a331cc).
+- **Verified:** full Playwright browser regression passed in Actions run #375 (`52592504319`): https://github.com/Doomlazer/Hacker2000/actions/runs/52592504319
+- **Change:** `attachNode()` now attaches `node.fileSystem`, the authoritative per-node filesystem instance. QA no longer overwrites local or remote terminal filesystem references and asserts strict identity after setup, including after real SSH authentication.
+- **Coverage boundary:** existing local/remote filesystem command and reload-persistence scenario reused; no duplicate persistence test or extra world boot. This verifies the terminal attachment reference on the exercised local and remote paths.
 - **Scope:** no persistence schema, filesystem format, SSH/session behavior, command semantics, gameplay or visual changes intended.
-- **Docs:** ARCHITECTURE, ROADMAP and DEVELOPMENT_LOG updated on this branch. This handoff section is the current pickup.
+- **Docs:** ARCHITECTURE, ROADMAP, DEVELOPMENT_LOG updated with exact verification evidence. This handoff section is the current pickup.
 
 ## Regression testing principle — owner clarified (2026-12-29)
 
 Regression testing should be efficient, but never at the expense of accuracy. Aim for comprehensive coverage of relevant contracts and meaningful failure modes without exhaustively repeating equivalent checks. Reuse setup and representative cases when they preserve the real production path; retain distinct tests for distinct contracts. A shortcut is acceptable only when its limitations are explicit and the evidence remains accurate. Never overstate partial, synthetic, source-audited or unverified coverage.
+
 
 ---
 
