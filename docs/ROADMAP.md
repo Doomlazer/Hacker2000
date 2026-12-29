@@ -72,7 +72,7 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 - [ ] Remove all temporary QA accounts, credentials, test-mode hooks, test tooling and related documentation before release / player-registration implementation.
 
 
-- [x] Consume the keyboard or mouse input used to dismiss the intro. The Playwright regression now dispatches actual Enter and ordinary-key keyboard events and verifies neither reaches the terminal, in addition to the mouse-dismissal assertion. Manual fresh-start confirmation remains pending.
+- [x] Consume the keyboard input used to dismiss the intro. Playwright dispatches actual Enter and ordinary-key keyboard events and verifies neither reaches the terminal. Mouse-dismissal behavior is unchanged. Manual fresh-start confirmation remains pending.
 
 
 - [x] Add QA-only startup timing instrumentation to distinguish browser navigation/assets, fresh-world filesystem generation and writes, email population, and saved-world filesystem restoration. Analyze the next reported Actions run before considering performance changes.
