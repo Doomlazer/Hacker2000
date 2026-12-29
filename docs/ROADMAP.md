@@ -6,7 +6,7 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Shared file-content repository and format-aware files — accepted architecture direction
 
-- **Status:** DESIGN PROPOSED — source audit and detailed persistence/mutation contract documented; isolated preparation, insertion, read, hydration and atomic batch primitives are implemented. PR #53's read/hydration tests passed; the new atomic-batch tests are awaiting browser regression. No production schema or filesystem integration.
+- **Status:** DESIGN PROPOSED — source audit and detailed persistence/mutation contract documented; isolated preparation, insertion, read, hydration and atomic batch primitives are implemented. PR #53's read/hydration tests passed; the atomic-batch tests passed full browser regression in Actions run #498 (PR #54). No production schema or filesystem integration.
 - Current file objects embed complete string content inside each per-computer filesystem tree. Each filesystem is persisted separately, so repeated payloads are serialized repeatedly. No shared content repository, content-addressed references, binary representation or magic-number format registry exists today.
 - Target: store unique immutable content once in a shared local IndexedDB repository; keep per-computer filesystem entries independent and lightweight, with separate ownership, permissions, paths and attributes. Use immutable common content plus copy-on-write scoped to one file entry on one computer: editing an entry on computer A must leave every other entry (including matching paths on computer B and other references on A) attached to the original content. File metadata and namespace remain per-computer; this is not a shared writable filesystem.
 - Add format identification from defined magic/header bytes and a registry of safe inspectors (text, structured formats, generic binary/hex, simulated executable/bytecode). Filename extensions may assist presentation but must not be trusted as format or executable identity.
@@ -75,3 +75,6 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - **IMPLEMENTED — UNVERIFIED:** added isolated `commitPreparedBatch()` to write prepared immutable content records and the referencing filesystem snapshot in one multi-store transaction. Collision-resolved IDs are supplied to a synchronous snapshot builder; same-node calls are serialized by a separate test-surface queue.
 - Added browser tests for two-computer shared payload and copy-on-write divergence, transaction rollback after content insertion when snapshot construction fails, and same-node invocation ordering.
 - No production store, DB version, filesystem serialization, save/load integration or migration. Full browser regression is the next verification gate.
+
+
+- **AUTOMATED-VERIFIED:** PR #54 merged as `35401ff9a21a03135d19ae1c3799118cdb9a1311`; full Playwright browser regression run #498 passed. Isolated atomic batch tests cover copy-on-write divergence, rollback, and same-node ordering. Production integration remains deferred.
