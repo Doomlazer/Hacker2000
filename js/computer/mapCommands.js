@@ -122,7 +122,8 @@ function getSimulatedScanServices(node) {
 
 function scanCommand(win, command) {
     if (command.length === 1) {
-        const queue = Array.isArray(player.lastScanIP) ? player.lastScanIP : [];
+        if (!Array.isArray(player.lastScanIP)) player.lastScanIP = [];
+        const queue = player.lastScanIP;
         const queued = new Set(queue);
         const candidates = nodes.filter(node => node && node.country === player.selCountry &&
             !node.nuked && !node.discovered && !queued.has(node.ip_address));
