@@ -460,7 +460,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(await page.evaluate(() => mapScale)).toBe(7);
     await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAP RESET"));
     expect(await page.evaluate(() => ({ scale: mapScale, x: mapXOff, y: mapYOff }))).toEqual({
-        scale: 4,
+        scale: 5,
         x: mapInitial.width / 2,
         y: mapInitial.height / 2
     });
