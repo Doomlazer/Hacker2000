@@ -21,6 +21,90 @@ class H2KIndexedDB {
         });
     }
 
+    // Multi-store transactions are a separate compatibility surface. Existing
+    // single-store callers retain their callback signature and injection point.
+    static async withTransactionStores(
+        storeNames,
+        mode,
+        enqueue,
+        openDatabase = () => H2KIndexedDB.openDatabase()
+    ) {
+        if (!Array.isArray(storeNames) || storeNames.length === 0 ||
+            storeNames.some(name => typeof name !== "string" || name.length === 0)) {
+            throw new TypeError("H2KIndexedDB.withTransactionStores requires a non-empty array of store names.");
+        }
+        if (new Set(storeNames).size !== storeNames.length) {
+            throw new TypeError("H2KIndexedDB.withTransactionStores store names must be unique.");
+        }
+        if (typeof enqueue !== "function") {
+            throw new TypeError("H2KIndexedDB.withTransactionStores requires an enqueue callback.");
+        }
+
+        const db = await openDatabase();
+        try {
+            return await new Promise((resolve, reject) => {
+                let result;
+                let settled = false;
+                let transaction;
+                const finishWithError = error => {
+                    if (settled) return;
+                    settled = true;
+                    reject(error || new Error("IndexedDB transaction failed."));
+                };
+
+                try {
+                    transaction = db.transaction(storeNames, mode);
+                } catch (error) {
+                    finishWithError(error);
+                    return;
+                }
+
+                transaction.oncomplete = () => {
+                    if (!settled) {
+                        settled = true;
+                        resolve(result);
+                    }
+                };
+                transaction.onerror = () => finishWithError(
+                    transaction.error || new Error("IndexedDB transaction failed.")
+                );
+                transaction.onabort = () => finishWithError(
+                    transaction.error || new Error("IndexedDB transaction aborted.")
+                );
+
+                const stores = Object.create(null);
+                try {
+                    for (const storeName of storeNames) {
+                        stores[storeName] = transaction.objectStore(storeName);
+                    }
+                } catch (error) {
+                    finishWithError(error);
+                    try { transaction.abort(); } catch (_) {
+                        // The transaction may already have completed or aborted.
+                    }
+                    return;
+                }
+
+                const setResult = value => { result = value; };
+                const fail = error => {
+                    if (settled) return;
+                    finishWithError(error);
+                    try { transaction.abort(); } catch (_) {
+                        // The transaction may already have completed or aborted.
+                    }
+                };
+
+                try {
+                    enqueue(stores, transaction, setResult, fail);
+                } catch (error) {
+                    fail(error);
+                }
+            });
+        } finally {
+            db.close();
+        }
+    }
+
     static async withTransaction(storeName, mode, enqueue, openDatabase = () => H2KIndexedDB.openDatabase()) {
         const db = await openDatabase();
         try {
