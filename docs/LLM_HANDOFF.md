@@ -95,6 +95,6 @@ Branch: `feature/shared-content-repository-primitives`.
 
 Implemented in `js/computer/filesystemDB.js`: `H2KContentRepository.preparePayload()` validates and prepares UTF-8 or byte payloads, computes byte length, hashes with Web Crypto SHA-256 when available, and uses unique IDs without deduplication when digest support is unavailable. `putPrepared()` resolves existing identical content by full payload comparison and safely allocates collision suffixes; all IDB requests are callback-chained without awaiting inside an active transaction.
 
-Added `tests/e2e/content-repository-primitives.spec.js` for byte lengths/input validation, deduplication, forced collisions and rollback. **Verification is pending.** The helpers are isolated and not used by production filesystem code. No schema/store/version/save-format change has been made.
+Added `tests/e2e/content-repository-primitives.spec.js` for byte lengths/input validation, deduplication, forced collisions and rollback. **AUTOMATED-VERIFIED:** the full Playwright browser regression passed in Actions [run #491](https://github.com/Doomlazer/Hacker2000/actions/runs/52634517795), against PR head `a64ea04d108cff96377371af77a11043bf87c337`. The helpers are isolated and not used by production filesystem code. No schema/store/version/save-format change has been made.
 
 Next: inspect and run the focused browser tests, then full regression. Do not integrate into filesystem save/load or create the production `contents` store until these primitives and subsequent hydration/lifecycle behavior are verified.
