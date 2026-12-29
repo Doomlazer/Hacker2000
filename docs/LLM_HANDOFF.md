@@ -7,7 +7,7 @@
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
 - Default branch: `main`.
-- Current `main` HEAD immediately before this handoff refresh: `cba5b9416cbf164f293678ebbff5dde4aae94129` (PR #45 and the post-merge documentation refresh are merged). Latest feature merge: PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45), squash commit `2d1183f73701e8fc060a8800dd38103ae5ba9786`.
+- Current `main` HEAD immediately before this handoff refresh: `9017887298540954d0e0b9e3f5b079e6d1328601` (PR #45 and its post-merge verification/documentation are merged). Latest feature merge: PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45), squash commit `2d1183f73701e8fc060a8800dd38103ae5ba9786`.
 - Latest merged player-facing help change: PR [#44](https://github.com/Doomlazer/Hacker2000/pull/44), squash merge `ea1aa2ad317cc7de2440e953e8f5a445becd60c6` (accurate MAP RESET and command-listing help). Latest runtime correctness fix: PR [#43](https://github.com/Doomlazer/Hacker2000/pull/43), merge `a434c761baaf002f7afc892ac43481f872104561` (explicit SSH username lookup and removal of credential logging).
 - Latest merged-main verification remains PR #44 headed-Edge [run #408](https://github.com/Doomlazer/Hacker2000/actions/runs/52609669737), testing merge commit `ea1aa2ad317cc7de2440e953e8f5a445becd60c6`. PR #45 source checks: [run #415](https://github.com/Doomlazer/Hacker2000/actions/runs/52612134167) passed MAP RESET scale 5 and deterministic SCAN behavior; [run #462](https://github.com/Doomlazer/Hacker2000/actions/runs/52618071717) passed the full suite including SU/session identity, simulated SSH key generation/install/authentication/logging, permissions, legacy-save migration and reload persistence. Final explicit-username key matching refinement is being checked in [run #465](https://github.com/Doomlazer/Hacker2000/actions/runs/52618927317). All use headed Microsoft Edge on the configured self-hosted `win11-arm-h2k` Windows x64 runner.
 - PR #37 branch `perf/batch-world-filesystem-restore` is merged; no active PR remains for that work.
@@ -37,9 +37,8 @@
 - The owner reports saved-world reload is now “almost instant” in local use after PR #37. This is qualitative owner confirmation, not a measured local benchmark. Controlled headed-Edge CI evidence remains recorded above.
 
 ### Next actions
-1. Check post-merge main Actions run #467 for PR #45's squash merge. The full PR suite passed in #466; update the handoff and technical reference with the post-merge result.
-2. Continue the broader source/help accuracy audit, focusing on startup diagnostics, remaining player-facing status/help, and test-coverage claims. Record evidence-backed findings in DEVELOPMENT_LOG.md and keep ROADMAP.md limited to open work.
-3. Keep on-demand filesystem generation as a separate accepted future architecture goal. Current generation and persistence behavior is documented in ROADMAP.md; do not implement it as part of this audit.
+1. Continue the broader source/help accuracy audit, focusing on startup diagnostics, remaining player-facing status/help, and test-coverage claims. Record evidence-backed findings in DEVELOPMENT_LOG.md and keep ROADMAP.md limited to open work.
+2. Keep on-demand filesystem generation as a separate accepted future architecture goal. Current generation and persistence behavior is documented in ROADMAP.md; do not implement it as part of this audit.
 
 ### Relevant project invariants
 - Preserve established gameplay, visuals, save formats and player-visible behavior during foundation cleanup.
