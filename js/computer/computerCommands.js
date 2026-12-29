@@ -339,7 +339,7 @@ Mal90 Operations Manual
 
         TOUCH [path] - Create an empty file. Does not overwrite existing files.
 
-        win.setText("WRITE [path] [text] - Replace file contents. Text may contain spaces.");
+        WRITE [path] [text] - Replace file contents. Text may contain spaces.
 
         DEL [path] - Delete a file. DEL does not delete directories.
 
@@ -586,7 +586,7 @@ function touchCommand(win, command) {
 function writeCommand(win, rawInput) {
     const match = rawInput.match(/^write\s+(?:"([^"]+)"|(\S+))\s+([\s\S]+)$/i);
     if (!match) {
-        win.setText('WRITE [path] [text] - Replace a file\\'s contents. Enclose text in quotes if desired.');
+        win.setText("WRITE [path] [text] - Replace a file's contents. Enclose text in quotes if desired.");
         return;
     }
 
