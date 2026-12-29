@@ -89,7 +89,7 @@ SSH connections can be chained through intermediate computers. The player's node
 - Fresh-world generation in `createAllFS()` advances by batches of generated location-backed filesystems and uses `locations.length` as its denominator. The checked-in seed data has 9,986 locations, so this path reports 9,986.
 - Saved-world resume in `loadAllArrays()` uses `arrayTotal = 9` plus `nodes.length`. With 10,000 node records, its total is 10,009: nine coarse progress increments for array-loading stages plus 10,000 filesystem restores. This is a progress-unit total, not a count of every underlying IndexedDB operation. DNS server and DNS key reads share one increment, and the optional `bruteJobs` read is not separately counted.
 - The 10,000 node records versus 9,986 location records is intentional in current seed data; 14 nodes have no generated location-backed filesystem. Persistence tests verify the 10,000 in-memory attachments and 9,986 persisted filesystem records.
-- The owner confirmed the 10,009 calculation is acceptable; no counter change is requested. A separate earlier request remains open to show “Creating game world” during fresh-world generation while retaining loading wording for saved-world resume. Do not treat the two startup paths' totals as equivalent.
+- The owner confirmed the 10,009 calculation is acceptable; no counter change was requested. PR #41 now supplies a path-specific label: fresh-world generation shows “Creating game world”, while saved-world resume retains “Loading game data”. The browser regression asserts both labels. Do not treat the two startup paths' totals as equivalent.
 
 ## Persistence details
 
