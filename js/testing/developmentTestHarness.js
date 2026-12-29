@@ -432,16 +432,25 @@ function installDevelopmentTestBridge() {
             // Node 0 is the local computer; remote QA nodes use the real SSH
             // and username/password command path.
             if (nodeId === 0) {
-                player.nodeStack = [0];
-                const localAccountIndex = Number.isInteger(node.authAccountIndex) && node.authAccountIndex >= 0
-                    ? node.authAccountIndex
-                    : 1;
-                player.authAccountIndex = localAccountIndex;
-                player.authAccountStack = [localAccountIndex];
-                node.authAccountIndex = localAccountIndex;
-                player.pendingAuth = null;
-                player.askedForName = false;
-                player.askedForPwd = false;
+                const alreadyLocal = player.nodeStack.length === 1 && player.nodeStack[0] === 0;
+                if (!alreadyLocal) {
+                    player.nodeStack = [0];
+                    const localAccountIndex = Number.isInteger(node.authAccountIndex) && node.authAccountIndex >= 0
+                        ? node.authAccountIndex
+                        : 1;
+                    player.authAccountIndex = localAccountIndex;
+                    player.authAccountStack = [localAccountIndex];
+                    player.pendingAuth = null;
+                    player.askedForName = false;
+                    player.askedForPwd = false;
+                } else if (!Number.isInteger(node.authAccountIndex) || node.authAccountIndex < 0) {
+                    const localAccountIndex = Number.isInteger(player.authAccountIndex) && player.authAccountIndex >= 0
+                        ? player.authAccountIndex
+                        : 1;
+                    player.authAccountIndex = localAccountIndex;
+                    player.authAccountStack = [localAccountIndex];
+                }
+                node.authAccountIndex = player.authAccountIndex;
                 attachNode(win, node);
             } else {
                 win.inputStr = "ssh " + node.ip_address;
