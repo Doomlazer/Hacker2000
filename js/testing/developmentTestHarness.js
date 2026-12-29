@@ -433,7 +433,13 @@ function installDevelopmentTestBridge() {
             // and username/password command path.
             if (nodeId === 0) {
                 player.nodeStack = [0];
-                player.authAccountIndex = 1;
+                const localAccountIndex = Number.isInteger(node.authAccountIndex) && node.authAccountIndex >= 0
+                    ? node.authAccountIndex
+                    : 1;
+                player.authAccountIndex = localAccountIndex;
+                player.authAccountStack = [localAccountIndex];
+                node.authAccountIndex = localAccountIndex;
+                player.pendingAuth = null;
                 player.askedForName = false;
                 player.askedForPwd = false;
                 attachNode(win, node);
