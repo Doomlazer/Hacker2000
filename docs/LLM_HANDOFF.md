@@ -1,5 +1,8 @@
 # Current pickup — brute-force and mail access follow-up (2026-12-28)
 
+- **Latest code/test HEAD:** `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae` on `maintenance/m1-test-harness`.
+- **Actions:** run [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) was found for that code revision and was pending when checked. Per owner instruction, do not poll; wait for the owner to report completion.
+
 - **Branch:** `maintenance/m1-test-harness`; PR #1 remains open and unmerged; `main` is untouched.
 - **Owner decision:** manual file-persistence retesting is deferred. Automated persistence evidence is sufficient for current M1 status, but docs must say automated VERIFIED and human verification NOT PERFORMED/deferred.
 - **Automated persistence evidence:** Actions [#222](https://github.com/Doomlazer/Hacker2000/actions/runs/52474256598) passed on `win11-arm-h2k`; includes local/remote file create/write/delete across real reloads, email-provider FS/message persistence, and representative save-failure/atomicity checks. Do not overstate this as universal durability or human verification.
