@@ -4,10 +4,12 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
+- **Latest maintenance merge:** `7b9bbbfeb5e9f3c6f39556a5034ac133bf28bfd9` (PR #3; docs-only PR filtering fix)
 - **Merged M1 commit:** `7d095c84721e08c79f1fb6ac517fd9cc2f01f7cc`
 - **M1 PR:** [#1 — Complete M1 persistence and regression hardening](https://github.com/Doomlazer/Hacker2000/pull/1) — CLOSED / MERGED.
-- **Working branch for this documentation refresh:** `docs/post-m1-merge-handoff`, created from `main`.
-- **No application code is being changed in this follow-up.**
+- **Latest workflow fix:** PR #3 merged; docs-only path exclusions now apply to both `push` and `pull_request` events.
+- **Latest workflow verification:** Actions #246 passed the full Playwright suite on `win11-arm-h2k`; Actions #245 push run was cancelled by the shared concurrency rule. The docs-only skip itself has not yet had a post-fix docs-only event test.
+- **Current next task:** owner-run ordinary-browser smoke check; see `ORDINARY_BROWSER_SMOKE_TEST.md`.
 
 ## M1 disposition
 
@@ -36,10 +38,10 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 
 Continue the P0 reliability baseline without adding gameplay features:
 
-1. Prepare a concise ordinary-browser smoke checklist covering clean fresh-world startup, saved-world resume, terminal input, the core SCAN/SSH/authentication/filesystem loop, mail window access, brute-window behavior, and basic window/map interactions.
-2. Exclude filesystem create/write/delete persistence retests from that checklist; those covered paths are already automated-VERIFIED and the owner deferred manual repetition.
+1. Run the prepared [ordinary-browser smoke checklist](ORDINARY_BROWSER_SMOKE_TEST.md) in a private/incognito context for clean-world startup and resume.
+2. Do not repeat filesystem create/write/delete persistence retests; those covered paths are automated-VERIFIED and manual repetition is deferred.
 3. Record browser/OS, exact steps, observed result and any defects. Only promote items to VERIFIED after actual execution evidence.
-4. After the smoke check, classify the remaining P0 items in `ROADMAP.md` against the agreed milestone scope before selecting further implementation work.
+4. After the smoke check, classify remaining P0 items in `ROADMAP.md` against the agreed milestone scope before selecting further implementation work.
 
 ## Development constraints
 
