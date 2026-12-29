@@ -407,21 +407,27 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         if (player.nodeStack.length !== 1) throw new Error("SU test requires the local computer session.");
         const terminal = cast[0];
         setCurrentAuthAccount(0);
+        const runLocalCommand = async commandText => {
+            terminal.inputStr = commandText;
+            await commandHandler(terminal);
+            await nodes[0].fileSystem._savePromise;
+            return { output: terminal.text };
+        };
         const targetUsername = nodes[0].accounts[1].user;
-        const userSwitch = await window.__H2K_TEST__.runTerminalCommand(0, "SU " + targetUsername);
+        const userSwitch = await runLocalCommand("SU " + targetUsername);
         const userIndex = player.authAccountIndex;
         const configFile = nodes[0].fileSystem.getItem("C:\\config.cfg");
         const userCannotWriteRootFile = !nodes[0].fileSystem.hasPermission(configFile, userIndex, "write");
 
-        const rootPrompt = await window.__H2K_TEST__.runTerminalCommand(0, "SU root");
-        await window.__H2K_TEST__.runTerminalCommand(0, "incorrect-password");
-        await window.__H2K_TEST__.runTerminalCommand(0, "incorrect-password");
-        const failedSwitch = await window.__H2K_TEST__.runTerminalCommand(0, "incorrect-password");
+        const rootPrompt = await runLocalCommand("SU root");
+        await runLocalCommand("incorrect-password");
+        await runLocalCommand("incorrect-password");
+        const failedSwitch = await runLocalCommand("incorrect-password");
         const remainedUnprivileged = player.authAccountIndex === 1 && player.nodeStack.length === 1;
 
-        await window.__H2K_TEST__.runTerminalCommand(0, "SU root");
+        await runLocalCommand("SU root");
         const rootPassword = nodes[0].accounts[0].pwd;
-        const rootSwitch = await window.__H2K_TEST__.runTerminalCommand(0, rootPassword);
+        const rootSwitch = await runLocalCommand(rootPassword);
         return {
             userSwitch: userSwitch.output,
             userIndex,
