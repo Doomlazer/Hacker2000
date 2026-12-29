@@ -299,6 +299,100 @@ function installDevelopmentTestBridge() {
             }
             return !!folder.files[filename];
         },
+        getPlayerEmailProbe() {
+            const email = locations[0]?.email;
+            if (!email) throw new Error("Player email address is not initialized.");
+            const [username, domain] = email.split("@");
+            const providerIndex = emailProviders.indexOf(domain);
+            if (providerIndex < 0) throw new Error("Player email provider was not found.");
+            const nodeId = (providerIndex + 1) * 256;
+            const fs = nodes[nodeId]?.fileSystem;
+            if (!fs) throw new Error("Player email provider filesystem is not loaded.");
+
+            const basePath = "C:\\Email\\" + username;
+            const inbox = fs.getFolder(basePath + "\\Inbox");
+            const sent = fs.getFolder(basePath + "\\Sent");
+            if (!inbox || !sent) throw new Error("Player email mailbox folders are missing.");
+
+            const inboxFiles = Object.keys(inbox.files || {}).sort();
+            const sentFiles = Object.keys(sent.files || {}).sort();
+            const firstInboxFile = inboxFiles.find(name => name !== "H2K-PERSISTENCE-TEST.eml");
+            return {
+                email,
+                username,
+                nodeId,
+                basePath,
+                password: fs.readFile(basePath + "\\Acct\\pswd.txt", 0),
+                expectedPassword: nodes[0].accounts[1].pwd,
+                inboxFiles,
+                sentFiles,
+                firstInboxContent: firstInboxFile ? fs.readFile(basePath + "\\Inbox\\" + firstInboxFile, 0) : null,
+                firstSentContent: sentFiles.length ? fs.readFile(basePath + "\\Sent\\" + sentFiles[0], 0) : null
+            };
+        },
+        async createEmailPersistenceProbe(content) {
+            const email = this.getPlayerEmailProbe();
+            const fs = nodes[email.nodeId].fileSystem;
+            const path = email.basePath + "\\Inbox\\H2K-PERSISTENCE-TEST.eml";
+            if (fs.getFolder(email.basePath + "\\Inbox").files["H2K-PERSISTENCE-TEST.eml"]) {
+                throw new Error("Email persistence probe already exists.");
+            }
+            const created = fs.createFile(path, 0, 0, content, 0);
+            if (!created) throw new Error("Could not create email persistence probe.");
+            await fs.save();
+            return { nodeId: email.nodeId, path, created };
+        },
+        readEmailPersistenceProbe(path) {
+            const email = this.getPlayerEmailProbe();
+            return nodes[email.nodeId].fileSystem.readFile(path, 0);
+        },
+        async deleteEmailPersistenceProbe(path) {
+            const email = this.getPlayerEmailProbe();
+            const fs = nodes[email.nodeId].fileSystem;
+            const deleted = fs.deleteFile(path, 0);
+            if (!deleted) throw new Error("Could not delete email persistence probe.");
+            await fs.save();
+            return deleted;
+        },
+        async verifyFilesystemSaveFailureRecovery(nodeId = 0) {
+            const fs = nodes[nodeId]?.fileSystem;
+            if (!fs) throw new Error("Filesystem for save-failure test is not loaded.");
+
+            const expectedMessage = "H2K injected IndexedDB open failure";
+            const originalOpenDatabase = FileSystem.openDatabase;
+            let observedMessage = null;
+            FileSystem.openDatabase = async () => {
+                throw new Error(expectedMessage);
+            };
+
+            try {
+                await fs.save();
+            } catch (error) {
+                observedMessage = error.message;
+            } finally {
+                FileSystem.openDatabase = originalOpenDatabase;
+            }
+
+            if (observedMessage !== expectedMessage) {
+                throw new Error("Filesystem save did not report the injected failure.");
+            }
+
+            const originalConsoleError = console.error;
+            console.error = (...args) => {
+                if (args[0] === "Previous filesystem save failed:") return;
+                originalConsoleError.apply(console, args);
+            };
+
+            let recovered = false;
+            try {
+                await fs.save();
+                recovered = true;
+            } finally {
+                console.error = originalConsoleError;
+            }
+
+            return { rejected: true, errorMessage: observedMessage, recovered };
+        },
         authenticate(nodeId) {
             const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
                 .find(account => account.nodeId === nodeId);

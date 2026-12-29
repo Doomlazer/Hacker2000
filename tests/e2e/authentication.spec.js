@@ -39,6 +39,28 @@ test("local and remote file commands persist creation, contents, and deletion", 
     }));
     console.log("H2K browser diagnostics:", JSON.stringify({ diagnostics, pageErrors, consoleErrors, failedRequests }));
 
+    progress("Checking player email provider mailbox data");
+    const emailBefore = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
+    expect(emailBefore.password).toBe(emailBefore.expectedPassword);
+    expect(emailBefore.inboxFiles.length).toBeGreaterThan(0);
+    expect(emailBefore.sentFiles.length).toBeGreaterThan(0);
+    expect(emailBefore.firstInboxContent).not.toBeNull();
+    expect(emailBefore.firstSentContent).not.toBeNull();
+
+    const emailProbeContent = JSON.stringify({
+        messageId: "H2K-PERSISTENCE-TEST",
+        subject: "Persistence test",
+        message: "This mailbox file must survive a reload.",
+        fromEmail: emailBefore.email,
+        toEmail: emailBefore.email
+    });
+    progress("Creating a test message in the player's provider inbox");
+    const emailProbe = await page.evaluate(
+        content => window.__H2K_TEST__.createEmailPersistenceProbe(content),
+        emailProbeContent
+    );
+    expect(emailProbe.created).toBe(true);
+
     progress("Checking QA credentials");
     const credentials = await page.evaluate(() => window.__H2K_TEST__.credentials);
     expect(credentials.local.username).toBe("qa-local");
@@ -85,6 +107,26 @@ test("local and remote file commands persist creation, contents, and deletion", 
     expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(0, path), localPath)).toBe(localContent);
     expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(3, path), remotePath)).toBe(remoteContent);
 
+    progress("Verifying player email provider mailbox after reload");
+    const emailAfterReload = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
+    expect(emailAfterReload.email).toBe(emailBefore.email);
+    expect(emailAfterReload.nodeId).toBe(emailBefore.nodeId);
+    expect(emailAfterReload.password).toBe(emailBefore.password);
+    expect(emailAfterReload.inboxFiles).toEqual([...emailBefore.inboxFiles, "H2K-PERSISTENCE-TEST.eml"].sort());
+    expect(emailAfterReload.sentFiles).toEqual(emailBefore.sentFiles);
+    expect(emailAfterReload.firstInboxContent).toBe(emailBefore.firstInboxContent);
+    expect(emailAfterReload.firstSentContent).toBe(emailBefore.firstSentContent);
+    expect(await page.evaluate(
+        path => window.__H2K_TEST__.readEmailPersistenceProbe(path),
+        emailProbe.path
+    )).toBe(emailProbeContent);
+
+    progress("Deleting the email persistence probe");
+    expect(await page.evaluate(
+        path => window.__H2K_TEST__.deleteEmailPersistenceProbe(path),
+        emailProbe.path
+    )).toBe(true);
+
     progress("Rechecking remote authentication after reload");
     const remoteLoginAfterReload = await page.evaluate(
         () => window.__H2K_TEST__.authenticate(3)
@@ -109,7 +151,22 @@ test("local and remote file commands persist creation, contents, and deletion", 
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(0, path), localPath)).toBe(false);
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(3, path), remotePath)).toBe(false);
 
+    progress("Verifying filesystem save failure is reported and the save queue recovers");
+    const saveFailureResult = await page.evaluate(
+        () => window.__H2K_TEST__.verifyFilesystemSaveFailureRecovery(0)
+    );
+    expect(saveFailureResult.rejected).toBe(true);
+    expect(saveFailureResult.errorMessage).toBe("H2K injected IndexedDB open failure");
+    expect(saveFailureResult.recovered).toBe(true);
+
+    progress("Verifying the email persistence probe deletion survived reload");
+    const emailAfterDeletion = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
+    expect(emailAfterDeletion.inboxFiles).toEqual(emailBefore.inboxFiles);
+    expect(emailAfterDeletion.sentFiles).toEqual(emailBefore.sentFiles);
+    expect(emailAfterDeletion.firstInboxContent).toBe(emailBefore.firstInboxContent);
+    expect(emailAfterDeletion.firstSentContent).toBe(emailBefore.firstSentContent);
+
     const unexpectedPageErrors = pageErrors.filter(error => error.message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
-    progress("All authentication and filesystem persistence checks passed");
+    progress("All authentication, filesystem, email mailbox, and save-failure checks passed");
 });
