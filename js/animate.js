@@ -287,12 +287,12 @@ class aniRect {
         }
     }
 
-    keyHandler(e) {
+    async keyHandler(e) {
         if (e.key == "Enter") {
             // execute entered string
             this.lastInput = this.inputStr;
             //console.log("Enter: " + this.inputStr);
-            commandHandler(this);
+            await commandHandler(this);
 
         } else if (e.key == "Tab") {
                 e.preventDefault();
