@@ -237,3 +237,11 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 ### Player mail window runtime extraction (in progress)
 
 - [ ] Extract `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` from `computerUtils.js` into `js/computer/mailWindow.js`, preserving global names and mailbox behavior. Branch: `refactor/extract-mail-window-runtime`. Application changes are implemented but not yet regression-verified or merged; run the browser regression before merge.
+
+
+### Filesystem command ownership extraction — IMPLEMENTED, awaiting verification
+
+- Move shared file-target resolution and the TOUCH, WRITE, DEL, READ, CD, LS and PWD handlers into `js/computer/filesystemCommands.js`.
+- Preserve command dispatch/global names, path resolution, permissions, output and persistence behavior.
+- Extend the existing Playwright fresh-world scenario with navigation and invalid-path/target cases, alongside its existing successful TOUCH/WRITE/DEL persistence checks.
+- **Branch:** `refactor/extract-filesystem-commands`. **Status:** IMPLEMENTED — UNVERIFIED until the self-hosted browser regression passes.
