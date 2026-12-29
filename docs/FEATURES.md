@@ -46,15 +46,15 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Discovered node markers | Implemented (source) | `MAP NODE`; player state stores map display preferences |
 | Node/IP generation and simulated network | Implemented (source) | `loadNodes()`, `generateIPs()` |
 | DNS lookup | Implemented (source) | `DNSLOOKUP` command and DNS data |
-| SSH key authentication | Implemented (source); pending browser verification | `SSH-KEYGEN`, `SSH-COPY-ID`, virtual `.ssh`/`authorized_keys`, simulated `publickey` login; no real cryptography |
-| SSH remote connections | Implemented (source); key-auth/session update pending browser verification | `sshCommand()`, per-hop `player.authAccountStack`, password/cached-credential/public-key logging; `SSH-KEYGEN` and `SSH-COPY-ID` virtual-filesystem workflow |
+| SSH key authentication | Implemented and automated-VERIFIED (Actions run #462) | `SSH-KEYGEN`, `SSH-COPY-ID`, virtual `.ssh`/`authorized_keys`, simulated `publickey` login, private-key permissions, legacy-save command migration and reload persistence; no real cryptography |
+| SSH remote connections | Implemented and automated-VERIFIED (Actions run #462) | `sshCommand()`, per-hop `player.authAccountStack`, password/cached-credential/public-key logging, chained SSH restoration and public-key persistence |
 | Chained SSH sessions / hop-by-hop EXIT | Implemented and automated-VERIFIED | E2E regression checks chained SSH and one-hop-at-a-time EXIT unwinding in `tests/e2e/authentication.spec.js` |
 | Cached remote credentials | Implemented (source) | Successful auth stored in compromised account/device state |
-| SCAN and SCAN REG | Implemented and automated-VERIFIED | `scanCommand()`; deterministic batches of up to 100 undiscovered hosts, simulated service reporting and multi-record registration output |
+| SCAN and SCAN REG | Implemented and automated-VERIFIED (Actions run #462) | `scanCommand()`; deterministic country-scoped batches of up to 100 undiscovered hosts, simulated service reporting and multi-record registration output |
 | BRUTE and BRUTE SCAN | Implemented (source) | `brutecCommand()`, brute window and password dataset |
 | Proxy/node routing visualization | Implemented (source) | Proxy stack and connection drawing routines |
 | Log cleaning | Implemented (source) | `doCleanLogs()` in active frame loop |
-| SU account switching | Implemented and automated-VERIFIED (Actions run #433) | `suCommand()` switches the active account index for the current session, prompts non-root users for the target account password, and uses the existing filesystem permission model |
+| SU account switching | Implemented and automated-VERIFIED (Actions run #462) | `suCommand()` switches the active account index for the current session, prompts non-root users for the target account password, and uses the existing filesystem permission model |
 | Network behavior against real computers | Not a feature | README explicitly says the simulated SSH environment is local and fictional |
 
 ## Simulated computers and content
@@ -63,7 +63,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 |---|---|---|
 | Per-node simulated filesystem | Implemented (source) | `FileSystem`, `createFS()` |
 | File/folder operations and access model | Implemented (source) | `js/computer/filesystemDB.js` |
-| Simulated accounts and authentication | Implemented (source) | User/account creation and SSH auth flow |
+| Simulated accounts and authentication | Implemented and automated-VERIFIED (Actions run #462) | User/account creation, password and simulated public-key SSH authentication, per-hop effective identity and SU switching |
 | Generated email servers/accounts | Implemented (source) | `populateEmailServers()` |
 | Email client, inbox and sent-mail UI | Implemented (source) | Mail commands, windows and draw/control handlers |
 | Generated phone numbers | Implemented (source) | `phoneGenerator.js` |
