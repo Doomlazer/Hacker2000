@@ -34,7 +34,7 @@
 
 - **SOURCE-AUDITED / CLOSED:** the reported 10,009 progress maximum is the saved-world resume total: `arrayTotal = 9` coarse saved-array progress increments plus 10,000 node filesystem restores. It is not a literal count of individual IndexedDB operations; DNS server/key reads share one increment, and `bruteJobs` is not separately counted.
 - Fresh-world filesystem generation uses `locations.length`, which is 9,986 in checked-in `data/locations.json`. `data/nodes.json` has 10,000 records; 14 nodes have no location-backed generated filesystem. Existing persistence tests verify 10,000 attached filesystem objects, 9,986 persisted records and 14 empty nodes.
-- The display label is shared (“Loading game data”) across fresh-world generation and saved-world resume. The owner confirmed the 10,009 calculation is acceptable; no code change is requested.
+- The display label is shared (“Loading game data”) across fresh-world generation and saved-world resume. The owner confirmed the 10,009 calculation is acceptable; no counter change is requested. The earlier request to show “Creating game world” during fresh-world generation remains open; implement a path-specific label while retaining loading wording for resume.
 - The owner reports saved-world reload is now “almost instant” in local use after PR #37. This is qualitative owner confirmation, not a measured local benchmark. Controlled headed-Edge CI evidence remains recorded above.
 
 ### Next actions
