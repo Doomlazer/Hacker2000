@@ -81,7 +81,7 @@ SSH sessions can be chained through intermediate computers. Each `EXIT` disconne
 | `BRUTE SCAN` | Runs attempts against queued scan results |
 | `BRUTE QUIT` | Stops a brute-force operation |
 | `SU [username]` | Switches the current session to another account; defaults to root. Non-root users must provide the target account's password. Filesystem permissions follow the active account. |
-| `MAL [COMMAND]` | Runs a command in the player's local computer context while connected remotely |
+| `MAL [COMMAND]` | Experimental: checks Mal90's local command list, but many handlers still use the attached remote host/account context; it is not yet a complete local shell |
 
 These are fictional game mechanics and do not perform attacks against real systems.
 
@@ -98,7 +98,7 @@ These are fictional game mechanics and do not perform attacks against real syste
 ## Side activities
 
 - `DECK` — Solitaire.
-- `DECK LOCK` and `DECK QUIT` — additional Solitaire controls.
+- `DECK LOCK` — toggles hide-on-blur behavior; it has no `ON`/`OFF` argument. `DECK QUIT` — closes Solitaire.
 - `MS [size]` — Minesweeper.
 - `MS QUIT` — exits Minesweeper.
 - `NUKE` — invokes the experimental nuclear simulation. The in-game manual does not document this command, and its current targeting behavior is not described here.
