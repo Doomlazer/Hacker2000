@@ -248,10 +248,10 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - Both are AUTOMATED-VERIFIED source-ownership extractions. No intentional gameplay, terminal UI, persistence-format or filesystem-schema changes.
 
 
-### Map and network-discovery command extraction — IMPLEMENTED, UNVERIFIED
+### Map and network-discovery command extraction — AUTOMATED-VERIFIED and MERGED
 
-- **Branch:** `refactor/extract-map-discovery-commands`, based on main `80de80e46c58c088bddb36789d0c18c96bf05b0b`.
-- Move `mapCommand()`, `scanCommand()` and `regCommand()` to `js/computer/mapCommands.js`; retain command parsing/dispatch and global handler names.
-- Add browser regression for map visibility toggles, centering/reset/zoom, deterministic scan discovery and scan-queue registration output.
-- Preserve the map renderer/input controller boundary and existing shared-global behavior. No map rendering, scan algorithm or gameplay change intended.
-- Status remains IMPLEMENTED — UNVERIFIED until the self-hosted browser regression passes.
+- **PR:** [#20 — Extract map and network-discovery commands](https://github.com/Doomlazer/Hacker2000/pull/20), merged at `37b5d301c837acf82286103b743c26125aa3aae7`.
+- **Implementation:** moved `mapCommand()`, `scanCommand()` and `regCommand()` to `js/computer/mapCommands.js`; command parsing/dispatch and classic-script global handler names remain unchanged.
+- **Regression:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948) passed on self-hosted `win11-arm-h2k`. Playwright covered map node/city toggles, centering/reset/zoom, deterministic SCAN discovery and SCAN REG registration output.
+- **Compatibility boundary:** extracted function bodies were source-compared with the originals and moved unchanged. Existing shared map/player/world globals and renderer/input ownership remain in place. No intended gameplay, map algorithm, persistence-format or UI change.
+- **Status:** AUTOMATED-VERIFIED and MERGED. This supersedes the earlier IMPLEMENTED — UNVERIFIED entry.
