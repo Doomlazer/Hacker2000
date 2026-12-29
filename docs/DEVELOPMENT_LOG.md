@@ -153,3 +153,13 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Scope:** QA-only probes and regression assertions; no production save orchestration, schema, DB version or record format changes.
 - **Still outstanding:** targeted verification of transient player window references; user-run fresh-world/resume smoke test; active nuclear-event persistence only if a suitable existing event is available.
 - **Verification:** Actions run triggered by this commit; link to be recorded after creation. Do not poll; owner will report when the run finishes.
+
+
+## 2026-12-29 — Close DNS persistence regression-probe omission
+
+- **Branch/base:** `maintenance/m1-test-harness`, starting at `e7fedc05e48cbf97d5184461c668729e0a9ffe07`.
+- **Audit finding:** The DNS save/load defect had been corrected, but the earlier `getWorldStatePersistenceProbe()` returned only player, map and nuclear state. The accompanying log and handoff described a DNS assertion that was not actually present in the code. This is a test/documentation mismatch, not a new runtime defect.
+- **Correction:** Added a snapshot of `DNSServers` and a structured clone of `DNSKeys` to the QA probe. Playwright now explicitly compares both values after the existing first reload. This exercises the intended storage key and the DNS key object without changing normal save/load behavior.
+- **Scope:** Test-only coverage and documentation correction. No IndexedDB schema, version, record format, production save orchestration or player-visible behavior changed. Both full reloads remain.
+- **Verification:** New Actions run triggered by this commit; result is intentionally left for the owner to report. Earlier runs #53/#54 were observed as failed but their logs have not been inspected, per owner instruction.
+- **Next:** Review the owner-reported CI result; continue to require manual fresh-world/resume smoke testing before closing M1. QA accounts and bridge remain behind the release/player-registration removal gate.
