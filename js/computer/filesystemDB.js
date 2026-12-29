@@ -375,17 +375,14 @@ class H2KContentRepository {
                     throw new TypeError("Filesystem snapshot contains a malformed file: " + name);
                 }
                 const encoding = file.content instanceof Uint8Array ? "bytes" : "utf8";
-                const payload = encoding === "bytes" ? file.content : file.content;
+                const payload = file.content;
                 if (encoding === "utf8" && typeof payload !== "string") {
                     throw new TypeError("Filesystem file content must be a string or Uint8Array: " + name);
                 }
 
                 const referenceKey = "file-" + preparedEntries.length;
                 fileEntries.push({ file, referenceKey, encoding });
-                preparedEntries.push({
-                    referenceKey,
-                    preparedPromise: H2KContentRepository.preparePayload(payload, encoding)
-                });
+                preparedEntries.push({ referenceKey, payload, encoding });
             }
 
             for (const name of Object.keys(folder.folders)) {
@@ -396,7 +393,7 @@ class H2KContentRepository {
         visit(detachedRoot);
         const resolvedEntries = await Promise.all(preparedEntries.map(async entry => ({
             referenceKey: entry.referenceKey,
-            prepared: await entry.preparedPromise
+            prepared: await H2KContentRepository.preparePayload(entry.payload, entry.encoding)
         })));
 
         return {
