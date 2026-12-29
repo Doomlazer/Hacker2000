@@ -202,3 +202,14 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Correction:** moved the world-state baseline capture to after QA authentication and terminal file operations, immediately before the save/reload. This preserves the assertion while including intentional test mutations in the expected state.
 - **Scope:** no game startup, filesystem generation, persistence, or gameplay behavior was changed. Both reloads and real readiness checks remain.
 - **Next:** rerun the browser regression and inspect the next owner-reported result. Do not optimize generation until the timing data and correctness tests are stable; later performance work should profile the cost of generating and persisting the 9,986 filesystems separately.
+ 
+
+## 2026-12-28 — Intro click and empty-command terminal input correction
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Observed behavior:** On a fresh game, clicking the title screen dismisses the intro. Pressing Enter afterward submits an empty terminal command and prints `SYNTAX ERROR: No command`. Pressing a printable key works normally. The earlier keyboard-dismissal fix correctly consumes the key used while the intro is active; this report exposed the separate mouse-dismissal path and empty-prompt behavior.
+- **Changes:** `doMouseDown()` now returns immediately after dismissing the intro, consuming that click rather than allowing it to interact with the game underneath. Terminal Enter now ignores whitespace-only input instead of dispatching an empty command. Non-empty command behavior is unchanged.
+- **Automation:** Extended the existing Playwright regression to assert that the intro-dismissal click is consumed and that Enter on an empty prompt leaves terminal output unchanged. Existing full reload and persistence assertions remain intact.
+- **Verification:** Commit pushed; GitHub Actions run is pending owner review. Manual confirmation in the user's browser is still useful for the title-screen flow.
+- **Scope:** No save-data, IndexedDB schema, command syntax, or gameplay changes.
+- **Next step:** Review the Actions result, then repeat the fresh-game title-screen check in the normal browser.
