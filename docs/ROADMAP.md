@@ -283,3 +283,11 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - **AUTOMATED-VERIFIED:** Actions [#52574947682](${runUrl}), run #321, passed the complete Playwright regression on self-hosted `win11-arm-h2k` against `0f8ba7e414de95a226354fe8d2a8ad833eba25ae`.
 - Regression covers SSH connection/authentication setup, HANGUP audio/output and DIAL filtering/DTMF, alongside the existing persistence suite. QA-only deterministic scan fixtures and node filesystem binding were corrected as part of test stabilization.
 - No intended gameplay, UI, persistence schema or player-facing command behavior changes. PR #25 is merged.
+
+
+## 2026-12-29 — Brute-force subsystem extraction (verification pending)
+
+- Active branch: `refactor/brute-force-subsystem`.
+- `brutecCommand()`, `spawnBruteWin()` and `doBrute()` are grouped in `js/computer/bruteForce.js`; existing global function names and collaborator ownership are retained.
+- Direct command lifecycle regression probes were added. Full browser regression is running in Actions [#52575857223](https://github.com/Doomlazer/Hacker2000/actions/runs/52575857223), run #327.
+- **IMPLEMENTED — UNVERIFIED.** Do not merge until the full browser regression passes.
