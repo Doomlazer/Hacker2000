@@ -6,18 +6,21 @@ concurrency:
   group: browser-tests-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
-# Documentation-only commits do not need the browser regression suite.
-# GitHub runs the workflow when any non-ignored path is also changed.
+# Documentation-only changes do not need the browser regression suite.
+# Apply the same exclusions to both push and pull_request events: without the
+# PR filter, opening a docs-only PR still starts the full browser suite.
 on:
   push:
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
-  # Validate when a PR is first opened/reopened. Subsequent same-repository
-  # branch updates are handled by the push trigger above, whose path filter
-  # evaluates only the newly pushed commits (not the PR's entire accumulated diff).
+  # Same-repository branch updates are also covered by the push trigger.
+  # PR path filtering evaluates the complete PR diff when it is opened/reopened.
   pull_request:
     types: [opened, reopened]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
 
 jobs:
   playwright:
