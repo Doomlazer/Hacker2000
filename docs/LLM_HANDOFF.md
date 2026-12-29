@@ -198,7 +198,7 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 ### Current branch pickup point
 
 - **Branch:** maintenance/m1-test-harness
-- **Current branch HEAD:** `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0` (verified from PR #1). The keyboard-only source/test corrections, atomic world-array batch implementation, abort regression and status documentation are included.
+- **Current branch HEAD:** `37719ac2fcf020a96326677861340e213f9fda4d` (verified from PR #1). The keyboard-only source/test corrections, atomic world-array batch implementation, abort regression and status documentation are included.
 - **Base:** main remains unchanged; PR #1 is open and must not be merged without owner authorization.
 - **Last VERIFIED full M1 regression:** Actions #102 passed on self-hosted runner win11-arm-h2k, 1 Playwright test in 2.1 minutes, against commit 71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b. This proves the persistence suite at that commit, not later intro-test revisions.
 - **IMPLEMENTED — UNVERIFIED:** keyboard-only intro correction and revised Playwright test. doKeyDown() consumes the dismissal key. The test dispatches actual Enter and ordinary-key events and asserts terminal input/output are unchanged. The latest mouse-path correction restores original doMouseDown() behavior; mouse was already working and is not a changed/fixed behavior. A passing Actions run for this final revision has not yet been confirmed.
@@ -207,7 +207,7 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **Manual checks NOT YET REPORTED:** fresh-world startup, saved-world resume, ordinary email UI interactions, and title-screen dismissal using Enter and an ordinary key on the published GitHub Pages build.
 - **Performance evidence:** headless Playwright measured about 92.5 seconds fresh-world initialization and 9.1–9.6 seconds for resume. Owner-reported measurements are about 7 seconds locally and under 10 seconds in Edge on the runner. These are differing environments; do not infer a game performance defect or optimize from headless timing alone.
 - **Release cleanup gate — DEFERRED:** remove temporary QA accounts/credentials, ?testMode=1, window.__H2K_TEST__, and temporary test scaffolding before release or before player registration implementation, but not before the agreed human validation.
-- **Latest Actions run:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) is queued for the current PR head. Per owner instruction, do not poll; inspect it when the owner reports completion.
+- **Latest known Actions run:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) was queued for the code/test revision at `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0`, which includes the current atomic-save implementation and regression. The branch then advanced with documentation-only commits to `37719ac2fcf020a96326677861340e213f9fda4d`; no separate run was returned for that docs-only tip. The code/test content is unchanged. Per owner instruction, do not poll; inspect run #52463086458 when the owner reports completion.
 - **Next M1 priority after this run:** resolve expected saved-world behavior for active player activities/windows. The source audit identified serialized window/task objects with different semantics; do not blanket-clear them. Define expected behavior and test the affected activities before changing their reload lifecycle. Cross-store atomicity between global arrays and per-node filesystems is also not provided and must remain an explicit limitation unless separately designed.
 - If the current Actions run passes, update the exact verification evidence, review remaining M1 gaps, then obtain explicit merge authorization. Do not merge autonomously.
 
@@ -232,7 +232,7 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 
 ### Current pickup update — atomic batch save
 
-- **Current PR head:** `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0`.
-- **Latest Actions:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) queued for this head; result not yet verified.
+- **Current PR head:** `37719ac2fcf020a96326677861340e213f9fda4d`.
+- **Latest known Actions:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) queued for code/test revision `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0`; latest docs-only tip is `37719ac2fcf020a96326677861340e213f9fda4d`. Result not yet verified.
 - **Implemented — unverified:** atomic `saveAllArrays()` batch via `ArrayStorage.saveMany()`, plus a QA abort/rollback probe.
 - **Next priority:** player activity/window reload lifecycle audit; distinguish disposable UI references from active work/game state before deciding any code changes.
