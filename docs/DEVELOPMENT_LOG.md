@@ -19,10 +19,10 @@ This log records auditable milestones. Add an entry whenever a meaningful implem
 
 - **Branch:** `maintenance/m1-test-harness`
 - **Goal:** Ensure background saves started by terminal commands, authentication logging and log maintenance report rejected IndexedDB writes rather than creating unhandled promise rejections.
-- **Changes:** Added a shared background-persistence rejection handler with contextual console diagnostics. QA mode retains structured diagnostics for regression assertions. Routed the command dispatcher, successful brute-force authentication logging and log-maintenance saves through the handler. No retry policy, command timing change, save schema change or player-facing UI was introduced.
+- **Changes:** Added a shared background-persistence rejection handler with contextual console diagnostics. QA mode retains structured diagnostics for regression assertions. Routed the command dispatcher, successful brute-force authentication logging and log-maintenance saves through the handler. This iteration's follow-up audit also routed TOUCH/WRITE/DEL, SSH connect/disconnect logs, failed-authentication logs, email deletion/read-state saves, and nuclear-state saves through the same handler. SSH connect/disconnect now save both filesystem logs that they mutate; failed-authentication logging now explicitly saves its modified filesystem. No retry policy, command timing change, save schema change or player-facing UI was introduced.
 - **Verification:** Added a Playwright probe that injects an IndexedDB open failure through the real terminal command dispatcher, asserts the contextual failure is captured, then verifies a subsequent awaited world save succeeds. Existing direct FileSystem and ArrayStorage failure/recovery probes remain.
-- **Runtime status:** Awaiting GitHub Actions result; no runtime pass is claimed yet.
-- **Known limitation:** The injected command-path test exercises the shared background handler. Authentication-log and log-maintenance call sites are routed through the same handler but are not separately forced to fail in this regression.
+- **Runtime status:** The full regression passed in [GitHub Actions #94](https://github.com/Doomlazer/Hacker2000/actions/runs/52458160561), testing commit `ceac40b2e99399cee36a2a63aff4853f264363c3`, on self-hosted runner `win11-arm-h2k`: 1 Playwright test passed in 1.6 minutes. This run includes the initial shared-handler implementation and command-path injected failure test; it predates the follow-up audit changes below.
+- **Known limitation:** The injected command-path test exercises the shared background handler. Other newly routed filesystem call sites are not each forced to fail independently in this regression. A final run is required for the follow-up audit changes.
 - **Documentation updated:** Roadmap and LLM handoff.
 - **Next step:** Confirm the full browser regression run, then continue the M1 persistence/source audit and manual fresh-world/resume smoke test.
 
@@ -224,3 +224,13 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Verification:** Commit pushed; GitHub Actions run is pending owner review. Manual confirmation in the user's browser is still useful for the title-screen flow.
 - **Scope:** No save-data, IndexedDB schema, command syntax, or gameplay changes.
 - **Next step:** Review the Actions result, then repeat the fresh-game title-screen check in the normal browser.
+
+
+## 2026-12-29 — M1 remaining background-save call-site audit
+
+- **Branch:** `maintenance/m1-test-harness`.
+- **Audit:** Re-scanned every JavaScript source file for `saveAllArrays()` and filesystem `.save()` calls, then inspected each un-awaited call in context.
+- **Changes:** Routed the TOUCH, WRITE and DEL filesystem saves; SSH connection and disconnection logs; failed-authentication logs; email deletion and read-state saves; and nuclear-state saves through `handleBackgroundPersistence()`. SSH connect/disconnect mutate two different filesystems, so both are now saved rather than only the destination-side filesystem. Failed-authentication log writes now explicitly save their filesystem.
+- **Already handled:** command-dispatch world-state saves, brute-force authentication logging and log maintenance were already routed through the helper. Startup generation, email population and explicit QA/save operations await their saves. The remaining apparent `saveAllArrays()` in `frame()` is commented-out legacy autosave code.
+- **Verification boundary:** The previous passing run #94 validates the shared helper through the command-dispatch failure probe, but it predates these follow-up call-site changes. The next full Playwright run must validate no regressions. Individual injected failures for every logging/email/nuclear call site are not yet covered.
+- **Next:** Confirm the new full regression run, then continue with player transient-window state and remaining save/load consistency checks. Manual fresh-world/resume smoke testing remains outstanding.
