@@ -198,7 +198,7 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 ### Current branch pickup point
 
 - **Branch:** maintenance/m1-test-harness
-- **Latest documented branch HEAD:** dac21d9d0da7bd58858f3b97e83d1a5c92a6fdac (latest documentation commit recorded after the keyboard-only correction; verify remote HEAD before further edits).
+- **Source/test baseline before the latest status-documentation commits:** keyboard-only source/test corrections are in commits e81fe594d594a3063f33275d1b1e99befa816759 and d36034ef6d17a9baebdd4e24f8347939158fa3f3. Status-documentation commits through f28d3b4742cf78b136b1351bc2e600f33b73a83b update the pickup notes. The final handoff commit is the current documentation tip; fetch PR #1 to confirm exact remote HEAD before further edits.
 - **Base:** main remains unchanged; PR #1 is open and must not be merged without owner authorization.
 - **Last VERIFIED full M1 regression:** Actions #102 passed on self-hosted runner win11-arm-h2k, 1 Playwright test in 2.1 minutes, against commit 71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b. This proves the persistence suite at that commit, not later intro-test revisions.
 - **IMPLEMENTED — UNVERIFIED:** keyboard-only intro correction and revised Playwright test. doKeyDown() consumes the dismissal key. The test dispatches actual Enter and ordinary-key events and asserts terminal input/output are unchanged. The latest mouse-path correction restores original doMouseDown() behavior; mouse was already working and is not a changed/fixed behavior. A passing Actions run for this final revision has not yet been confirmed.
