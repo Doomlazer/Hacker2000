@@ -57,6 +57,6 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Shared content — isolated repository primitives
 
-- **IMPLEMENTED — VERIFICATION PENDING:** added payload preparation and collision-safe immutable record insertion helpers, plus focused Playwright tests. The test database is temporary and separate from the production schema.
+- **IMPLEMENTED — AUTOMATED-VERIFIED:** added payload preparation and collision-safe immutable record insertion helpers, plus focused Playwright tests. The test database is temporary and separate from the production schema.
 - No production store creation, database version bump, filesystem serialization change or save/load integration.
-- Next gate: run focused and full browser regression; fix any failures. After verification, proceed to read/hydration primitives and lifecycle tests before migration or production integration.
+- Full Playwright regression passed in Actions [run #491](https://github.com/Doomlazer/Hacker2000/actions/runs/52634517795). Next gate: implement read/hydration primitives and lifecycle tests before migration or production integration.
