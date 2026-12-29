@@ -127,6 +127,12 @@ async function commandHandler(win, mal = false) {
                     // ssh [ip_address] or ssh [user@ip_address]
                     sshCommand(win, command);
                     break;
+                case 'ssh-keygen':
+                    sshKeygenCommand(win);
+                    break;
+                case 'ssh-copy-id':
+                    sshCopyIdCommand(win, command);
+                    break;
                 case 'hangup':
                     // end a DIAL'd call
                     hangupCommand(win);
