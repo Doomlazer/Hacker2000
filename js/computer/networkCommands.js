@@ -148,6 +148,9 @@ function installSSHAuthorizedKey(pending, targetNode, targetAccountIndex) {
     if (fs.exists(paths.authorizedKeys)) {
         const existing = fs.readFile(paths.authorizedKeys, targetAccountIndex);
         if (String(existing).split(/\r?\n/).some(line => line.trim() === pair.publicLine)) {
+            restrictSSHItemToOwner(targetNode, paths.directory);
+            restrictSSHItemToOwner(targetNode, paths.authorizedKeys);
+            handleBackgroundPersistence(fs.save(), "SSH authorized_keys permission save");
             return { success: true, alreadyInstalled: true, fingerprint: pair.fingerprint };
         }
         fs.appendFile(paths.authorizedKeys, pair.publicLine + "\n", targetAccountIndex);
