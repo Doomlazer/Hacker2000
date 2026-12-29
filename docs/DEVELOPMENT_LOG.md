@@ -35,6 +35,15 @@ This log records auditable milestones. Add an entry whenever a meaningful implem
 - **Architectural value:** persistence operations now share one low-level transaction lifecycle instead of duplicating open/close/error handling in two facades. This is a first incremental boundary, not a complete persistence redesign.
 - **Next:** continue the architecture audit and choose the next high-value coupling reduction; prioritize clear subsystem ownership and explicit dependencies while retaining behavior and regression coverage.
 
+## 2026-12-29 — Extract world persistence from the main runtime script
+
+- **Branch / PR:** `refactor/separate-world-persistence`; PR #7 — `Separate world persistence orchestration`.
+- **Change:** moved world/player snapshot save and restore (`saveAllArrays`, `loadAllArrays`), brute-force checkpoint save/restore, and background persistence diagnostics into `js/persistence/worldPersistence.js`.
+- **Integration:** added the new classic script after the existing runtime/computer scripts in `index.html`. This preserves the current classic-script/global compatibility model; functions are invoked only after all scripts have loaded.
+- **Compatibility:** no storage schema, keys, record formats, gameplay, command behavior or UI changes intended. Existing call sites in command handling, brute-force simulation, nuclear state and logging continue to use the same global function names.
+- **Status:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. The source move and script order have been checked; do not mark behavior verified until the Playwright regression passes.
+- **Architectural value:** `main.js` no longer owns world persistence orchestration; its responsibilities are narrowed toward startup, world generation and the frame loop. This remains an incremental extraction, not a module-system migration.
+
 ## Entry template
 
 ### YYYY-MM-DD — Milestone title
