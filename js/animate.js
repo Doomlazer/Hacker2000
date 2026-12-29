@@ -176,7 +176,7 @@ class aniRect {
                         //attachNode(this, nodes[i.id]);
                         notFound = false;
 
-                        this.fs = i.fileSystem;
+                        attachMailFilesystem(this, i.fileSystem);
                         //console.log(ip, i.ip_address)
                         //console.log(this.fs, i.fileSystem)
                         //console.log(this.fs.list(`C:\\Email\\`, 0))
