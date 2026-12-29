@@ -232,26 +232,38 @@ function installDevelopmentTestBridge() {
         credentials: structuredClone(H2K_TEST_ACCOUNTS),
         isReady: () => !!cast[0] && !!nodes[3]?.accounts?.[1],
         saveWorld: async () => await saveAllArrays(),
-        async writeFilesystemProbe(nodeId) {
+        async runTerminalCommand(nodeId, commandText) {
+            const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
+                .find(account => account.nodeId === nodeId);
             const node = nodes[nodeId];
-            if (!node?.fileSystem) {
-                throw new Error("Filesystem for node " + nodeId + " is not ready.");
+            const win = cast[0];
+            if (!accountConfig || !node?.fileSystem || !win) {
+                throw new Error("QA terminal target is not ready for node " + nodeId);
             }
 
-            const path = "C:\\QA-PERSISTENCE-TEST.txt";
-            const expectedContent = "H2K filesystem persistence verified after reload for node " + nodeId + ".";
-            const created = node.fileSystem.createFile(path, 0, 0, "Initial QA persistence probe.", 0);
-            if (created !== true) {
-                throw new Error("Could not create QA probe on node " + nodeId + ": " + created);
+            // Enter through the real SSH and username/password command path.
+            win.inputStr = "ssh " + accountConfig.username + "@" + node.ip_address;
+            commandHandler(win);
+            win.inputStr = accountConfig.username;
+            commandHandler(win);
+            win.inputStr = accountConfig.password;
+            commandHandler(win);
+
+            if (player.askedForName || player.askedForPwd ||
+                player.nodeStack[player.nodeStack.length - 1] !== nodeId) {
+                throw new Error("QA authentication failed for node " + nodeId);
             }
 
-            const updated = node.fileSystem.writeFile(path, expectedContent, 0);
-            if (updated !== "File updated") {
-                throw new Error("Could not update QA probe on node " + nodeId + ": " + updated);
-            }
+            win.inputStr = commandText;
+            commandHandler(win);
+            await node.fileSystem._savePromise;
+            const output = win.text;
 
-            await node.fileSystem.save();
-            return { nodeId, path, expectedContent };
+            while (player.nodeStack.length > 1) {
+                win.inputStr = "exit";
+                commandHandler(win);
+            }
+            return { nodeId, commandText, output };
         },
         readFilesystemProbe(nodeId) {
             const node = nodes[nodeId];
@@ -259,6 +271,10 @@ function installDevelopmentTestBridge() {
                 throw new Error("Filesystem for node " + nodeId + " is not ready.");
             }
             return node.fileSystem.readFile("C:\\QA-PERSISTENCE-TEST.txt", 0);
+        },
+        filesystemProbeExists(nodeId) {
+            const node = nodes[nodeId];
+            return !!node?.fileSystem?.exists("C:\\QA-PERSISTENCE-TEST.txt");
         },
         authenticate(nodeId) {
             const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
