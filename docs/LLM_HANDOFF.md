@@ -1,3 +1,13 @@
+## Current M1 test status (2026-12-28)
+
+- Branch: `maintenance/m1-test-harness`.
+- Code commit: `47704cf8bc4293209c91cb498fc82e729de9c3c8`.
+- Latest run: [52447388479](https://github.com/Doomlazer/Hacker2000/actions/runs/52447388479). Startup and authentication completed; the first TOUCH assertion failed because the test bridge returned `win.text` instead of terminal output in `win.displayLines`. This is a test-harness capture defect, not evidence of a filesystem persistence failure.
+- Corrected `runTerminalCommand()` to return newly appended display lines after awaiting the filesystem save promise.
+- Still unverified: terminal TOUCH/WRITE/DEL behavior and persistence through both reloads.
+- Next: run the full Playwright regression on the self-hosted Windows runner; preserve both reloads and record the actual result here and in DEVELOPMENT_LOG.md.
+- Keep QA accounts, bridge, credentials and test scaffolding temporary; remove before release/player registration.
+
 # LLM / Developer Handoff
 
 This document is the shortest reliable resume point for a new developer or LLM.
