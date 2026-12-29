@@ -510,11 +510,11 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(sshKeyProbe.privateFileExists).toBe(true);
     expect(sshKeyProbe.publicFileExists).toBe(true);
     expect(sshKeyProbe.publicFileMatchesPrivate).toBe(true);
-    expect(sshKeyProbe.copyPrompt.replace(/\s+/g, " ")).toContain("Enter password to install the SSH public key");
+    expect(sshKeyProbe.copyPrompt.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("Enter password to install the SSH public key");
     expect(sshKeyProbe.copyPrompted).toBe(true);
-    expect(sshKeyProbe.copyOutput.replace(/\s+/g, " ")).toContain("Number of key(s) added: 1");
+    expect(sshKeyProbe.copyOutput.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("Number of key(s) added: 1");
     expect(sshKeyProbe.authorizedKeyInstalled).toBe(true);
-    expect(sshKeyProbe.keyLoginOutput.replace(/\s+/g, " ")).toContain("authenticated using SSH public key");
+    expect(sshKeyProbe.keyLoginOutput.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("authenticated using SSH public key");
     expect(sshKeyProbe.keyLogin.accountIndex).toBe(1);
     expect(sshKeyProbe.keyLogin.stack).toEqual([0, 3]);
     expect(sshKeyProbe.keyLogin.logContainsPublicKey).toBe(true);
