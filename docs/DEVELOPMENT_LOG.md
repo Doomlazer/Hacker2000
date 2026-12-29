@@ -679,3 +679,12 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Verification:** Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935) completed successfully on self-hosted `win11-arm-h2k`; Playwright browser regression passed.
 - **Result:** shared file-target resolution and TOUCH/WRITE/DEL/READ/CD/LS/PWD handlers now live in `js/computer/filesystemCommands.js`. Existing command-dispatch integration and globals are preserved. New browser checks cover navigation and invalid path/file cases; existing successful filesystem persistence and failure-recovery checks remain in the suite.
 - **Status:** AUTOMATED-VERIFIED. The earlier IMPLEMENTED — UNVERIFIED entry records status at implementation time and is superseded by this entry.
+
+
+## 2026-12-29 — Extract map and network-discovery commands
+
+- **Branch:** `refactor/extract-map-discovery-commands`, based on main `80de80e46c58c088bddb36789d0c18c96bf05b0b`.
+- **Implemented — UNVERIFIED:** moved `mapCommand()`, `scanCommand()` and `regCommand()` from `computerCommands.js` into `js/computer/mapCommands.js`; retained dispatcher calls and classic-script global names. Added the script immediately after `computerCommands.js`.
+- **Regression added:** map node/city toggles, map centering/reset/zoom, deterministic SCAN discovery and SCAN REG registration output are exercised through the real terminal command path.
+- **Dependency audit:** handlers retain existing shared globals for player map settings, world datasets, map-render progress and marker canvas. Rendering/input code remains in `draw.js` and `control.js`; no new abstraction or gameplay change was introduced.
+- **Verification:** pending self-hosted browser regression. Do not mark verified or merge until CI passes.
