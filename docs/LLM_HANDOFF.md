@@ -1,16 +1,15 @@
-# Current pickup — brute-force subsystem extraction (2026-12-29, verification pending)
+# Current pickup — post-merge architecture audit (2026-12-29)
 
 ## Repository state
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `2ef17b644f1873e7a54e3a039ac6bc9d132afa1d` (PR #25 documentation closeout).
-- **Latest verified application revision:** `0f8ba7e414de95a226354fe8d2a8ad833eba25ae` (PR #25 tested head).
-- **Verification:** **AUTOMATED-VERIFIED.** Actions [#52574947682](https://github.com/Doomlazer/Hacker2000/actions/runs/52574947682), run #321, passed the full Playwright regression on self-hosted `win11-arm-h2k`.
-- **Merged architecture steps:** PRs #5, #7, #8, #10, #15, #16, #20, #23 and #25; PR #24 refreshed documentation only.
-- **Latest merged code batch:** PR #25 extracted SSH/HANGUP/DIAL command handlers and is AUTOMATED-VERIFIED / MERGED.
-- **Active batch:** `refactor/brute-force-subsystem`, current tested code head `1ef2eb0fa541e6dbc08689e5294523f2faf1a86f`; full browser regression Actions [#52575857223](https://github.com/Doomlazer/Hacker2000/actions/runs/52575857223), run #327, is in progress. Status: IMPLEMENTED — UNVERIFIED.
-- **Latest merge:** PR [#25 — Extract network session and telephone commands](https://github.com/Doomlazer/Hacker2000/pull/25), squash-merged as `4d1ea4c65416f5054c2ba49ab05dd6d61c6eed2f`.
+- **Latest main HEAD:** `4c8635defaadf2916670c139111e96fdb8b9d5ba` (PR #26 squash merge).
+- **Latest verified application revision:** PR #26 head `4dba4c5457097616b767a75dbaf366b2ce2f3520`.
+- **Verification:** **AUTOMATED-VERIFIED.** Full Playwright regression passed in Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687) against the final PR head; the Playwright job and all steps succeeded.
+- **Latest merged code batch:** PR [#26 — Extract brute-force subsystem](https://github.com/Doomlazer/Hacker2000/pull/26). The module owns `brutecCommand()`, `spawnBruteWin()` and `doBrute()`; existing global interfaces and collaborator ownership are retained.
+- **Previous merged code batch:** PR #25 — SSH/HANGUP/DIAL extraction, verified in Actions #321.
+- **Current worktree:** no active PR batch. Continue with the next source/architecture audit candidate; do not change gameplay, visuals, persistence schema or external connectivity without the appropriate design discussion.
 
 ## Standing ownership and execution rule — READ FIRST
 
@@ -92,18 +91,13 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 - **Merge:** squash-merged to `main` as `4d1ea4c65416f5054c2ba49ab05dd6d61c6eed2f`. No intended gameplay, UI, persistence schema or network-command behavior changes.
 
 
-## Active batch — brute-force subsystem extraction
+## Latest completed batch — brute-force subsystem extraction
 
-- **Branch:** `refactor/brute-force-subsystem`, based on main `2ef17b644f1873e7a54e3a039ac6bc9d132afa1d`.
-- **Implemented — UNVERIFIED:** `brutecCommand()`, `spawnBruteWin()` and `doBrute()` moved to `js/computer/bruteForce.js`; the module is loaded after `worldPersistence.js`. Existing global names are preserved.
-- **Dependencies retained:** `logging.js` owns failed-authentication logging; `worldPersistence.js` owns brute checkpoint saves. `computerUtils.js` retains `attachNode()`, log cleanup and general window utilities.
-- **Tests added:** direct job creation, successful crack/cache/log effects, scan queue dispatch and quit markers. Existing nuked-target and persisted-checkpoint probes remain.
-- **Verification pending:** Actions [#52575857223](https://github.com/Doomlazer/Hacker2000/actions/runs/52575857223), run #327. Inspect only after the owner reports completion or asks. Do not merge before a passing full regression.
-- **Next step:** resolve any regression failures, then update docs with exact verified evidence, create/update the PR, and merge after green checks.
+PR #26 is merged and AUTOMATED-VERIFIED. The final PR head passed the full Playwright suite in Actions #328; see the repository development log and architecture boundary for details.
 
 ## Next recommended work
 
-PR #25 is verified and merged. The next batch is the brute-force subsystem extraction described below; keep it unverified until the full browser regression passes.
+PR #26 is verified and merged. Next: continue the architecture/source audit, identify the next high-value coupling boundary, and preserve behavior with targeted regression coverage.
 
 ## Development constraints
 
