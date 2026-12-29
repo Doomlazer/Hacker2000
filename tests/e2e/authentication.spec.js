@@ -515,11 +515,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const copyIdBinaryMigrated = commandFS.exists("C:\\System\\bin\\ssh-copy-id");
         const copyPrompted = player.askedForPwd;
         const copyOutput = await run(targetPassword);
+        const copyReturnedToSource = player.nodeStack.length === 1 &&
+            player.nodeStack[0] === 0 && win.node === nodes[0];
+        if (remote.fileSystem._savePromise) await remote.fileSystem._savePromise;
         const authorizedPath = "C:\\Users\\" + targetUsername + "\\.ssh\\authorized_keys";
         const authorizedContent = remote.fileSystem.readFile(authorizedPath, 0);
         const authorizedFile = remote.fileSystem.getItem(authorizedPath);
         const authorizedKeyReadableByOtherUser = remote.fileSystem.hasPermission(authorizedFile, 2, "read");
-        await run("EXIT");
         const keyLoginOutput = await run("SSH " + targetUsername + "@" + remote.ip_address);
         const keyLogin = {
             accountIndex: player.authAccountIndex,
@@ -543,6 +545,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             copyPrompt,
             copyPrompted,
             copyOutput,
+            copyReturnedToSource,
             authorizedKeyInstalled: authorizedContent.includes(pair.publicLine),
             authorizedKeyReadableByOtherUser,
             fingerprint: pair.fingerprint,
@@ -567,6 +570,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(sshKeyProbe.copyPrompt.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("Enter password to install the SSH public key");
     expect(sshKeyProbe.copyPrompted).toBe(true);
     expect(sshKeyProbe.copyOutput.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("Number of key(s) added: 1");
+    expect(sshKeyProbe.copyReturnedToSource).toBe(true);
     expect(sshKeyProbe.authorizedKeyInstalled).toBe(true);
     expect(sshKeyProbe.authorizedKeyReadableByOtherUser).toBe(false);
     expect(sshKeyProbe.keyLoginOutput.replaceAll("\\n", " ").replace(/\s+/g, " ")).toContain("authenticated using SSH public key");
