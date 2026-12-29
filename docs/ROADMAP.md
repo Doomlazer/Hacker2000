@@ -64,9 +64,8 @@ These are candidate design topics, not confirmed commitments:
 
 ## Immediate next work
 
-- **PR #25 — IMPLEMENTED, UNVERIFIED:** network session and telephone handlers `sshCommand()`, `hangupCommand()` and `dialCommand()` moved to `js/computer/networkCommands.js`; classic-script loading and global command names are preserved. Playwright coverage was added for SSH setup/cached authentication, HANGUP audio and DIAL DTMF behavior.
-- **Verification pending:** Actions [#52570085295](https://github.com/Doomlazer/Hacker2000/actions/runs/52570085295) on self-hosted `win11-arm-h2k`. Do not mark complete until the run passes.
-- After merge, audit the remaining security/bruteforce responsibilities before choosing the next behavior-preserving extraction.
+- **PR #25 — AUTOMATED-VERIFIED and MERGED:** network session and telephone handlers `sshCommand()`, `hangupCommand()` and `dialCommand()` now live in `js/computer/networkCommands.js`; classic-script loading and global command names are preserved. The complete Playwright regression passed in Actions [#52574947682](https://github.com/Doomlazer/Hacker2000/actions/runs/52574947682) on self-hosted `win11-arm-h2k`; PR #25 was squash-merged as `4d1ea4c65416f5054c2ba49ab05dd6d61c6eed2f`.
+- Next, audit the remaining security/bruteforce responsibilities and their dependencies/test coverage before defining the next cohesive behavior-preserving extraction. Preserve established gameplay and classic-script integration.
 
 ## Priority policy
 
@@ -283,4 +282,4 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - PR [#25](https://github.com/Doomlazer/Hacker2000/pull/25) extracts SSH, HANGUP and DIAL handlers into `js/computer/networkCommands.js`, retaining classic-script globals and existing collaborator ownership.
 - **AUTOMATED-VERIFIED:** Actions [#52574947682](${runUrl}), run #321, passed the complete Playwright regression on self-hosted `win11-arm-h2k` against `0f8ba7e414de95a226354fe8d2a8ad833eba25ae`.
 - Regression covers SSH connection/authentication setup, HANGUP audio/output and DIAL filtering/DTMF, alongside the existing persistence suite. QA-only deterministic scan fixtures and node filesystem binding were corrected as part of test stabilization.
-- No intended gameplay, UI, persistence schema or player-facing command behavior changes. PR is ready for merge.
+- No intended gameplay, UI, persistence schema or player-facing command behavior changes. PR #25 is merged.
