@@ -1,0 +1,106 @@
+# Hacker2000 — Player Reference
+
+> Player-facing guide. This page documents controls and commands that are visible in the current source/manual. Some features may be incomplete or behave differently in the playable alpha. Update this reference as gameplay is tested and new milestones are completed.
+
+## Welcome
+
+Hacker2000 is a fictional retro-computing and hacking simulation set in an alternate-history world after the Y2K disaster. You operate a Mal90 computer and explore a simulated network of computers, accounts, files and communications.
+
+The game is an alpha. Expect unfinished features and bugs. The simulated network is fictional: in-game SSH and DIAL do not connect to real computers or place real calls. The AUDIO command can play audio from external URLs.
+
+## Getting started
+
+1. Open the game in a modern browser.
+2. Allow the game to initialize its world and simulated computer systems.
+3. Use the terminal window to enter commands.
+4. Type `HELP` to open the in-game Mal90 manual.
+5. Use `MAP` to inspect the world map and its controls.
+
+For local development, the game should be served over HTTP rather than opened as a `file://` URL.
+
+## Terminal basics
+
+| Command | What it does |
+|---|---|
+| `HELP` | Opens the Mal90 operations manual |
+| `PWD` | Shows the current directory |
+| `LS [path]` | Lists files and folders |
+| `CD [path]` | Changes directory |
+| `READ [path]` | Opens a text file in a reader |
+| `CLEAR` | Clears terminal output |
+| `DATE` | Displays the current game date/time |
+| `CLOCK` | Opens the clock window |
+| `FULLSCREEN` | Toggles fullscreen |
+| `EXIT` | Closes the current remote connection |
+
+Command availability can depend on which virtual computer you are using and which command files are installed there.
+
+## Exploring the network
+
+| Command | What it does |
+|---|---|
+| `MAP` | Displays map help and controls |
+| `MAP CITY` | Toggles city markers |
+| `MAP NODE` | Toggles discovered-node markers |
+| `MAP POP [threshold]` | Filters city markers by population |
+| `MAP ZOOM [level]` | Changes map zoom |
+| `MAP RESET` | Resets map settings |
+| `SCAN` | Scans for simulated nodes in the selected country |
+| `SCAN REG` | Displays registration details for queued scan results |
+| `DNSLOOKUP [domain]` | Looks up a domain using simulated DNS |
+| `SSH [IP]` | Connects to a simulated computer |
+| `SSH [USER@IP]` | Attempts a connection using a specified account |
+| `ULIST` | Lists accounts on the current computer |
+| `REG` | Displays registration information |
+
+## Files and accounts
+
+After connecting to a simulated computer, use `PWD`, `LS`, `CD` and `READ` to explore its virtual filesystem. Access depends on the account and permissions available in that simulated system.
+
+## Hacking commands
+
+| Command | What it does |
+|---|---|
+| `BRUTE [USER]@[IP]` | Starts a simulated password-cracking attempt |
+| `BRUTE SCAN` | Runs attempts against queued scan results |
+| `BRUTE QUIT` | Stops a brute-force operation |
+| `SU` | Attempts privilege escalation |
+| `MAL [COMMAND]` | Runs a command in the player's local computer context while connected remotely |
+
+These are fictional game mechanics and do not perform attacks against real systems.
+
+## Communications and utilities
+
+| Command | What it does |
+|---|---|
+| `MAIL` | Opens the email client |
+| `DIAL [number]` | Places a simulated phone call |
+| `HANGUP` | Ends a simulated call |
+| `AUDIO [URL]` | Opens audio playback; a supplied URL may stream external audio |
+| `SPEAK [path]` | Uses speech output / reads text aloud |
+
+## Side activities
+
+- `DECK` — Solitaire.
+- `DECK LOCK` and `DECK QUIT` — additional Solitaire controls.
+- `MS [size]` — Minesweeper.
+- `MS QUIT` — exits Minesweeper.
+- `NUKE` — opens the nuclear simulation command path. Consult the in-game manual for current syntax.
+
+## Saving and troubleshooting
+
+The game uses browser IndexedDB for local game state. The README currently describes persistence as work in progress. Clearing browser site data can erase the local save.
+
+**Warning:** `DELETEALL` is a destructive debug/reset command that deletes the local `VirtualFileSystemDB` database. Do not use it unless you intend to erase the saved game.
+
+## Known alpha limitations
+
+- Window focus/priority can be unreliable.
+- Terminal tab completion is incomplete.
+- Persistence is a work in progress.
+- Email has had recent reliability work and needs regression testing.
+- Some experimental systems visible in the source are not active in the current game.
+
+## How this reference is maintained
+
+This is a player-facing guide, not a developer design document. Add instructions only when a feature is available to players and its behavior has been checked in the running game. Mark uncertain behavior clearly. Update this guide when a gameplay milestone changes controls, command syntax, player progression or available activities.
