@@ -82,7 +82,7 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 ### M1 startup timing findings
 
 - [x] Instrument QA startup and resume phases. The first diagnostic run shows fresh-world initialization spends about 69.1 seconds generating and persisting 9,986 filesystems; JSON loading is under a second and email population/persistence is about 0.9 seconds. Resume restores 10,000 filesystems in about 9.2 seconds after array loading.
-- [x] Do not optimize based on headless Playwright startup timing. Run #52464050008 measured about 90.9 seconds for fresh-world initialization and 11.0 / 8.6 seconds for resume, while the owner reports about 7 seconds locally and under 10 seconds in Edge on the runner. If revisited, compare headless Chromium with Edge on the same runner before profiling CPU versus IndexedDB costs.
+- [x] Do not optimize based on headless Playwright startup timing. Run #52464050008 measured about 90.9 seconds for fresh-world initialization and 11.0 / 8.6 seconds for resume, while the owner reports about 7 seconds locally and under 10 seconds in Edge on the runner. The existing phase breakdown attributed about 69.1 seconds to generating and persisting 9,986 filesystems; JSON loading was under one second and email population/persistence about 0.9 seconds. A controlled browser comparison is now IMPLEMENTED — UNVERIFIED; see below.
 
 ### M1 reload restoration — active brute jobs and terminal session
 
@@ -118,3 +118,12 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 - **Evidence:** [Actions #208](https://github.com/Doomlazer/Hacker2000/actions/runs/52469021608), self-hosted `win11-arm-h2k`, source head `7046a200412e53f5a6619aecc267099a508e45c6`, one Playwright test passed in 2.0 minutes.
 - **CI scheduling:** push run #207 was cancelled while the same-head PR run #208 completed, confirming the shared push/PR concurrency group behavior.
 - **Still outstanding:** owner-run manual fresh-world/resume and normal-browser smoke checks; email UI send/receive; active nuclear-event persistence; independent failure injection at every background save call site; reader/card/audio/Minesweeper child-window lifecycle. PR #1 remains open; no merge without explicit authorization. QA account/test-harness removal remains a pre-release/player-registration gate.
+
+
+### Controlled browser startup comparison — IMPLEMENTED, awaiting Actions
+
+- A QA-only startup diagnostic now measures browser launch separately from page navigation and game readiness.
+- It reports JSON fetches, world-record preparation, total filesystem-generation time, total IndexedDB filesystem-persistence time, email population/persistence, map/DNS setup, and first-frame timing.
+- CI compares bundled Chromium headless, bundled Chromium headed, and installed Microsoft Edge headless on the same self-hosted runner. Each diagnostic invocation uses a fresh browser context and isolated IndexedDB state.
+- Diagnostic steps continue even if a browser mode cannot launch, so the ordinary M1 regression still runs. A failed diagnostic mode must be interpreted as unavailable/inconclusive, not as a performance result.
+- **Status:** IMPLEMENTED — UNVERIFIED. Wait for the owner to report the Actions result. Do not poll. No performance optimization is authorized or justified until the comparison identifies the slow phase and browser-specific difference.
