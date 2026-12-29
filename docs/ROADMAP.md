@@ -291,3 +291,9 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - Extracted the brute-force command and simulation functions into `js/computer/bruteForce.js`, retaining existing global interfaces and collaborator ownership.
 - Full Playwright regression passed against final PR head in Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687).
 - No intended gameplay, UI, authentication-policy or persistence-schema changes.
+
+## 2026-12-29 — Computer-generation subsystem audit
+
+- **SOURCE-AUDITED / PROPOSED:** `js/computer/computerGeneration.js` combines generic filesystem construction, account/network identity generation, special authored node content and email-server population.
+- Before extraction, map callers and initialization order and characterize random consumption and representative generated/persisted outputs. Avoid changing procedural generation or authored content as part of a structural refactor.
+- No code changes have been made; this is an engineering candidate, not an approved gameplay change.
