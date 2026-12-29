@@ -188,3 +188,27 @@ A later review should focus on the actual orchestration boundary in `js/world/wo
 ## Inert dataset markup cleanup — verified
 
 PR [#27](https://github.com/Doomlazer/Hacker2000/pull/27) removed four obsolete `<script type="tex.javascript">` tags that pointed at JSON datasets. Fresh-world dataset loading already uses explicit `h2kFetchJson()` calls, so the inert tags were not part of the runtime data path. The browser workflow runner selector was corrected to `[self-hosted, Windows, X64]`, matching the registered `win11-arm-h2k` labels. **AUTOMATED-VERIFIED / MERGED:** full Playwright regression passed on the self-hosted runner in Actions [#332](https://github.com/Doomlazer/Hacker2000/actions/runs/52577369096); squash merge `32cc968b2b582c1ed28426e2ac41a182afb7a0cb`. No runtime data-loading, gameplay, visual or persistence behavior was changed.
+
+
+## World-initialization orchestration audit — source-audited
+
+**Audit revision:** `main` at `e223216652477f9c06d10e62cd718067ce283df6` (2026-12-29). No code was changed and no new runtime verification was performed.
+
+`js/world/worldInitialization.js` owns the fresh-world sequence, while `main.js` owns the saved-world/fresh-world branch. The observed fresh path is:
+
+1. `init()` clears stale brute-job persistence, shuffles email providers, fetches/shuffles locations, then starts password loading.
+2. Passwords, cities and nodes are fetched and shuffled in sequence. Every node receives an initial `discovered=false`; then IPs are generated/shuffled, the player is created, and the location-aligned node records are prepared.
+3. For each location index, node/location/city/IP fields are aligned, two DNS values are initially selected, and `createAccounts(i)` assigns account/email/provider metadata and overwrites the node DNS list using the existing random-call sequence.
+4. `createAllFS()` creates and persists location-aligned filesystems in batches of 50, then starts map setup.
+5. `loadMap()` fetches GeoJSON, attaches the player terminal, creates/saves DNS filesystems on nodes 1 and 2, and checks the first email provider filesystem to decide whether email population is needed.
+6. `createAllEmails()` populates mailboxes across locations in batches of 50, saves provider filesystems, speaks the intro and schedules the first frame. The existing-world branch skips population and schedules the frame after map/DNS setup.
+
+The 9,986-location / 10,000-node distinction is reflected in the code: fresh preparation, filesystem generation, email population and the fresh-world filesystem persistence count are location-bounded, while the node dataset retains its larger length. The resume path in `worldPersistence.js` reloads every node record and attempts to load a filesystem for every node index. Treat this asymmetry as a compatibility invariant until its intended semantics are separately established; do not normalize counts or change index alignment as part of a refactor.
+
+**Observed orchestration hazard (not yet changed):** several promise boundaries are detached. The location-fetch chain calls `loadPasswords()` without returning it; the password/city chains similarly call the next loader without returning it; `loadNodes()` starts `createAllFS()` without awaiting/returning it; `createAllFS()` starts `loadMap()` without awaiting/returning it; and `loadMap()` starts `createAllEmails()` without awaiting/returning it. The individual fetch chains have local catches, and the map chain has its own catch, but failures from filesystem generation/persistence and email population/provider persistence are not consistently propagated to a single startup failure boundary. This is a source-level finding, not a verified user-visible failure.
+
+**Existing coverage:** the fresh-world Playwright scenario already validates location-aligned account metadata across all locations, representative filesystems/commands, provider-to-server/DNS mappings, DNS filesystem contents, mailbox samples, the special Mal90 node, and—after DELETEALL—filesystem keys/count matching the location count. It exercises this within the existing expensive fresh-world boot.
+
+**Concrete coverage gaps before refactoring:** the scenario does not explicitly assert the separate node and location dataset counts (or the 9,986/10,000 distinction); it does not assert the ordered startup phase transitions as a contract; and it does not inject failures inside the fresh-world filesystem-generation, DNS-save or email-population phases to prove propagation/termination behavior. Existing save-failure tests cover persistence after startup, not these startup phase boundaries.
+
+**Recommended next step:** extend the existing fresh-world QA instrumentation and Playwright scenario—without adding another fresh-world boot—to assert the dataset-count/index-alignment invariant and to test the startup phase/error boundary in isolation. Only after that evidence should a narrowly scoped async orchestration change be proposed. Preserve phase order, random-number consumption, concurrency/batch size, filesystem contents, persistence formats, and the existing classic-script global entry points.
