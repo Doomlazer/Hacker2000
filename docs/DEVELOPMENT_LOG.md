@@ -768,3 +768,16 @@ Historical entries remain chronological, but when a later investigation corrects
 - Full Playwright browser regression passed on the self-hosted runner: [Actions run #332](https://github.com/Doomlazer/Hacker2000/actions/runs/52577369096), tested PR head `cf7adfbf1f5f71a0f892522ef37d884be161b117`.
 - PR [#27](https://github.com/Doomlazer/Hacker2000/pull/27) squash-merged as `32cc968b2b582c1ed28426e2ac41a182afb7a0cb`.
 - No gameplay, visual, persistence-schema or external-connectivity changes. The runner correction is CI-only; dataset runtime behavior is unchanged.
+
+
+## 2026-12-29 — World-initialization orchestration source audit
+
+- **Audited revision:** `main` HEAD `e223216652477f9c06d10e62cd718067ce283df6`.
+- **Status:** OBSERVED / SOURCE-AUDITED. No code changes and no new runtime tests.
+- Traced the fresh-world path from `init()` through dataset fetch/shuffle, node preparation/account creation, 50-item filesystem generation/persistence batches, map and DNS setup, email population/provider saves, and first-frame scheduling. Also compared the fresh-world path with the saved-world restore path.
+- Confirmed the implementation is an orchestration layer; the generation algorithms already live in `computerGeneration.js`. No additional extraction is justified by this audit.
+- Identified detached async boundaries between dataset loaders, `createAllFS()`, `loadMap()` and `createAllEmails()`. Failures in filesystem-generation/persistence and email-population/provider persistence are not consistently returned to a common startup error boundary. This is a source-level risk, not a confirmed runtime defect.
+- Recorded the location-bounded fresh-world work versus the larger node array (9,986 locations / 10,000 nodes) as a compatibility invariant. No attempt was made to reconcile or normalize these counts.
+- Existing fresh-world Playwright coverage already checks generated account metadata across locations, representative filesystem layout, provider/DNS mappings, DNS filesystems, mailbox samples, the special node, and filesystem persistence keys/counts after DELETEALL.
+- **Coverage gaps:** no explicit assertion of both dataset counts and their asymmetry; no asserted startup phase-order contract; no injected failure coverage at fresh-world filesystem, DNS-save or email-population phase boundaries.
+- **Next:** extend the existing fresh-world QA probe/test (do not add another costly boot) for count/index invariants and startup async error propagation, then consider a narrowly scoped behavior-preserving orchestration change.
