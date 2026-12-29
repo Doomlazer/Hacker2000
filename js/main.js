@@ -2,6 +2,13 @@
 // c = document.getElementById("canvas");
 // ctx = c.getContext("2d");
 let debug = false;
+
+// Temporary development-only accounts. Remove this QA mode and credentials before release.
+const H2K_TEST_MODE = new URLSearchParams(window.location.search).get("testMode") === "1";
+const H2K_TEST_ACCOUNTS = {
+    local: { nodeId: 0, username: "qa-local", password: "H2K-local-2000" },
+    remote: { nodeId: 3, username: "qa-remote", password: "H2K-remote-2000" }
+};
 let cast = [];
 let gUsers = [];
 let player;
@@ -172,10 +179,67 @@ function loadNodes() {
                 createAccounts(i);
             }
 
+            if (H2K_TEST_MODE) configureDevelopmentTestAccounts();
+
             createAllFS();
             
         })
         .catch(error => console.error('Error loading node JSON file', error));
+}
+
+function configureDevelopmentTestAccounts() {
+    for (const accountConfig of Object.values(H2K_TEST_ACCOUNTS)) {
+        const node = nodes[accountConfig.nodeId];
+        if (!node || !node.accounts || !node.accounts[1]) {
+            throw new Error(`Cannot configure QA account on node ${accountConfig.nodeId}`);
+        }
+        node.accounts[1].user = accountConfig.username;
+        node.accounts[1].pwd = accountConfig.password;
+        node.accounts[1].admin = true;
+    }
+}
+
+function installDevelopmentTestBridge() {
+    if (!H2K_TEST_MODE) return;
+
+    window.__H2K_TEST__ = {
+        credentials: structuredClone(H2K_TEST_ACCOUNTS),
+        authenticate(nodeId) {
+            const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
+                .find(account => account.nodeId === nodeId);
+            if (!accountConfig) throw new Error(`No QA account configured for node ${nodeId}`);
+
+            const win = cast[0];
+            const node = nodes[nodeId];
+            if (!win || !node) throw new Error("Game terminal or QA node is not ready.");
+
+            win.inputStr = `ssh ${accountConfig.username}@${node.ip_address}`;
+            commandHandler(win);
+            win.inputStr = accountConfig.username;
+            commandHandler(win);
+            win.inputStr = accountConfig.password;
+            commandHandler(win);
+
+            const authenticated =
+                !player.askedForName &&
+                !player.askedForPwd &&
+                node.compromisedAccounts.includes(1);
+
+            while (player.nodeStack.length > 1) {
+                win.inputStr = "exit";
+                commandHandler(win);
+            }
+
+            return {
+                authenticated,
+                nodeId,
+                accountIndex: node.lastAuthAccount,
+                compromisedAccounts: [...node.compromisedAccounts]
+            };
+        }
+    };
+
+    console.info("[Hacker2000 QA] Test mode enabled. Temporary credentials:", H2K_TEST_ACCOUNTS);
 }
 
 async function loadMap() {
@@ -275,6 +339,7 @@ async function createAllFS() {
         drawFSProgress(0, locations.length, 1);
     }
     console.log("ALL FILESYSTEMS CREATED");
+    installDevelopmentTestBridge();
     const quota = await navigator.storage.estimate();
     console.log('Approx total allocated space:', formatBytes(quota.quota));
     console.log('Approx used space:', formatBytes(quota.usage));
