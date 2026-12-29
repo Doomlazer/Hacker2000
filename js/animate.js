@@ -289,6 +289,10 @@ class aniRect {
 
     keyHandler(e) {
         if (e.key == "Enter") {
+            // Ignore an empty prompt instead of sending an empty command.
+            if (this.inputStr.trim().length === 0) {
+                return;
+            }
             // execute entered string
             this.lastInput = this.inputStr;
             //console.log("Enter: " + this.inputStr);
