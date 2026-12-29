@@ -197,14 +197,26 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     progress("Verifying real terminal command output was saved and restored before the welcome-back message");
     const terminalResumeProbe = await page.evaluate(marker => {
         const lines = cast[0].displayLines;
+        const events = window.__H2K_STARTUP_DIAGNOSTICS__.events;
+        const filesystemCompleteIndex = events.findIndex(event => event.name === "resume-filesystem-restore-complete");
+        const welcomeBackEventIndex = events.findIndex(event => event.name === "resume-welcome-back");
+        const welcomeBackEvent = events.find(event => event.name === "resume-welcome-back");
         return {
             markerIndex: lines.findIndex(line => line.includes(marker)),
             welcomeBackIndex: lines.findIndex(line => line.includes("Welcome back...")),
+            filesystemCompleteIndex,
+            welcomeBackEventIndex,
+            loadedFilesystemCount: welcomeBackEvent?.details?.loadedFilesystemCount,
+            totalFilesystemCount: welcomeBackEvent?.details?.totalFilesystemCount,
             lines
         };
     }, terminalResumeMarker);
     expect(terminalResumeProbe.markerIndex).toBeGreaterThanOrEqual(0);
     expect(terminalResumeProbe.welcomeBackIndex).toBeGreaterThan(terminalResumeProbe.markerIndex);
+    expect(terminalResumeProbe.filesystemCompleteIndex).toBeGreaterThanOrEqual(0);
+    expect(terminalResumeProbe.welcomeBackEventIndex).toBeGreaterThan(terminalResumeProbe.filesystemCompleteIndex);
+    expect(terminalResumeProbe.loadedFilesystemCount).toBe(terminalResumeProbe.totalFilesystemCount);
+    expect(terminalResumeProbe.totalFilesystemCount).toBeGreaterThan(0);
 
     progress("Verifying the active brute-force job and its window resume after reload");
     const bruteResumeProbeAfterReload = await page.evaluate(
