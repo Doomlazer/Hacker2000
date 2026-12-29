@@ -143,6 +143,7 @@ function installDevelopmentTestBridge() {
             const specialFilesystem = specialNode?.fileSystem;
             const specialBin = specialFilesystem?.getFolder("C:\\System\\bin");
             return {
+                nodeCount: nodes.length,
                 locationCount: locations.length,
                 accountDataErrorCount: accountDataErrors.length,
                 accountDataErrors: accountDataErrors.slice(0, 10),
