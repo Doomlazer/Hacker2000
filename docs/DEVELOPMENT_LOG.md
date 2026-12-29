@@ -500,3 +500,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Known email UI issue:** owner reports clicking in email body changes the current email unexpectedly. **OBSERVED / USER-REPORTED**, deferred for follow-up; no mail overhaul during M1 unless it blocks the approved direct-access path.
 - **Remaining gaps:** ordinary-browser fresh-world/resume smoke test and broader interaction coverage remain distinct from this automated pass. Existing documented gaps include full email UI send/receive, active nuclear-event persistence, independent failure injection at every background save callsite, and reader/card/audio/Minesweeper child-window lifecycle. Review roadmap to determine which are M1 acceptance blockers versus deferred coverage.
 - **Branch/PR:** PR #1 remains open and unmerged; `main` untouched. Do not merge without explicit approval.
+
+
+## 2026-12-28 — M1 acceptance review
+
+- **Disposition:** the agreed M1 persistence acceptance criteria are covered by the passing Actions #233 regression. See the dedicated verification entry above for the exact code revision, runner, test coverage and limitations.
+- **M1 covered:** player/remote filesystem mutation and reload persistence; email-provider mailbox data; player/world/DNS state; game-clock continuity; exact brute-force checkpoint restoration; terminal transcript ordering; direct mailbox access; representative save-failure recovery; atomic world-array rollback.
+- **Owner decision:** human repetition of filesystem persistence tests is deferred. Automated evidence is accepted for the tested paths; do not claim human verification or universal durability.
+- **Broader backlog, not automatic M1 blockers:** full email UI send/receive, active nuclear-event persistence, per-callsite save-failure injection, reader/card/audio/Minesweeper child-window reload lifecycle, audio autoplay/URL behavior, and general UI interaction coverage.
+- **Useful optional closeout check:** ordinary-browser smoke test of startup/resume and primary terminal/mail/brute interactions only; do not repeat filesystem persistence cases. If deferred, record that no manual smoke test was performed.
+- **Known issue:** email-body click changes selected email (OBSERVED / USER-REPORTED), deferred; no mail overhaul during M1 unless it blocks direct mailbox access.
