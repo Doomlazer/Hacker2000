@@ -377,23 +377,16 @@ function fullscreenCommand(win) {
 function exitCommand(win) {
     win.setText("Goodbye..."); // never displayed
     if (player.nodeStack.length > 1) {
-        let stack = player.nodeStack;
-        let node = nodes[stack[stack.length-1]];
-
-        // foget logged in user on system
+        const stack = player.nodeStack;
+        const node = nodes[stack[stack.length - 1]];
         node.lastAuthAccount = -1;
         logSSHDisconnect(win);
 
-        // remove from stack
         stack.pop();
-        attachNode(win, nodes[stack.length-1]);
+        restorePreviousAuthSession();
+        attachNode(win, nodes[stack.length - 1]);
         win.setProxyText();
-
-        // set authenticated user from the computer returned to by exiting
-        node = nodes[stack[stack.length-1]];
-        node.authAccountIndex = node.lastAuthAccount;
     } else {
-        // exiting from player's computer
         win.toOpen = false;
         win.delete = true;
     }
@@ -446,49 +439,51 @@ function clearCommand(win) {
 }
 
 function suCommand(win, command) {
-    // make uid admin: su [account id]
-    // To Do:
-    // not really used, might need testing/removal
-    let user = player.uid;
-    if (command[1] > 0) {
-        user = command[1];
+    const node = nodes[player.nodeStack[player.nodeStack.length - 1]];
+    if (!node || !Array.isArray(node.accounts)) {
+        win.setText("su: account database unavailable");
+        return;
     }
-    // delet user: su -r [account id]
-    if (command[1] && command[1].toLowerCase() == "-r") {
-        user == command[2];
-        if (user >= locations.length) {
-            win.text = `Invalid user, ${user} does not exist`;
-        } else if (win.admins.includes(user)) {
-            const s = win.admins.splice(1, user);
-            win.admins = s;
-            win.text = win.text = `Deleted user ${locations[user].homeowner} from admins group. \n`;
-        } else {
-            win.text = `Error: ${user} does not exist in admins group`;
-        }
-    } else {
-        if (user >= locations.length) {
-            win.text = `Invalid user ${user} of only ${locations.length} known users`;
-        } else if (win.admins.includes(user)) {
-            win.text = win.text = `Error: ${locations[user].homeowner} is already in the admins group. \n`;
-        } else {
-            win.text = `${locations[user].homeowner} has been added to the super users group. \n`;
-            win.text += " \n ";
-            win.admins.push(user);
-            for (let i = 0; i < win.admins.length; i++) {
-                win.text += locations[win.admins[i]].homeowner + " (" + win.admins[i] + ")";
-                if (i < win.admins.length -1 && win.admins.length > 1) {
-                    win.text +=  ", \n";
-                }
-            }
-        }
+    if (command.length > 2) {
+        win.setText("Usage: su [username]");
+        return;
     }
 
-    win.setText(win.text);
+    const username = command.length === 1 ? "root" : command[1];
+    const targetIndex = node.accounts.findIndex(
+        account => account.user.toLowerCase() === username.toLowerCase()
+    );
+    if (targetIndex === -1) {
+        win.setText("su: user '" + username + "' does not exist");
+        return;
+    }
+
+    const currentIndex = player.authAccountIndex;
+    const targetAccount = node.accounts[targetIndex];
+    if (targetIndex === currentIndex) {
+        win.setText("Already running as " + targetAccount.user);
+        return;
+    }
+
+    if (currentIndex === 0) {
+        const previousAccount = node.accounts[currentIndex];
+        setCurrentAuthAccount(targetIndex);
+        logSUSwitch(node, previousAccount, targetAccount);
+        win.setText("Switched to " + targetAccount.user);
+        return;
+    }
+
+    if (!Number.isInteger(currentIndex) || currentIndex < 0) {
+        win.setText("su: authenticate to this computer first");
+        return;
+    }
+
+    player.pendingAuth = { kind: "su", accountIndex: targetIndex };
+    player.askedForName = false;
+    player.askedForPwd = true;
+    win.authTries = 0;
+    win.setText("Password for " + targetAccount.user + ":");
 }
-
-
-
-
 
 function setParamCommand(win, command) {
     // probably needs improvement 
