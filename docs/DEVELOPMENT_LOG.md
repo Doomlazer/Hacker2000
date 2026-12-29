@@ -132,3 +132,13 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Next:** Inspect the new Actions run, then ask the owner to perform the manual checklist in a separate browser profile. Do not close M1 until both automated results and the required manual check are recorded.
 - **QA cleanup gate:** Retain temporary QA tooling only on this maintenance branch; remove it before release or player-registration implementation.
 
+
+
+## 2026-12-29 — Additional persistence-path audit (source-only)
+
+- **Branch/commit audited:** `maintenance/m1-test-harness` at `d2bf68dc1bb6429039b476b3144e0b0f170b5cec`.
+- **Global array-save path:** `commandHandler()` calls `saveAllArrays()` without awaiting its promise or handling rejection. The function writes several array records through `ArrayStorage.save()`. Current injected save-failure coverage exercises only `FileSystem.save()`; it does not prove that a failure saving global player/map/DNS/nuke records is surfaced or recovered. This is a concrete coverage gap, not yet a confirmed data-loss reproduction.
+- **Player/window references:** the player object includes arrays holding live proxy, reader, card and brute-force window objects. Resume explicitly clears proxy-window references and resets the mail window, but the inspected load path does not similarly normalize reader/card/brute arrays. Record as a source-level risk for targeted verification; do not infer a player-visible failure without a reproducing test.
+- **Game clock:** `gUsers[1]` persists the game-clock origin and resume restores it, but the current world-state probe does not compare the formatted game time across reload.
+- **Changes:** documentation only. No runtime code, IndexedDB schema/version, save format or game behavior changed.
+- **Next:** await the owner-reported result of Actions [run #53](https://github.com/Doomlazer/Hacker2000/actions/runs/52451376258) without polling; then decide whether to add narrow tests for global-array save failure and game-clock continuity. Manual fresh-world/resume smoke test remains required.
