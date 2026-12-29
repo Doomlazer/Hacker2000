@@ -289,7 +289,7 @@ Mal90 Operations Manual
 
         MAP ZOOM - Set the map zoom level with MAP ZOOM [level].
 
-        MAP RESET - Re-center the map and set its zoom scale to 4.
+        MAP RESET - Re-center the map and restore its default zoom scale of 5.
 
         REMOTE CONNECTIONS
 
