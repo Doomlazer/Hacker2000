@@ -21,7 +21,7 @@ This roadmap separates repository-confirmed limitations from proposed work. The 
 
 ## Foundation restructuring — active direction
 
-- [x] Add explicit fatal-startup diagnostics to both fresh-world initialization and saved-world resume paths; fresh-world failure injection and saved-world reload regression pass in the full browser suite. Resume-specific injected-failure coverage remains a possible follow-up, not a verified test in this batch.
+- [x] Add explicit fatal-startup diagnostics to the saved-world existence check, fresh-world cleanup and initialization, and saved-world restore paths. PRs #29–#31 are merged; fresh-world failure points and the remaining persistence boundaries are failure-injected through `init()`, and saved-world reload is covered by the full browser suite. All three PRs passed full Playwright regression on `win11-arm-h2k` (Actions #346, #349 and #354). No retry/recovery UI is added; fatal failures retain the existing incomplete-startup behavior.
 
 
 The owner has redirected post-M1 work toward major foundation restructuring and future-proofing. Use incremental, behavior-preserving changes backed by the automated browser regression; do not make owner-run smoke tests a gate for routine work. The assistant owns routine engineering delivery, including merging completed and validated refactors within agreed scope.
@@ -333,3 +333,11 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - Isolated QA probes cover five failure points and restore all patched globals.
 - Preserved startup order, batching/concurrency, random-call behavior, generated content, persistence formats and classic-script integration. No gameplay, visual, schema or external-network changes.
 - **Next:** continue the foundation audit at another concrete lifecycle/error boundary, reusing existing QA boots and avoiding speculative refactors. No gameplay or visual changes without owner input.
+
+
+## 2026-12-29 — Startup persistence failure boundaries complete — VERIFIED / MERGED
+
+- [x] **PR #31:** saved-world existence-check failure and fresh-world stale-checkpoint cleanup failure now have explicit diagnostic boundaries. QA injects both through the real `init()` path and asserts their diagnostic markers/messages.
+- **Verification:** Full Playwright regression passed on `win11-arm-h2k`, Actions [#354](https://github.com/Doomlazer/Hacker2000/actions/runs/52584596632), tested PR head `afdb8a969ffc859664ecc20d78be3501a829d29a`; all job steps succeeded. Merged as `0e7a7746376c0f9066c57ccf6fb5bbf8b44d1f81`.
+- **Combined lifecycle coverage:** PR #29 covers fresh-world generation, persistence, DNS and email failure propagation; PR #30 catches saved-world restore failures; PR #31 covers the initial saved-world existence check and fresh-world cleanup. Resume-specific injected failure is not separately tested, but the catch boundary is implemented; normal saved-world reload remains covered.
+- **Limits:** diagnostics only; fatal startup remains incomplete with no retry or recovery UI. No schema, gameplay, visual or network changes.
