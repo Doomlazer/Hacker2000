@@ -487,6 +487,8 @@ class H2KContentRepository {
                                 delete hydrated.contentId;
                                 delete hydrated.contentEncoding;
                                 Object.assign(file, hydrated);
+                                delete file.contentId;
+                                delete file.contentEncoding;
                             }
                             setResult({ root: hydratedSnapshot.root });
                         } catch (error) {
