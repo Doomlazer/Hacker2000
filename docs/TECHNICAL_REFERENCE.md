@@ -133,3 +133,8 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 - An IndexedDB transaction abort rolls back all writes in that batch.
 - This does **not** make per-computer filesystem records atomic with the world-array snapshot. Filesystem records are stored separately in the `filesystems` object store and retain their per-instance save queue.
 - Runtime verification status is tracked in `docs/ROADMAP.md` and `docs/LLM_HANDOFF.md`; implementation alone is not proof.
+
+
+### Player child-window reload caveat — source-audited, not runtime-verified
+
+The player object serialized in `gUsers[0]` may contain nested `aniRect` instances. JSON parsing recreates plain objects, not instances with prototype methods. The resume path recreates the main terminal but does not reattach child windows to `cast`; it explicitly resets proxy/mail references only. Other fields include reader/card/brute/audio/Minesweeper window references. Brute windows are also active per-frame jobs, and successful completion calls `setText()`; a deserialized plain object may therefore fail if an active job completes after reload. This is a source-level risk, not a reproduced runtime failure. No blanket reset or rehydration is implemented pending a defined reload policy.
