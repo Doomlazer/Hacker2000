@@ -671,27 +671,3 @@ Historical entries remain chronological, but when a later investigation corrects
 **Implemented — UNVERIFIED:** moved `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` from `js/computer/computerUtils.js` into new `js/computer/mailWindow.js`. Added its classic-script include immediately after `computerUtils.js`. Existing function names, global call sites, mailbox paths/provider resolution, initial inbox/sent selection and error handling were moved without intentional behavior changes. `computerUtils.js` decreased from 387 to 304 lines; the new module contains 83 lines.
 
 **Verification:** no browser regression has yet been run for this branch. Do not describe this extraction as verified until the self-hosted Actions browser suite passes.
-
-
-## 2026-12-29 — Extract filesystem command handlers
-
-- **Branch:** `refactor/extract-filesystem-commands`, based on PR #15 merge commit `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`.
-- **Implemented — UNVERIFIED:** moved `getFileCommandTarget()`, `touchCommand()`, `writeCommand()`, `deleteFileCommand()`, `readCommand()`, `cdCommand()`, `lsCommand()` and `pwdCommand()` from `computerCommands.js` into `js/computer/filesystemCommands.js`. The existing command-dispatch switch and handler names remain unchanged. Added the new classic script immediately after `computerCommands.js`.
-- **Regression additions:** extended the existing Playwright fresh-world test with PWD/CD/LS navigation and missing-parent/file cases for TOUCH, WRITE, DEL and READ. Existing end-to-end checks continue to cover successful TOUCH/WRITE/DEL, persistence across reload, and filesystem save failure recovery.
-- **Compatibility intent:** source-ownership extraction only; preserve path resolution, permissions, output strings, file operations and persistence calls. No gameplay or filesystem data format change intended.
-- **Verification:** pending the self-hosted `win11-arm-h2k` browser regression. Do not mark verified until Actions passes.
-
-
-## 2026-12-29 — Player mail window extraction verified and merged
-
-- **PR:** [#15 — Extract player mail window runtime](https://github.com/Doomlazer/Hacker2000/pull/15), merged at `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`.
-- **Verification:** Actions [#52494203488](https://github.com/Doomlazer/Hacker2000/actions/runs/52494203488) passed on self-hosted `win11-arm-h2k`.
-- **Result:** mail filesystem attachment, mailbox loading and window construction are separated into `js/computer/mailWindow.js`; existing globals and behavior are preserved. The earlier UNVERIFIED note above records status at implementation time and is superseded by this entry.
-
-
-## 2026-12-29 — Filesystem command extraction verified and merged
-
-- **PR:** [#16 — Extract filesystem command handlers](https://github.com/Doomlazer/Hacker2000/pull/16), merged at `d9b4b4b919f38eeaf428a7d990aa189943b1d03e`.
-- **Verification:** Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935) completed successfully on self-hosted `win11-arm-h2k`; Playwright browser regression passed.
-- **Result:** shared file-target resolution and TOUCH/WRITE/DEL/READ/CD/LS/PWD handlers now live in `js/computer/filesystemCommands.js`. Existing command-dispatch integration and globals are preserved. New browser checks cover navigation and invalid path/file cases; existing successful filesystem persistence and failure-recovery checks remain in the suite.
-- **Status:** AUTOMATED-VERIFIED. The earlier IMPLEMENTED — UNVERIFIED entry records status at implementation time and is superseded by this entry.
