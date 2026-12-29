@@ -141,6 +141,8 @@ The regular Playwright regression suite now runs in installed Microsoft Edge via
 
 ## M1 persistence verification clarification and follow-up — 2026-12-28
 
+- Latest code/test revision: `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`; Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) pending at last lookup. Wait for owner-reported completion; do not poll.
+
 - **Automated filesystem persistence: VERIFIED.** Actions #222 passed local/remote file creation, writing, deletion and reload checks, plus email-provider filesystem/message persistence and save-failure/atomicity probes. The owner has deferred manual repetition of those file-persistence tests. This is automated verification only, not human verification or a guarantee against all browser/device/storage failure modes.
 - **Brute-force progress:** a manual reload test reported that the window returned but search progress restarted. The prior automated check verified window restoration/advancement but did not assert the exact checkpoint; it was insufficient. A separate `bruteJobs` checkpoint record and exact-index/loop-count regression are **IMPLEMENTED — UNVERIFIED** pending CI.
 - **Mail access:** `MAIL` is being changed to open the player's assigned mailbox directly without provider/account/password entry. Existing UI and message storage are retained; overhaul remains deferred. Implementation and normal-command regression are **IMPLEMENTED — UNVERIFIED** pending CI.
