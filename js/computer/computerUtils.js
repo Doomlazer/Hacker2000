@@ -632,9 +632,9 @@ function loadMailFolders(mailWindow) {
     const readFolder = folderName => {
         const path = `C:\\Email\\${username}\\${folderName}`;
         const listing = fs.list(path, 0, false);
-        const files = listing.split("\\n").slice(1)
+        const files = listing.split("\n").slice(1)
             .filter(name => name && name !== "(empty)");
-        return files.map(name => fs.readFile(path + "\\\\" + name, 0));
+        return files.map(name => fs.readFile(path + "\\" + name, 0));
     };
 
     mailWindow.inbox = readFolder("Inbox");
