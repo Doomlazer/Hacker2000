@@ -259,6 +259,30 @@ function showDevelopmentTestCredentials() {
     );
 }
 
+function restoreBruteForceWindows() {
+    if (!Array.isArray(player.bruteWindow)) player.bruteWindow = [];
+
+    const restoredWindows = [];
+    for (const savedWindow of player.bruteWindow) {
+        if (!savedWindow || typeof savedWindow !== "object" || savedWindow.type !== "brute") {
+            continue;
+        }
+
+        const targetNode = nodes[savedWindow.bNode];
+        if (!targetNode || !targetNode.accounts?.[savedWindow.authAccountIndex]) {
+            console.warn("[Hacker2000] Skipping a saved brute-force job with an invalid target.", savedWindow);
+            continue;
+        }
+
+        // IndexedDB JSON restores own state but not the aniRect prototype methods.
+        Object.setPrototypeOf(savedWindow, aniRect.prototype);
+        restoredWindows.push(savedWindow);
+        cast.push(savedWindow);
+    }
+
+    player.bruteWindow = restoredWindows;
+}
+
 const H2K_PERSISTENCE_DIAGNOSTICS = [];
 
 function handleBackgroundPersistence(savePromise, context) {
@@ -284,6 +308,58 @@ function installDevelopmentTestBridge() {
         credentials: structuredClone(H2K_TEST_ACCOUNTS),
         isReady: () => H2K_GAME_READY && !!cast[0] && !!nodes[3]?.accounts?.[1],
         saveWorld: async () => await saveAllArrays(),
+        createBruteResumeProbe() {
+            const node = nodes[3];
+            const account = node?.accounts?.[1];
+            if (!node || !account) throw new Error("QA brute-resume target is unavailable.");
+            if (player.bruteWindow.some(win => win.qaResumeProbe)) {
+                throw new Error("QA brute-resume probe already exists.");
+            }
+
+            spawnBruteWin(cast[0], ["brute", account.user + "@" + node.ip_address],
+                node.ip_address, account.user, node);
+            const win = player.bruteWindow[player.bruteWindow.length - 1];
+            if (!win) throw new Error("Could not create the QA brute-resume job.");
+
+            win.qaResumeProbe = true;
+            win.tryAuthPwd = 0;
+            win.loops = 0;
+            win.cracked = false;
+            return {
+                nodeId: node.id,
+                ip: win.ip,
+                username: win.user,
+                accountIndex: win.authAccountIndex,
+                tryAuthPwd: win.tryAuthPwd,
+                loops: win.loops
+            };
+        },
+        verifyBruteResumeProbe() {
+            const win = player.bruteWindow.find(entry => entry.qaResumeProbe);
+            if (!win) throw new Error("The saved QA brute-force job was not restored.");
+            const restoredAsAniRect = win instanceof aniRect &&
+                typeof win.setText === "function" &&
+                cast.includes(win);
+            if (!restoredAsAniRect) {
+                throw new Error("The QA brute-force window was not rehydrated into the live window list.");
+            }
+
+            // Exercise a prototype method and one real simulation step.
+            win.setText("QA brute-force window restored", false);
+            const before = { tryAuthPwd: win.tryAuthPwd, loops: win.loops };
+            doBrute();
+            const progressed = win.tryAuthPwd !== before.tryAuthPwd || win.loops !== before.loops;
+            if (!progressed && !win.cracked) {
+                throw new Error("The restored brute-force job did not continue its password search.");
+            }
+            return {
+                restoredAsAniRect,
+                attachedToCast: cast.includes(win),
+                before,
+                after: { tryAuthPwd: win.tryAuthPwd, loops: win.loops },
+                progressed
+            };
+        },
         async verifyCommandSaveFailureHandling() {
             const expectedMessage = "H2K injected command-save failure";
             const originalOpenDatabase = ArrayStorage.openDatabase;
@@ -939,8 +1015,16 @@ async function loadAllArrays() {
     attachNode(playersWindow, nodes[0]);
     //playersWindow.admins.push(0); // add player as admin to own computer
     cast.push(playersWindow);
-    //console.log(JSON.parse(gUsers[3]).displayLines)
-    cast[0].displayLines = JSON.parse(gUsers[3]);
+
+    // Restore the saved terminal transcript before adding the resume message.
+    // Keep the existing string-encoded displayLines format for old saves.
+    const savedTerminalLines = JSON.parse(gUsers[3] || "[]");
+    cast[0].displayLines = Array.isArray(savedTerminalLines) ? savedTerminalLines : [];
+
+    // Active brute jobs are both simulation state and visible aniRect windows.
+    // Reattach their saved state to the live window prototype and drawing list.
+    restoreBruteForceWindows();
+
     cast[0].setText("Welcome back...");
     showDevelopmentTestCredentials();
     player.t2sVoice = gUsers[4];
