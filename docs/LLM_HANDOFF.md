@@ -2,12 +2,13 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Latest main HEAD:** `98a962dd6fd79c294228a3f3cb5f373f352b6ed8` (PR #29 fresh-world initialization failure propagation).
-- **Latest verified application revision:** PR #29 head `a4713160713eaa295a4a47965e1a1e899ec799bc`; full Playwright regression passed in Actions [#346](https://github.com/Doomlazer/Hacker2000/actions/runs/52581837803) on self-hosted `win11-arm-h2k` Windows x64.
-- **Verification:** **AUTOMATED-VERIFIED.** All Playwright job steps succeeded, including the fresh-world failure-injection probes.
-- **Latest merged work:** PR [#29 — Propagate fresh-world initialization failures](https://github.com/Doomlazer/Hacker2000/pull/29), squash merge `98a962dd6fd79c294228a3f3cb5f373f352b6ed8`.
-- **Current worktree:** PR #29 is merged; no active PR batch. Fresh-world loader, filesystem, map/DNS and email/provider persistence failures now reach one startup diagnostic boundary. Five failure paths are covered by isolated QA probes in the existing fresh-world test boot.
-- **Next:** continue the foundation audit at a concrete lifecycle/error boundary; extend existing QA coverage before making behavior-preserving corrections. Avoid speculative refactors and additional expensive fresh-world boots.
+- **Latest main HEAD:** PR #30 merge `cf4cf59432e20c5a3ac5478fbf5aceb9a5fd6cb6` (verify current HEAD before new work).
+- **Latest verified application revision:** PR #30 head `af98e5af17a5edc8e8e5b4d0a7151f40484b1e5b`; full Playwright regression passed in Actions [#349](https://github.com/Doomlazer/Hacker2000/actions/runs/52583029251) on self-hosted `win11-arm-h2k` Windows x64.
+- **Verification:** **AUTOMATED-VERIFIED.** Browser regression job and all steps succeeded. Existing end-to-end coverage performs a real saved-world reload and checks filesystem restoration and welcome-back sequencing. This PR did not add a dedicated resume-failure injection probe.
+- **Latest merged work:** PR [#30 — Add saved-world resume failure diagnostics](https://github.com/Doomlazer/Hacker2000/pull/30), squash merge `cf4cf59432e20c5a3ac5478fbf5aceb9a5fd6cb6`. PR #29 previously made fresh-world initialization failures propagate to a centralized diagnostic boundary.
+- **Current worktree:** PR #30 is merged; no active PR batch. Fresh-world and saved-world startup now each have a fatal-failure diagnostic boundary. These boundaries log the originating error and retain its message in QA startup markers; neither adds retry or recovery UI.
+- **Next:** continue the foundation audit at a concrete lifecycle/error boundary. Consider adding an isolated resume failure-injection probe if it can be done without triggering another expensive full-world boot. Check docs and current main HEAD before further changes.
+
 ## Standing ownership and execution rule — READ FIRST
 
 This is a persistent operating rule, not a preference to reconfirm in each conversation:
