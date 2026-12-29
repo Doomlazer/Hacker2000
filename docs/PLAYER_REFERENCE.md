@@ -31,7 +31,7 @@ For local development, the game should be served over HTTP rather than opened as
 | `DATE` | Displays the current game date/time |
 | `CLOCK` | Opens the clock window |
 | `FULLSCREEN` | Toggles fullscreen |
-| `EXIT` | Disconnects the most recent SSH hop |
+| `EXIT` | Disconnects the most recent SSH hop; when already on the local computer, closes the terminal window |
 
 Command availability can depend on which virtual computer you are using and which command files are installed there.
 
