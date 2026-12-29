@@ -303,6 +303,10 @@ Mal90 Operations Manual
         
         SSH - Secure Shell tunnel. Use SSH [IP] or SSH [USERNAME@IP]. SSH [IP] first reuses a previously authenticated account with cached credentials when available; otherwise it requests a username/password. System logs record whether authentication used a password or cached credentials. Cached credentials are not SSH keys.
 
+        SSH-KEYGEN - Generate a simulated SSH public/private key pair for the current account in its .ssh directory.
+
+        SSH-COPY-ID [USERNAME@IP] - Authenticate with the target account's password and install your public key in its authorized_keys file. Later SSH logins can use public-key authentication.
+
         SU [username] - Switch to another account on the current computer. Defaults to root. Root may switch without a password; other users must enter the target account's password. Filesystem permissions follow the active account.\n\n        MAL [COMMAND] - Mal90's terminal shell provides MAL to execute commands locally while connected over SSH. Example: MAL FULLSCREEN
 
         DIAL [PHONENUMBER] - Call a phone number in the simulation. A phone number is required.
