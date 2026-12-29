@@ -313,7 +313,7 @@ Mal90 Operations Manual
 
         DNSLOOKUP [domain] - Translate domain to IP address using the configurted DNS server.
         
-        SSH - Secure Shell tunnel. Use SSH [IP] or SSH [USERNAME@IP]. SSH [IP] first reuses a previously authenticated account with cached credentials when available; otherwise it requests a username/password. System logs record whether authentication used a password or cached credentials. Cached credentials are not SSH keys.
+        SSH - Secure Shell tunnel. Use SSH [IP] or SSH [USERNAME@IP]. SSH [IP] first tries public-key authentication for the local account's username, then reuses a previously authenticated account with cached credentials when available; otherwise it requests a username/password. SSH [USERNAME@IP] checks a key only for that exact remote account. System logs record whether authentication used publickey, a password, or cached credentials. Cached credentials are separate from SSH public-key authentication.
 
         SSH-KEYGEN - Generate a simulated SSH public/private key pair for the current account in its .ssh directory.
 
