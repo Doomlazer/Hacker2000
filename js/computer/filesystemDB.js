@@ -383,6 +383,114 @@ class H2KContentRepository {
             onError(error);
         }
     }
+
+    // Per-node ordering for the isolated batch API. This queue is deliberately
+    // separate from FileSystem's production save queue until integration.
+    static _batchQueues = new Map();
+
+    static _enqueueBatch(nodeID, operation) {
+        const previous = H2KContentRepository._batchQueues.get(nodeID) || Promise.resolve();
+        const current = previous.catch(() => undefined).then(operation);
+        const tail = current.catch(() => undefined);
+        H2KContentRepository._batchQueues.set(nodeID, tail);
+        tail.finally(() => {
+            if (H2KContentRepository._batchQueues.get(nodeID) === tail) {
+                H2KContentRepository._batchQueues.delete(nodeID);
+            }
+        });
+        return current;
+    }
+
+    /**
+     * Atomically persist prepared immutable payloads and the filesystem
+     * snapshot that references them. Payload preparation and snapshot capture
+     * belong to the caller and must finish before this method is invoked.
+     *
+     * buildSnapshot receives a map from each caller-supplied referenceKey to
+     * its collision-resolved contentId. It must be synchronous and return the
+     * complete persisted filesystem snapshot. This API is test-isolated: it
+     * does not create stores or alter FileSystem.save().
+     */
+    static commitPreparedBatch(
+        nodeID,
+        preparedEntries,
+        buildSnapshot,
+        openDatabase = () => H2KIndexedDB.openDatabase()
+    ) {
+        if ((typeof nodeID !== "string" && typeof nodeID !== "number") ||
+            nodeID === "") {
+            return Promise.reject(new TypeError("A filesystem node ID is required."));
+        }
+        if (!Array.isArray(preparedEntries) || typeof buildSnapshot !== "function") {
+            return Promise.reject(new TypeError("Prepared entries and a snapshot builder are required."));
+        }
+
+        const seenKeys = new Set();
+        for (const entry of preparedEntries) {
+            if (!entry || typeof entry.referenceKey !== "string" ||
+                entry.referenceKey.length === 0 || seenKeys.has(entry.referenceKey) ||
+                !entry.prepared || typeof entry.prepared.contentId !== "string" ||
+                !entry.prepared.record) {
+                return Promise.reject(new TypeError("Batch entries require unique reference keys and prepared payloads."));
+            }
+            seenKeys.add(entry.referenceKey);
+        }
+
+        // Invocation order is captured by queue insertion; callers must pass
+        // already-captured snapshots so later mutations cannot alter a batch.
+        return H2KContentRepository._enqueueBatch(nodeID, () =>
+            H2KIndexedDB.withTransactionStores(
+                ["filesystems", "contents"], "readwrite",
+                (stores, transaction, setResult, fail) => {
+                    const resolved = Object.create(null);
+                    let index = 0;
+                    const insertNext = () => {
+                        if (index >= preparedEntries.length) {
+                            let snapshot;
+                            try {
+                                snapshot = buildSnapshot(Object.assign({}, resolved));
+                                if (snapshot === undefined) {
+                                    throw new TypeError("The filesystem snapshot builder returned undefined.");
+                                }
+                            } catch (error) {
+                                fail(error);
+                                return;
+                            }
+                            let request;
+                            try {
+                                request = stores.filesystems.put(snapshot, nodeID);
+                            } catch (error) {
+                                fail(error);
+                                return;
+                            }
+                            request.onerror = () => fail(
+                                request.error || new Error("Filesystem snapshot write failed.")
+                            );
+                            request.onsuccess = () => setResult({
+                                nodeID,
+                                contentIds: Object.assign({}, resolved)
+                            });
+                            return;
+                        }
+
+                        const entry = preparedEntries[index++];
+                        H2KContentRepository.putPrepared(
+                            stores.contents,
+                            entry.prepared,
+                            contentId => {
+                                resolved[entry.referenceKey] = contentId;
+                                insertNext();
+                            },
+                            fail
+                        );
+                    };
+                    insertNext();
+                },
+                openDatabase
+            )
+        );
+    }
+
 }
 
 class ArrayStorage {
