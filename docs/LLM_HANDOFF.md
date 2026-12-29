@@ -1,15 +1,15 @@
-# Current pickup — foundation restructuring (2026-12-29, after PR #23 merge)
+# Current pickup — network command extraction (2026-12-29, PR #25 pending verification)
 
 ## Repository state
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD at latest confirmed merge:** `8499cbdb52dbfd02dcc8d715a368a1b61eb5ae0b` (PR #23).
+- **Current main HEAD:** `e44593f2b73b5ff296972c8dfca06f173d1c9e91` (PR #24 documentation refresh).
 - **Latest verified application revision:** `396ecfb117d828cacc4dd3bfbd021532d7843862`.
-- **Latest regression:** Actions [#52498980921](https://github.com/Doomlazer/Hacker2000/actions/runs/52498980921), run #305, successful; Playwright browser regression job and all steps passed.
-- **Merged architecture steps:** PRs #5, #7, #8, #10, #15, #16, #20, and #23.
-- **Latest completed batch:** PR #23 fixed four audited runtime defects and is AUTOMATED-VERIFIED / MERGED.
-- **PR:** [#23 — Fix audited runtime bugs](https://github.com/Doomlazer/Hacker2000/pull/23), merged by squash at `8499cbdb52dbfd02dcc8d715a368a1b61eb5ae0b`.
+- **Latest completed full regression:** Actions [#52498980921](https://github.com/Doomlazer/Hacker2000/actions/runs/52498980921), run #305, successful; Playwright browser regression job and all steps passed.
+- **Merged architecture steps:** PRs #5, #7, #8, #10, #15, #16, #20, and #23; PR #24 refreshed documentation only.
+- **Latest merged code batch:** PR #23 fixed four audited runtime defects and is AUTOMATED-VERIFIED / MERGED.
+- **Active batch:** PR [#25 — Extract network session and telephone commands](https://github.com/Doomlazer/Hacker2000/pull/25), branch `refactor/network-session-commands`, head `df6428bbc8c86d1bbad6156529c3e0d4c94af568`; Actions [#52570085295](https://github.com/Doomlazer/Hacker2000/actions/runs/52570085295) is pending on the self-hosted runner. Status: IMPLEMENTED — UNVERIFIED.
 
 ## Standing ownership and execution rule — READ FIRST
 
@@ -79,9 +79,20 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 - **Coverage:** brute-job isolation, 150-to-100-line log cleanup, repeat-scan deduplication, all-node discovery initialization, generated output lengths and RNG call counts.
 - **Status:** AUTOMATED-VERIFIED and MERGED. This supersedes the old pending-verification entry.
 
+## Latest verified batch — PR #25 network session and telephone commands
+
+- **PR:** [#25](https://github.com/Doomlazer/Hacker2000/pull/25), branch `refactor/network-session-commands`.
+- **Tested HEAD:** `0f8ba7e414de95a226354fe8d2a8ad833eba25ae`.
+- **Implementation:** `sshCommand()`, `hangupCommand()` and `dialCommand()` now live in `js/computer/networkCommands.js`; `index.html` loads the file. Existing global names and dispatcher calls remain unchanged.
+- **Dependencies:** SSH logging remains in `logging.js`; proxy-window construction in `computerUtils.js`; DTMF/audio in `audio.js`.
+- **Verification:** **AUTOMATED-VERIFIED.** Actions [#52574947682](${runUrl}), run #321, passed the full Playwright regression on self-hosted `win11-arm-h2k`.
+- **Coverage:** SSH stack/proxy/logging/cached authentication; HANGUP audio and terminal output; DIAL number filtering and DTMF dispatch; existing filesystem and persistence regressions.
+- **Test-harness notes:** deterministic SCAN fixture selection and local/remote QA terminal filesystem binding were corrected during regression work. These corrections are test-only and do not alter player-facing behavior.
+- **Status:** ready for merge. No intended gameplay, UI, persistence schema or network-command behavior changes.
+
 ## Next recommended work
 
-Re-audit the remaining computer/runtime responsibilities and select the next cohesive, behavior-preserving extraction. Candidate groups include network session commands (`sshCommand()`, `hangupCommand()`, `dialCommand()`) or a cohesive security/bruteforce group; inspect current dependencies and tests before choosing. Do not begin implementation until the next batch is scoped. Preserve established gameplay and classic-script integration.
+After PR #25 verification and merge, continue the source audit. The next candidate is a cohesive security/bruteforce boundary, but inspect its full dependencies and test coverage before defining the extraction. Preserve established gameplay and classic-script integration.
 
 ## Development constraints
 

@@ -283,13 +283,25 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         y: mapInitial.height / 2
     });
 
-    const scanTarget = await page.evaluate(() => {
-        const index = nodes.findIndex(node =>
-            node.country === player.selCountry && !node.discovered && !node.nuked
-        );
-        if (index < 0) throw new Error("No undiscovered scan target exists in the selected country.");
-        return { index, ip: nodes[index].ip_address, street: nodes[index].street };
+    const scanCountry = await page.evaluate(() => {
+        const candidatesByCountry = new Map();
+        nodes.forEach((node, nodeIndex) => {
+            if (node.discovered || node.nuked || !locations[nodeIndex]) return;
+            if (!candidatesByCountry.has(node.country)) candidatesByCountry.set(node.country, []);
+            candidatesByCountry.get(node.country).push(nodeIndex);
+        });
+        const match = Array.from(candidatesByCountry.entries()).find(([, indexes]) => indexes.length >= 2);
+        if (!match) throw new Error("No country has two undiscovered scan targets with registration data.");
+        const originalCountry = player.selCountry;
+        player.selCountry = match[0];
+        const [firstIndex, secondIndex] = match[1];
+        return {
+            originalCountry,
+            first: { index: firstIndex, ip: nodes[firstIndex].ip_address, street: nodes[firstIndex].street },
+            second: { index: secondIndex, ip: nodes[secondIndex].ip_address }
+        };
     });
+    const scanTarget = scanCountry.first;
     const scanResult = await page.evaluate(async targetIndex => {
         const originalRandom = Math.random;
         Math.random = () => (targetIndex + 0.25) / nodes.length;
@@ -308,13 +320,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(registration.output).toContain(scanTarget.street);
 
     progress("Checking repeat SCAN does not rediscover or requeue a known node");
-    const repeatScanTarget = await page.evaluate(() => {
-        const index = nodes.findIndex(node =>
-            node.country === player.selCountry && !node.discovered && !node.nuked
-        );
-        if (index < 0) throw new Error("No second undiscovered scan target exists.");
-        return { index, ip: nodes[index].ip_address };
-    });
+    const repeatScanTarget = scanCountry.second;
     const repeatScanProbe = await page.evaluate(async target => {
         const originalRandom = Math.random;
         const originalQueue = player.lastScanIP;
@@ -339,6 +345,103 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(repeatScanProbe.firstQueueLength).toBe(1);
     expect(repeatScanProbe.secondFound).toBe(false);
     expect(repeatScanProbe.finalQueueLength).toBe(1);
+    await page.evaluate(originalCountry => { player.selCountry = originalCountry; }, scanCountry.originalCountry);
+
+    // Exercise the extracted classic-script handlers with isolated collaborators;
+    // restore all touched globals in the probe's finally block.
+    progress("Checking extracted SSH and telephone command handlers");
+    const networkCommandProbe = await page.evaluate(() => {
+        const terminal = cast[0];
+        const originals = {
+            nodes,
+            nodeStack: player.nodeStack,
+            proxyWindow: player.proxyWindow,
+            tryAuthName: player.tryAuthName,
+            uName: player.uName,
+            authAccountIndex: player.authAccountIndex,
+            phoneMessage: player.phoneMessage,
+            setText: terminal.setText,
+            setProxyText: terminal.setProxyText,
+            node: terminal.node,
+            spawnProxyWin,
+            logSSH,
+            attachNode,
+            setAudioSource,
+            playDTMF,
+            getRandInt
+        };
+        const calls = { proxy: 0, log: 0, attach: 0, audio: null, dtmf: null };
+        try {
+            const target = {
+                id: 1,
+                ip_address: "192.0.2.55",
+                nuked: false,
+                compromisedAccounts: [1],
+                accounts: [{ user: "root" }, { user: "cached-user" }]
+            };
+            nodes = [{ id: 0 }, target];
+            player.nodeStack = [0];
+            player.proxyWindow = [];
+            player.uName = "qa-user";
+            spawnProxyWin = () => { calls.proxy++; player.proxyWindow.push({}); };
+            logSSH = () => { calls.log++; };
+            attachNode = (win, node) => { calls.attach++; win.node = node; };
+            terminal.setText = value => { terminal.text = value; };
+            terminal.setProxyText = () => {};
+            sshCommand(terminal, ["ssh", target.ip_address]);
+            const ssh = {
+                stack: player.nodeStack.slice(),
+                proxySpawned: calls.proxy,
+                logged: calls.log,
+                attached: calls.attach,
+                authenticatedAccount: player.authAccountIndex,
+                output: terminal.text
+            };
+
+            setAudioSource = (path, audio) => { calls.audio = { path, audioMatches: audio === phoneAudio }; };
+            hangupCommand(terminal);
+            const hangup = { output: terminal.text, audio: calls.audio };
+
+            getRandInt = () => 0;
+            playDTMF = value => { calls.dtmf = value; };
+            dialCommand(terminal, ["dial", "(555) 123-4567"]);
+            const dial = {
+                output: terminal.text,
+                phoneMessage: player.phoneMessage,
+                dtmf: calls.dtmf
+            };
+            return { ssh, hangup, dial };
+        } finally {
+            nodes = originals.nodes;
+            player.nodeStack = originals.nodeStack;
+            player.proxyWindow = originals.proxyWindow;
+            player.tryAuthName = originals.tryAuthName;
+            player.uName = originals.uName;
+            player.authAccountIndex = originals.authAccountIndex;
+            player.phoneMessage = originals.phoneMessage;
+            terminal.setText = originals.setText;
+            terminal.setProxyText = originals.setProxyText;
+            terminal.node = originals.node;
+            spawnProxyWin = originals.spawnProxyWin;
+            logSSH = originals.logSSH;
+            attachNode = originals.attachNode;
+            setAudioSource = originals.setAudioSource;
+            playDTMF = originals.playDTMF;
+            getRandInt = originals.getRandInt;
+        }
+    });
+    expect(networkCommandProbe.ssh.stack).toEqual([0, 1]);
+    expect(networkCommandProbe.ssh.proxySpawned).toBe(1);
+    expect(networkCommandProbe.ssh.logged).toBe(1);
+    expect(networkCommandProbe.ssh.attached).toBe(1);
+    expect(networkCommandProbe.ssh.authenticatedAccount).toBe(1);
+    expect(networkCommandProbe.ssh.output).toContain("Welcome, cached-user");
+    expect(networkCommandProbe.hangup.output).toBe("Disconnected...");
+    expect(networkCommandProbe.hangup.audio.path).toBe("./sfx/phone/click.mp3");
+    expect(networkCommandProbe.hangup.audio.audioMatches).toBe(true);
+    expect(networkCommandProbe.dial.output).toBe("Dailing... (555) 123-4567");
+    expect(networkCommandProbe.dial.phoneMessage).toContain("/sfx/phone/freesound_community-answering-machine-107318.mp3");
+    expect(networkCommandProbe.dial.dtmf).toBe("5551234567rh");
 
     progress("Checking brute-force jobs continue past a nuked target");
     const bruteIsolationProbe = await page.evaluate(() => {

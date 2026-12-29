@@ -721,3 +721,14 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Compatibility:** gibberish generation retains the existing random-call sequence. No intended gameplay, UI, persistence-schema or world-generation behavior change.
 - **Regression coverage:** brute-job isolation, 150-to-100-line log cleanup, repeated SCAN deduplication, all-node discovery initialization, and generated output lengths/RNG call counts.
 - **Status:** AUTOMATED-VERIFIED and MERGED. This supersedes the preceding IMPLEMENTED — UNVERIFIED entry for this batch.
+
+## 2026-12-29 — Extract network session and telephone commands
+
+- **PR:** [#25 — Extract network session and telephone commands](https://github.com/Doomlazer/Hacker2000/pull/25).
+- **Branch:** `refactor/network-session-commands`, based on `main` at `e44593f2b73b5ff296972c8dfca06f173d1c9e91`.
+- **Implemented — UNVERIFIED:** moved `sshCommand()`, `hangupCommand()` and `dialCommand()` from `js/computer/computerCommands.js` into new `js/computer/networkCommands.js`; added its classic-script include in `index.html`. Existing global function names and dispatcher calls remain unchanged.
+- **Dependency boundary:** SSH logging remains in `logging.js`; proxy-window creation remains in `computerUtils.js`; DTMF/audio implementations remain in `audio.js`. No shared service or new abstraction was introduced.
+- **Regression added:** Playwright probes cover SSH connection-stack update, proxy setup, connection logging call and cached-account authentication; HANGUP audio trigger/output; DIAL phone-message selection, digit filtering and DTMF dispatch. Test stubs restore all replaced globals and terminal methods.
+- **Verification:** Actions [#52574947682](https://github.com/Doomlazer/Hacker2000/actions/runs/52574947682), run #321, passed on self-hosted `win11-arm-h2k` against `0f8ba7e414de95a226354fe8d2a8ad833eba25ae`. The complete Playwright browser regression passed, including the extracted SSH/HANGUP/DIAL probes and the existing local/remote filesystem persistence flow.
+- **QA harness corrections included in the verified head:** terminal output capture now observes newly appended display lines; scan fixtures select two deterministic undiscovered registration targets in one country; node 0 is initialized as a local terminal without SSH; remote persistence probes bind the authenticated terminal to the filesystem instance owned by the target node. These are test-harness/fixture corrections, not changes to player-facing command behavior.
+- **Status:** AUTOMATED-VERIFIED; ready for merge. No intended gameplay, UI, persistence schema or command behavior changes.

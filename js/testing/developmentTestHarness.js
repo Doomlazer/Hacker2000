@@ -275,21 +275,38 @@ function installDevelopmentTestBridge() {
                 throw new Error("QA terminal target is not ready for node " + nodeId);
             }
 
-            // Enter through the real SSH and username/password command path.
-            win.inputStr = "ssh " + node.ip_address;
-            await commandHandler(win);
-            if (player.askedForName) {
-                win.inputStr = accountConfig.username;
+            // Node 0 is the local computer; remote QA nodes use the real SSH
+            // and username/password command path.
+            if (nodeId === 0) {
+                player.nodeStack = [0];
+                player.authAccountIndex = 1;
+                player.askedForName = false;
+                player.askedForPwd = false;
+                attachNode(win, node);
+                // The local player's filesystem is stored on the node record;
+                // remote computers are indexed through the FileSystem array.
+                win.fileSystem = node.fileSystem;
+            } else {
+                win.inputStr = "ssh " + node.ip_address;
                 await commandHandler(win);
-            }
-            if (player.askedForPwd) {
-                win.inputStr = accountConfig.password;
-                await commandHandler(win);
+                if (player.askedForName) {
+                    win.inputStr = accountConfig.username;
+                    await commandHandler(win);
+                }
+                if (player.askedForPwd) {
+                    win.inputStr = accountConfig.password;
+                    await commandHandler(win);
+                }
+                // The QA node record owns the generated filesystem instance;
+                // attachNode's legacy FileSystem[node.id] lookup is not the
+                // authoritative reference for this persistence probe.
+                win.fileSystem = node.fileSystem;
             }
 
             if (player.askedForName || player.askedForPwd ||
-                player.nodeStack[player.nodeStack.length - 1] !== nodeId) {
-                throw new Error("QA authentication failed for node " + nodeId);
+                player.nodeStack[player.nodeStack.length - 1] !== nodeId ||
+                win.node !== node || !win.fileSystem) {
+                throw new Error("QA terminal setup failed for node " + nodeId + " (namePrompt=" + player.askedForName + ", passwordPrompt=" + player.askedForPwd + ", stackTop=" + player.nodeStack[player.nodeStack.length - 1] + ", expectedNodeId=" + nodeId + ", attachedNodeId=" + win.node?.id + ", hasFilesystem=" + Boolean(win.fileSystem) + ")");
             }
 
             const previousLineCount = win.displayLines.length;
