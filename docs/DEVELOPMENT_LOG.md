@@ -818,3 +818,11 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Verification:** **AUTOMATED-VERIFIED.** Full Playwright browser regression passed on self-hosted Windows x64 runner `win11-arm-h2k`, Actions [#354](https://github.com/Doomlazer/Hacker2000/actions/runs/52584596632), tested head `afdb8a969ffc859664ecc20d78be3501a829d29a`. The Playwright job and all steps succeeded.
 - **Compatibility:** Successful startup order and existing persistence behavior remain unchanged. No retry/recovery UI, schema, gameplay, visual or network changes.
 - **Lifecycle result:** Together with PR #29 (fresh-world generation/map/email failures) and PR #30 (saved-world restore failures), the saved-world existence check, fresh-world cleanup, fresh-world initialization and saved-world restore each have explicit diagnostic boundaries. Failure paths remain fatal/incomplete-startup; no recovery mechanism is claimed.
+
+
+## 2026-12-29 — Chained SSH compatibility requirement recorded
+
+- **Existing behavior / owner-confirmed:** SSH connections can be chained. A player may connect to an intermediate computer and initiate a subsequent SSH connection from that computer to another computer.
+- **Compatibility invariant:** preserve the multi-hop connection stack and active terminal context. Disconnecting the most recent hop must restore the preceding session; do not treat chained sessions as unsupported or collapse them during network refactoring.
+- **Regression requirement:** add a Playwright test covering player → intermediate → third computer, stack/context at each stage, and one-hop disconnect restoration. Assess save/reload coverage against the existing session-persistence contract rather than assuming live SSH sessions are persisted.
+- **Status:** documented requirement only. No new chained-SSH test has been implemented or run as part of this documentation update.
