@@ -92,7 +92,9 @@ Two IndexedDB object stores are created under database `VirtualFileSystemDB` ver
 - `arrays`: serialized global arrays and player/world metadata.
 - `filesystems`: per-node virtual filesystem records.
 
-`ArrayStorage` handles named array serialization. `FileSystem` handles node filesystem persistence. `saveAllArrays()` serializes world arrays and selected player/window/time state; it removes each node's live filesystem object from the node copy before saving. Loading reconstructs each filesystem individually.
+`H2KIndexedDB` is the shared low-level boundary for opening the database, ensuring the existing stores, running transactions and closing connections. `ArrayStorage` and `FileSystem` remain domain-specific facades; their `openDatabase()` methods are retained as compatibility/failure-injection seams. `saveAllArrays()` serializes world arrays and selected player/window/time state; it removes each node's live filesystem object from the node copy before saving. Loading reconstructs each filesystem individually.
+
+**Refactor status:** the shared transaction boundary is IMPLEMENTED in PR #5 and awaits the automated browser regression. The database name/version, object stores, keys and stored record formats are unchanged. No schema migration or gameplay change is part of this step.
 
 M1 automated regression coverage passed in Actions #52464050008: named world-array writes are atomic within the existing `arrays` store, per-node filesystem records retain their own save transactions, and covered world/filesystem/email state survives real reloads. Representative save failures and array-batch abort rollback are tested. This does not provide cross-store atomicity, quota/corruption coverage, or owner-run normal-browser validation; those remain limitations.
 
@@ -109,6 +111,7 @@ Files in `js/browser/` implement a DOM parsing/layout/rendering experiment. Thei
 ## Architectural risks
 
 - Shared global namespace and script-order coupling make refactoring risky.
+- The persistence boundary has begun to be centralized; broader global-state and script-order coupling remain.
 - Large generated datasets and per-node filesystems may affect startup time, memory and IndexedDB quota.
 - Save/load stores serialized mutable state; schema changes need explicit migration planning.
 - Playwright browser regression tooling now exists under `tests/` and is run by `.github/workflows/browser-tests.yml`; it is QA-only and gated by temporary test mode. There is still no production build/bundling pipeline.
