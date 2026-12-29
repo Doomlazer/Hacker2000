@@ -259,6 +259,21 @@ function showDevelopmentTestCredentials() {
     );
 }
 
+const H2K_PERSISTENCE_DIAGNOSTICS = [];
+
+function handleBackgroundPersistence(savePromise, context) {
+    return Promise.resolve(savePromise).catch(error => {
+        const diagnostic = {
+            context,
+            message: error?.message || String(error),
+            timestamp: Date.now()
+        };
+        if (H2K_TEST_MODE) H2K_PERSISTENCE_DIAGNOSTICS.push(diagnostic);
+        console.error(`[Hacker2000] ${context} persistence failed:`, error);
+        return false;
+    });
+}
+
 function installDevelopmentTestBridge() {
     if (!H2K_TEST_MODE || !hasDevelopmentTestAccounts()) {
         if (H2K_TEST_MODE) console.warn("[Hacker2000 QA] Test mode requires a world initialized with ?testMode=1.");
