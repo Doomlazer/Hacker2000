@@ -533,3 +533,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Earlier narrow test:** Actions #236 passed the prior brute-only test but did not prove the entire database was removed; it is superseded for this acceptance criterion.
 - **Verification:** IMPLEMENTED — UNVERIFIED pending Actions [#237](https://github.com/Doomlazer/Hacker2000/actions/runs/52478723113), testing `83266cfb7c2518e202a8f111f2eb2e850dba5d3a` on the self-hosted runner. Per owner instruction, do not poll; await owner report.
 - **No schema changes:** existing DB name/version and the two object stores are unchanged.
+
+
+## 2026-12-29 — DELETEALL complete persistence wipe VERIFIED
+
+- **Actions:** [#242](https://github.com/Doomlazer/Hacker2000/actions/runs/52480720193) completed successfully on the self-hosted runner; one Playwright end-to-end test passed (1.3 minutes). Tested commit: `67ae0959fbeeabcef1a9b14995fbd04d70b242bc`.
+- **Full database deletion:** the regression created two active brute-force jobs, invoked the real terminal `DELETEALL` command, and confirmed `VirtualFileSystemDB` was absent from `indexedDB.databases()` before any fresh-world initialization.
+- **Fresh-world verification:** after reload and full initialization, the test confirmed the arrays store contained exactly the ten baseline keys (`map`, `locations`, `passwords`, `cities`, `nodes`, `emailProviders`, `DNSServers`, `DNSKeys`, `gUsers`, `nukes`) and no stale `bruteJobs` key; the filesystems store contained exactly one record for each expected location-backed filesystem ID (9,986), and no old brute windows were restored.
+- **Assertion correction:** the first expanded test incorrectly compared filesystem count to `nodes.length` (10,000). Source inspection confirmed `createAllFS()` iterates `locations`, which has 9,986 entries, while `nodes` has 10,000. The test now compares exact filesystem keys against the 9,986 expected location indices. This was a test expectation correction, not a game-data or generation change.
+- **Result:** the full `DELETEALL` wipe and clean fresh-world persistence initialization are **VERIFIED by automation**. This verifies the tested IndexedDB paths; it is not a claim of universal storage durability or human verification.
+- **Implementation:** persistence writes and deletes are gated during `DELETEALL` at the storage layer, preventing queued/background persistence operations from recreating the database during deletion. No DB schema, version, object-store, or record-format changes.
