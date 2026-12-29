@@ -244,10 +244,14 @@ function installDevelopmentTestBridge() {
             // Enter through the real SSH and username/password command path.
             win.inputStr = "ssh " + node.ip_address;
             commandHandler(win);
-            win.inputStr = accountConfig.username;
-            commandHandler(win);
-            win.inputStr = accountConfig.password;
-            commandHandler(win);
+            if (player.askedForName) {
+                win.inputStr = accountConfig.username;
+                commandHandler(win);
+            }
+            if (player.askedForPwd) {
+                win.inputStr = accountConfig.password;
+                commandHandler(win);
+            }
 
             if (player.askedForName || player.askedForPwd ||
                 player.nodeStack[player.nodeStack.length - 1] !== nodeId) {
