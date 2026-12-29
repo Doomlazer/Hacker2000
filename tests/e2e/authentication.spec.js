@@ -1304,7 +1304,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         nodes[3].fileSystem.readFile(nodes[3].logFile, 0).split("using publickey").length - 1
     );
     const remoteLoginAfterReload = await page.evaluate(
-        () => window.__H2K_TEST__.authenticate(3, credentials.remote.username)
+        username => window.__H2K_TEST__.authenticate(3, username),
+        credentials.remote.username
     );
     const publicKeyLogCountAfterReloadLogin = await page.evaluate(() =>
         nodes[3].fileSystem.readFile(nodes[3].logFile, 0).split("using publickey").length - 1
