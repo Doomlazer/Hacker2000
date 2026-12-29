@@ -48,7 +48,7 @@ Command availability can depend on which virtual computer you are using and whic
 | `SCAN` | Scans up to 100 undiscovered hosts in the selected country, reports simulated open services, and queues results. Repeat to continue. |
 | `SCAN REG` | Displays registration details for all queued scan results |
 | `DNSLOOKUP [domain]` | Looks up a domain using simulated DNS |
-| `SSH [IP]` | Connects to a simulated computer |
+| `SSH [IP]` | Connects to a simulated computer; reuses a cached successful account when available, otherwise prompts for login |
 | `SSH [USER@IP]` | Attempts a connection using a specified account |
 | `ULIST` | Lists accounts on the current computer |
 | `REG` | Displays registration information |
@@ -78,7 +78,7 @@ SSH sessions can be chained through intermediate computers. Each `EXIT` disconne
 | `BRUTE [USER]@[IP]` | Starts a simulated password-cracking attempt |
 | `BRUTE SCAN` | Runs attempts against queued scan results |
 | `BRUTE QUIT` | Stops a brute-force operation |
-| `SU [account id]` | Experimental: changes an in-memory admin list on the current terminal window; it does not grant account or filesystem privileges |
+| `SU [username]` | Switches the current session to another account; defaults to root. Non-root users must provide the target account's password. Filesystem permissions follow the active account. |
 | `MAL [COMMAND]` | Runs a command in the player's local computer context while connected remotely |
 
 These are fictional game mechanics and do not perform attacks against real systems.
