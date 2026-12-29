@@ -24,6 +24,7 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 The owner has redirected post-M1 work toward major foundation restructuring and future-proofing. Use incremental, behavior-preserving changes backed by the automated browser regression; do not make owner-run smoke tests a gate for routine work.
 
 - [ ] Reduce persistence/global-state/script-order coupling in measured slices; avoid a broad rewrite.
+- [ ] **World persistence orchestration extraction — IMPLEMENTED, awaiting automated verification (PR #7).** Save/load snapshots, brute-force checkpoints and background-save diagnostics have moved from `main.js` to `js/persistence/worldPersistence.js`; the existing classic-script integration and public function names are preserved.
 - [x] **Shared IndexedDB transaction boundary — VERIFIED and merged (PR #5).** `H2KIndexedDB` owns database opening, existing-store setup, transaction completion/error/abort handling and connection closure for both `ArrayStorage` and `FileSystem`. Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) passed on `win11-arm-h2k`. The v2 database schema and stored record formats are unchanged.
 
 ## P1 — Resolve known integration and usability debt
@@ -60,9 +61,9 @@ These are candidate design topics, not confirmed commitments:
 
 ## Immediate next work
 
-1. Review the architecture map against the current source tree and trace the remaining persistence/bootstrap dependencies.
-2. Select the next structural refactor based on coupling, testability and future feature impact—not cosmetic reorganization.
-3. Continue incremental foundation work with automated regression coverage and update the handoff after each meaningful change.
+1. Complete the automated regression for PR #7.
+2. If it passes, merge the behavior-preserving extraction and inspect the remaining `main.js` responsibilities.
+3. Select the next structural refactor based on coupling, testability and future feature impact—not cosmetic reorganization.
 
 ## Priority policy
 

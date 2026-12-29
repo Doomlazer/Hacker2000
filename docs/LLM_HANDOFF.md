@@ -11,7 +11,8 @@
 - **Latest workflow verification:** Actions #246 passed the full Playwright suite on `win11-arm-h2k`; Actions #245 push run was cancelled by the shared concurrency rule. The docs-only skip itself has not yet had a post-fix docs-only event test.
 - **Current main HEAD:** `175ba543e8956d58bd7f7e640c97724c968e3b28` (PR #5 merge).
 - **Latest architectural change:** shared IndexedDB transaction boundary merged; Actions #250 passed on `win11-arm-h2k` against PR head `a6619bc7b9f2dc8cd77bf68f56517414ce3621f7`.
-- **Current work:** no open implementation PR. Continue foundation restructuring from the architecture map and roadmap.
+- **Current work:** [PR #7 — Separate world persistence orchestration](https://github.com/Doomlazer/Hacker2000/pull/7), extracting save/restore orchestration from `main.js` into `js/persistence/worldPersistence.js`. Actions #256 is queued for code head `eaf8a61e8b370659f288d841f0e7597e8cde1524`.
+- **Next architectural focus:** once this extraction is verified, continue reducing `main.js` responsibility and script-order coupling incrementally. Preserve the current classic-script runtime until a deliberate module migration is designed.
 
 ## M1 disposition
 
@@ -40,9 +41,9 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 
 Continue foundation restructuring without changing established gameplay:
 
-1. Audit the persistence and bootstrap dependencies now that IndexedDB transaction ownership is centralized.
-2. Identify the next high-value structural seam—prefer explicit subsystem APIs and reduced global/script-order coupling over cosmetic file movement.
-3. Propose and implement the next incremental, behavior-preserving slice with regression coverage.
+1. Complete the automated Playwright regression for PR #7 on `win11-arm-h2k`.
+2. If green, merge the behavior-preserving world-persistence extraction.
+3. Inspect the remaining startup/world-generation responsibilities in `main.js` and select the next cohesive extraction.
 4. Keep architecture, roadmap, development log and this handoff synchronized so a new chat can resume from repository state.
 
 ## Development constraints

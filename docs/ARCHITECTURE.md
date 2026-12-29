@@ -14,13 +14,15 @@ index.html
        ├─ util.js / draw.js / control.js / animate.js
        ├─ cards.js / mineSweeper.js / nukes.js
        ├─ users.js / audio.js
-       └─ computer/
-            ├─ computerCommands.js
-            ├─ computerUtils.js
-            ├─ filesystemDB.js
-            ├─ phoneGenerator.js
-            ├─ emailGenerator.js
-            └─ logging.js
+       ├─ computer/
+       │    ├─ computerCommands.js
+       │    ├─ computerUtils.js
+       │    ├─ filesystemDB.js
+       │    ├─ phoneGenerator.js
+       │    ├─ emailGenerator.js
+       │    └─ logging.js
+       └─ persistence/
+            └─ worldPersistence.js
 ```
 
 The source relies heavily on shared global variables and functions. Script order matters: later scripts expect globals/classes created by earlier scripts and the inline setup.
@@ -42,7 +44,9 @@ The source relies heavily on shared global variables and functions. Script order
 
 | System | Main files | Responsibility |
 |---|---|---|
-| Bootstrap and world state | `js/main.js` | Global state, initialization, data loading, world generation, save/load, animation frame |
+| Bootstrap and world state | `js/main.js` | Global runtime state, initialization, data loading, world generation and animation frame |
+| World persistence orchestration | `js/persistence/worldPersistence.js` | World/player snapshot save and restore, brute-force checkpoint persistence, background-save diagnostics |
+| IndexedDB and filesystem storage | `js/computer/filesystemDB.js` | Shared IndexedDB transaction boundary (`H2KIndexedDB`), array-storage facade and per-node filesystem model/persistence |
 | Rendering | `js/draw.js`, `js/animate.js`, `js/util.js` | Canvas drawing, windows, text, map and visual effects |
 | Input and interaction | `js/control.js` | Mouse, keyboard, wheel, window focus, terminal and UI actions |
 | User/player model | `js/users.js` | Player state, account/session data, settings and mini-game state |
@@ -92,7 +96,7 @@ Two IndexedDB object stores are created under database `VirtualFileSystemDB` ver
 - `arrays`: serialized global arrays and player/world metadata.
 - `filesystems`: per-node virtual filesystem records.
 
-`H2KIndexedDB` is the shared low-level boundary for opening the database, ensuring the existing stores, running transactions and closing connections. `ArrayStorage` and `FileSystem` remain domain-specific facades; their `openDatabase()` methods are retained as compatibility/failure-injection seams. `saveAllArrays()` serializes world arrays and selected player/window/time state; it removes each node's live filesystem object from the node copy before saving. Loading reconstructs each filesystem individually.
+`H2KIndexedDB` is the shared low-level boundary for opening the database, ensuring the existing stores, running transactions and closing connections. `ArrayStorage` and `FileSystem` remain domain-specific facades; their `openDatabase()` methods are retained as compatibility/failure-injection seams. `js/persistence/worldPersistence.js` coordinates world/player snapshots, load/restore ordering, brute-force checkpoints and background-save diagnostics. `saveAllArrays()` serializes world arrays and selected player/window/time state; it removes each node's live filesystem object from the node copy before saving. Loading reconstructs each filesystem individually.
 
 **Refactor status:** the shared transaction boundary was merged in PR #5 (`175ba543e8956d58bd7f7e640c97724c968e3b28`) after the full Playwright regression passed in Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) on `win11-arm-h2k`. Both `ArrayStorage` and `FileSystem` use `H2KIndexedDB` for transaction lifecycle and connection cleanup. The database name/version, object stores, keys and stored record formats are unchanged; no schema migration or gameplay change was made.
 
@@ -111,7 +115,7 @@ Files in `js/browser/` implement a DOM parsing/layout/rendering experiment. Thei
 ## Architectural risks
 
 - Shared global namespace and script-order coupling make refactoring risky.
-- The persistence boundary has begun to be centralized; broader global-state and script-order coupling remain.
+- The persistence boundary has begun to be centralized, and world persistence orchestration has been separated from `main.js`; broader global-state and script-order coupling remain.
 - Large generated datasets and per-node filesystems may affect startup time, memory and IndexedDB quota.
 - Save/load stores serialized mutable state; schema changes need explicit migration planning.
 - Playwright browser regression tooling now exists under `tests/` and is run by `.github/workflows/browser-tests.yml`; it is QA-only and gated by temporary test mode. There is still no production build/bundling pipeline.
