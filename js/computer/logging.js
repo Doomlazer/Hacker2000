@@ -54,7 +54,7 @@ function logSSHAuthentication(win, node, account, method) {
     const sourceNode = nodes[stack[stack.length - 2]];
     const timestamp = gameTimer.formatted();
     const message = timestamp + " - ssh authentication accepted for account " +
-        account.user + " using " + method + "\\n";
+        account.user + " using " + method + "\n";
 
     node.fileSystem.appendFile(node.logFile, message, 0);
     if (sourceNode && sourceNode.fileSystem) {
@@ -68,7 +68,7 @@ function logSUSwitch(node, previousAccount, nextAccount) {
     const previousUser = previousAccount ? previousAccount.user : "unknown";
     const nextUser = nextAccount ? nextAccount.user : "unknown";
     const message = gameTimer.formatted() + " - su: " + previousUser +
-        " switched to " + nextUser + "\\n";
+        " switched to " + nextUser + "\n";
 
     node.fileSystem.appendFile(node.logFile, message, 0);
     handleBackgroundPersistence(node.fileSystem.save(), "SU session switch log save");
