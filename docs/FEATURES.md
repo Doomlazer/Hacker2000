@@ -21,7 +21,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Responsive canvas resizing | Implemented (source) | `doResize()` in `js/util.js` |
 | Retro fonts and intro artwork | Implemented (source) | `fonts/`, `pics/intro.png`; font declarations in `index.html` |
 | WebGL renderer | Prototype / dormant | `GLRenderer` instantiated, but begin/flush calls are commented out in active frame loop |
-| In-game HTML browser | Prototype / dormant | `js/browser/` contains a canvas-browser implementation; startup includes are commented out and the active test block is commented out |
+| In-game HTML browser | Prototype / dormant | `js/browser/` contains a canvas-browser implementation; startup includes are commented out and the active test block is commented out. Dormant `Browser.js` contains XMLHttpRequest support for HTTP(S) resources; review and obtain owner authorization before reactivation because it would expand external-network behavior |
 
 ## Mal90 operating system and terminal
 
