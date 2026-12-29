@@ -64,10 +64,10 @@
 
 ## Broader project accuracy review — phase 1 (2026-12-29)
 
-- **Status:** **IN PROGRESS — source/documentation audit; no runtime changes.**
+- **Status:** **COMPLETE / MERGED in PR #39.**
 - **Audit baseline:** `main` at `d87833dbbf738e4b2104484acece509d3804322e`.
 - Compared player-facing README/reference material and the Game Bible / Feature Inventory against current source, test definitions and recorded Actions evidence.
-- **Confirmed stale persistence claims:** README and Player Reference still called persistence a work in progress. This conflicts with M1 persistence acceptance paths automated-verified in Actions #233 and PR #37's saved-world batch restore/performance guard. Documentation is being corrected to describe implemented persistence with bounded test coverage, not universal durability.
+- **Confirmed stale persistence claims:** README and Player Reference still called persistence a work in progress. This conflicts with M1 persistence acceptance paths automated-verified in Actions #233 and PR #37's saved-world batch restore/performance guard. PR #39 corrected the README and Player Reference to describe implemented persistence with bounded test coverage, not universal durability.
 - **Confirmed stale test-status claim:** Game Bible's prior audit snapshot said no automated test suite or reproducible test workflow was found. Current repository has a Playwright E2E suite (`npm run test:e2e`), `playwright.config.js`, and a GitHub Actions browser workflow. It has no evident build/bundling pipeline. The current review itself did not launch the live game or run a new E2E workflow.
 - **Confirmed stale source finding:** Feature Inventory claimed `index.html` still contained `type="tex.javascript"` JSON script tags and a missing `data/countries.json` reference. Current `index.html` contains classic JavaScript script includes and no such JSON script tags; the current `data/` directory contains cities, locations, map, nodes, passwords, text and tools, with no `countries.json`. The old finding is removed/replaced with the current data-loading description.
 - **Reset guidance clarified:** `DELETEALL` and deleting `VirtualFileSystemDB` are destructive full-reset operations. README guidance is being changed so database deletion is not presented as routine troubleshooting for a load failure.
@@ -78,7 +78,7 @@
 
 ## Broader project accuracy review — phase 2 design-intent alignment (2026-12-29)
 
-- **Status:** **IN PROGRESS — accepted design goals reconciled with current implementation; documentation only.**
+- **Status:** **COMPLETE / MERGED in PR #40.**
 - **Source baseline:** current main after phase-1 docs merge, `3c1e73d6d7a6ba90fba48e23955624bcd1ecae1c`.
 - Reviewed established owner decisions against the Game Bible and Feature Inventory. These goals were missing or described as wholly unresolved; documentation now distinguishes accepted design direction from implemented behavior.
 - **World scale:** target remains approximately 10,000 unique simulated computers. Most filesystems should eventually be generated on demand and persisted in IndexedDB. Future computer types include routers, mainframes, home PCs, fictional hobby/kit PCs and potentially BBS locations; realistic simulation is preferred where practical, with approximations for expensive behavior.
@@ -106,7 +106,7 @@
 
 ## Broader project accuracy review — command-reference pass (2026-12-29)
 
-- **Status:** **IN PROGRESS — player-facing command documentation audit.**
+- **Status:** **FINDING CORRECTED; broader command audit continues.**
 - Compared the Player Reference and Technical Reference command descriptions with the dispatcher and embedded Mal90 manual.
 - **Confirmed mismatch:** the Player Reference directed players to the in-game manual for NUKE syntax, but the embedded manual does not document NUKE. The current handler also does not define a documented argument syntax. The player guide now identifies it as experimental and notes the manual omission; the technical and feature inventories record the documentation gap.
 - The source implements the nuclear simulation, but owner-established design direction is that world-ending actions should normally cause game over and are not the intended core gameplay focus. No runtime or gameplay changes were made.
@@ -114,7 +114,7 @@
 
 ## Broader project accuracy review — network and experimental command pass (2026-12-29)
 
-- **Status:** **IN PROGRESS — source audit; documentation only.**
+- **Status:** **SOURCE-AUDITED / CLOSED.**
 - Source search found the active startup JSON fetches use relative same-origin paths and the AUDIO feature streams remote URLs. The dormant `js/browser/Browser.js` prototype contains XMLHttpRequest support for HTTP(S) resources, but its script includes are commented out in `index.html`; it is not integrated into active startup.
 - Game Bible, Feature Inventory and Technical Reference now distinguish active AUDIO streaming from the dormant browser prototype. Reactivating the browser would expand external-network behavior and requires explicit owner authorization.
 - `SETParam` is an experimental property setter, absent from the in-game manual, with source comments indicating it needs improvement. The Technical Reference now labels it experimental rather than implying a stable supported parameter list.
@@ -162,5 +162,5 @@
 - **PR:** [#44 — Describe MAP RESET behavior accurately](https://github.com/Doomlazer/Hacker2000/pull/44), final branch head `ad69105f2df07fa7b6786c04973b157c496513ba`.
 - **Merge:** `ea1aa2ad317cc7de2440e953e8f5a445becd60c6`.
 - **Changes:** MAP RESET help/manual and confirmation now say it re-centers the map and sets zoom scale to 4; documentation clarifies it does not reset visibility/population settings. Embedded HELP now directs players to `LS C:\\System\\bin` rather than the nonexistent `BIN` command.
-- **Verification:** PR push Actions [run #407](https://github.com/Doomlazer/Hacker2000/actions/runs/52609453831) passed on source commit `5f65948b813806575ed9af66c87031bed55e347c`. Post-merge main run #408 is validating merge commit `ea1aa2ad317cc7de2440e953e8f5a445becd60c6`.
+- **Verification:** PR push Actions [run #407](https://github.com/Doomlazer/Hacker2000/actions/runs/52609453831) passed on source commit `5f65948b813806575ed9af66c87031bed55e347c`. Post-merge main [run #408](https://github.com/Doomlazer/Hacker2000/actions/runs/52609669737) passed on merge commit `ea1aa2ad317cc7de2440e953e8f5a445becd60c6`.
 - **Scope:** help/confirmation wording and documentation only; map scale and visibility behavior were not changed.
