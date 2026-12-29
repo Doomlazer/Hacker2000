@@ -319,9 +319,9 @@ Mal90 Operations Manual
 
         SSH-COPY-ID [USERNAME@IP] - Authenticate with the target account's password, install your public key in its authorized_keys file, then return to the source computer. Later SSH logins can use public-key authentication.
 
-        SU [username] - Switch to another account on the current computer. Defaults to root. Root may switch without a password; other users must enter the target account's password. Filesystem permissions follow the active account.\n\n        MAL [COMMAND] - Mal90's terminal shell provides MAL to execute commands locally while connected over SSH. Example: MAL FULLSCREEN
+        SU [username] - Switch to another account on the current computer. Defaults to root. Root may switch without a password; other users must enter the target account's password. Filesystem permissions follow the active account.\n\n        MAL [COMMAND] - Experimental: MAL checks Mal90's local installed-command list, but many command handlers still use the terminal's attached host/account context. It is not yet a complete local shell.
 
-        DIAL [PHONENUMBER] - Call a phone number in the simulation. A phone number is required.
+        DIAL PHONENUMBER - Call a phone number in the simulation. A phone number is required.
 
         HANGUP - Disconnect active phone call
         
@@ -342,7 +342,7 @@ Mal90 Operations Manual
 
         DECK - Play solitaire. Hold Command + mouseDrag on any face-up card to reposition the solitaire playfeild. Use DECK to reshuffle.
 
-        DECK LOCK - Toggles if clicking away from the DECK cards hides them or not. Hiding the deck saves the previous card posistions and allows for quick multi-tasking. DECK LOCK ON is recommended when focusing on solitaire to ignnore unintentional clicks.
+        DECK LOCK - Toggle whether clicking away from the DECK cards hides them. This command toggles the current state and does not accept ON/OFF arguments; the terminal reports DECK LOCK ON or OFF.
 
         DECK QUIT - Quits the DECK application. Warning: Progress will not be saved!
 
