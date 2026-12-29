@@ -68,7 +68,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const originalInput = terminal.inputStr;
         const originalIntro = player.intro;
         const originalReady = H2K_GAME_READY;
-        const outputBefore = terminal.displayLines.join("\\n");
+        const outputBefore = terminal.displayLines.join("\n");
 
         // Simulate input arriving while fresh-world generation or saved-world
         // restoration is still underway. It must be discarded, not queued.
@@ -79,7 +79,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const enterIgnoredDuringStartup =
             player.intro &&
             terminal.inputStr === "startup-input" &&
-            terminal.displayLines.join("\\n") === outputBefore;
+            terminal.displayLines.join("\n") === outputBefore;
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
         const ordinaryKeyIgnoredDuringStartup =
             player.intro && terminal.inputStr === "startup-input";
@@ -92,7 +92,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const enterDismissedIntro = !player.intro;
         const enterDidNotExecuteCommand =
             terminal.inputStr === "" &&
-            terminal.displayLines.join("\\n") === outputBefore;
+            terminal.displayLines.join("\n") === outputBefore;
 
         player.intro = true;
         terminal.inputStr = "before";
