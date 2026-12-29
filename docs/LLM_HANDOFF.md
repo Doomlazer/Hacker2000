@@ -405,3 +405,15 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **VERIFIED by automation only:** covered local/remote filesystem create/write/delete and reload persistence, email-provider filesystem/message persistence, and representative save-failure/atomicity paths passed Actions #222. The owner explicitly deferred manual repetition; do not claim human verification or universal storage durability.
 - **M1 direction:** finish the current pending verification, then use the roadmap to close remaining M1 acceptance gaps. Do not ask the owner to repeat the covered filesystem tests. Keep QA credentials/test mode/bridge and Playwright scaffolding behind the existing pre-release/player-registration cleanup gate.
 - **Deferred:** mail-app overhaul, DNS gameplay/infrastructure redesign, cryptography/decryption gameplay, player registration, and unrelated child-window lifecycle changes remain outside the approved scope.
+
+
+## Current pickup update — DELETEALL full wipe VERIFIED (2026-12-29)
+
+- **Latest verified code/test commit:** `67ae0959fbeeabcef1a9b14995fbd04d70b242bc` on `maintenance/m1-test-harness`.
+- **Actions #242 PASSED:** [run details](https://github.com/Doomlazer/Hacker2000/actions/runs/52480720193), self-hosted regression runner; one Playwright test passed.
+- **User-reported stale brute windows after starting a new game:** addressed by gating storage-layer persistence writes/deletes during `DELETEALL`, clearing and draining brute checkpoint writes, then deleting the entire existing IndexedDB database.
+- **Complete wipe is VERIFIED by automation:** test confirms the DB is absent before fresh-world startup; after reload, arrays contains exactly the ten expected fresh-world records, filesystems contains exactly the 9,986 location-backed filesystem IDs (not 10,000 nodes), and no old brute windows/checkpoint record returns.
+- **Why 9,986:** `nodes` has 10,000 entries but `createAllFS()` iterates `locations`, which has 9,986. The earlier failing assertion incorrectly used `nodes.length`; corrected test now checks the exact expected filesystem IDs.
+- **No schema changes:** DB version, stores, and record formats remain unchanged.
+- **Other M1 evidence remains:** automated filesystem/email/world-state persistence, brute checkpoint resume, direct MAIL access, save-failure recovery and atomic array rollback have passed. Owner deferred human repetition of file-persistence tests; label these automated-VERIFIED only.
+- **Next:** review the current roadmap for any remaining agreed M1 blocker; do not repeat file persistence manually. Keep PR #1 open and do not merge without explicit authorization. Keep temporary QA accounts/test mode/bridge and test scaffolding behind the pre-release/player-registration cleanup gate.
