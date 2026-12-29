@@ -257,3 +257,12 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Regression improvement:** Replaced the misleading direct `terminal.keyHandler()` empty-prompt check with real `window.dispatchEvent(new KeyboardEvent("keydown", ...))` coverage for Enter and an ordinary character while the intro is active. The test asserts the intro closes and neither key changes terminal input or output. The mouse-dismissal assertion remains.
 - **Commits:** `3f09d198f23158d69971658c7099253b70f37d60` (remove workaround); `8a4b55da15c7904a4732e49740a2108249367109` (keyboard-event regression).
 - **Verification:** A new Actions run is triggered by the updated test. Await the owner's completion signal; do not poll.
+
+
+## 2026-12-29 — Remove unrelated mouse-path change
+
+- **Clarification:** The owner confirmed mouse-click intro dismissal was already working; the reported defect concerns keyboard input only.
+- **Source comparison:** The original `main` and maintenance versions of `doMouseDown()` both cleared `player.intro` and continued through the existing mouse handler. The earlier maintenance change added an unnecessary early return.
+- **Correction:** Restored `doMouseDown()` to its original behavior. Kept only the `doKeyDown()` early return that consumes the intro-dismissal key. Removed the mouse assertion from the intro regression; it now tests only actual Enter and ordinary-key keyboard events.
+- **Commits:** `e81fe594d594a3063f33275d1b1e99befa816759` (restore mouse behavior); `d36034ef6d17a9baebdd4e24f8347939158fa3f3` (keyboard-only regression).
+- **Verification:** A new Actions run is triggered by these corrections. Await the owner's completion signal; do not poll.
