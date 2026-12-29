@@ -4,11 +4,11 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** PR #18 merge commit `bf4dc40bc872b0d034a1d73d0dbacbc1d66b6b91` (documentation status refresh; application code includes PR #16 at `d9b4b4b919f38eeaf428a7d990aa189943b1d03e`).
+- **Current main HEAD:** `80de80e46c58c088bddb36789d0c18c96bf05b0b` (PR #19 handoff/roadmap refresh; application code includes verified PR #16).
 - **Latest verified full regression:** Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935), successful on self-hosted `win11-arm-h2k`; Playwright passed for PR #16 filesystem command extraction.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation; PR #15 mail-window runtime; PR #16 filesystem command handlers.
-- **Current work branch:** none. PR #15 and PR #16 are merged and automated-verified.
-- **Latest completed batch:** filesystem command target resolution and TOUCH/WRITE/DEL/READ/CD/LS/PWD handlers now live in `js/computer/filesystemCommands.js`; PR #16 is merged and automated-verified. Player mail-window setup is in `js/computer/mailWindow.js` from PR #15.
+- **Current work branch:** `refactor/extract-map-discovery-commands`; MAP/SCAN/REG handlers are extracted and browser regression coverage is implemented, awaiting CI verification.
+- **Latest completed batch:** PR #16 filesystem handlers are merged and automated-verified. Current batch moves `mapCommand()`, `scanCommand()` and `regCommand()` into `js/computer/mapCommands.js`; status is IMPLEMENTED — UNVERIFIED pending the browser regression.
 - **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), MERGED.
 - **Merge commit:** `02c8a4e999a33659a85fc13055170516733382ed`.
 - **Verification status:** AUTOMATED-VERIFIED for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on `win11-arm-h2k`; the Playwright job and browser regression step passed. No application-code changes followed the tested revision in PR #10.
@@ -61,12 +61,17 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 - `getFileCommandTarget()`, `touchCommand()`, `writeCommand()`, `deleteFileCommand()`, `readCommand()`, `cdCommand()`, `lsCommand()` and `pwdCommand()` live in `js/computer/filesystemCommands.js`. Existing command names, dispatcher integration, path resolution, permissions, output and persistence calls are preserved.
 - The Playwright scenario now covers PWD/CD/LS navigation and invalid path/file targets. Existing successful filesystem persistence and save-failure coverage remains.
 
+## Current work — map and network-discovery command extraction
+
+- **Branch:** `refactor/extract-map-discovery-commands`, based on main `80de80e46c58c088bddb36789d0c18c96bf05b0b`.
+- Moved `mapCommand()`, `scanCommand()` and `regCommand()` into `js/computer/mapCommands.js`; the command dispatcher and existing global function names remain unchanged.
+- Added the module as a classic script immediately after `computerCommands.js`.
+- Extended the Playwright fresh-world scenario to cover map toggles, centering/reset/zoom, deterministic SCAN discovery and SCAN REG output.
+- **Status: IMPLEMENTED — UNVERIFIED.** Actions must pass before merge. The extraction retains shared map/player/world globals; rendering and input ownership remain in their existing modules.
+
 ## Next recommended work
 
-Continue auditing computer/runtime responsibility boundaries from current `main`. Preserve command semantics, terminal UI and filesystem formats. Raise meaningful architectural, gameplay or scope tradeoffs before implementation.
-## Next recommended work
-
-After this batch is verified and merged, continue auditing computer/runtime responsibility boundaries. Keep mail UI behavior and design unchanged; any mail UI redesign is a separate owner decision.
+After this batch is verified and merged, continue auditing computer/runtime responsibility boundaries. Preserve existing command semantics and visual behavior; raise meaningful design or scope tradeoffs before implementation.
 
 ## Development constraints
 
