@@ -368,6 +368,18 @@ function installDevelopmentTestBridge() {
                 loops: win.loops
             };
         },
+        async checkpointBruteResumeProbe() {
+            await persistBruteJobs(true);
+            const savedJobs = await ArrayStorage.load("bruteJobs");
+            const savedProbe = Array.isArray(savedJobs)
+                ? savedJobs.find(entry => entry.qaResumeProbe)
+                : null;
+            if (!savedProbe) throw new Error("Could not read the saved QA brute-force checkpoint.");
+            return {
+                tryAuthPwd: savedProbe.tryAuthPwd,
+                loops: savedProbe.loops
+            };
+        },
         verifyBruteResumeProbe(expected) {
             const win = player.bruteWindow.find(entry => entry.qaResumeProbe);
             if (!win) throw new Error("The saved QA brute-force job was not restored.");
