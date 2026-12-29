@@ -1,16 +1,13 @@
-# Current pickup — post-merge architecture audit (2026-12-29)
-
 ## Repository state
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Latest main HEAD:** `71085702157a3a33f1e8e1d64b50027665cfd813` (PR #28 world-initialization contract coverage).
-- **Latest verified application revision:** PR #28 head `34d8d016f9b41f3c6fee51989c4fb895064d6e61` (full Playwright regression passed in Actions #336).
-- **Verification:** **AUTOMATED-VERIFIED.** Full Playwright regression passed in Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687) against the final PR head; the Playwright job and all steps succeeded.
-- **Latest merged code batch:** PR [#28 — Lock world initialization contracts](https://github.com/Doomlazer/Hacker2000/pull/28), test-only assertions for dataset counts/asymmetry and ordered startup phases. The latest production code batch remains PR #27; PR #28 changes only QA instrumentation/tests.
-- **Previous merged code batch:** PR #25 — SSH/HANGUP/DIAL extraction, verified in Actions #321.
-- **Current worktree:** PR #28 is merged; no active PR batch. World-initialization count/index asymmetry and ordered startup phase contracts are now AUTOMATED-VERIFIED by extending the existing fresh-world scenario. Next: focused failure-boundary coverage for filesystem generation/persistence, DNS save and email population/provider persistence; only then decide whether detached async orchestration needs a minimal correction.
-
+- **Latest main HEAD:** `98a962dd6fd79c294228a3f3cb5f373f352b6ed8` (PR #29 fresh-world initialization failure propagation).
+- **Latest verified application revision:** PR #29 head `a4713160713eaa295a4a47965e1a1e899ec799bc`; full Playwright regression passed in Actions [#346](https://github.com/Doomlazer/Hacker2000/actions/runs/52581837803) on self-hosted `win11-arm-h2k` Windows x64.
+- **Verification:** **AUTOMATED-VERIFIED.** All Playwright job steps succeeded, including the fresh-world failure-injection probes.
+- **Latest merged work:** PR [#29 — Propagate fresh-world initialization failures](https://github.com/Doomlazer/Hacker2000/pull/29), squash merge `98a962dd6fd79c294228a3f3cb5f373f352b6ed8`.
+- **Current worktree:** PR #29 is merged; no active PR batch. Fresh-world loader, filesystem, map/DNS and email/provider persistence failures now reach one startup diagnostic boundary. Five failure paths are covered by isolated QA probes in the existing fresh-world test boot.
+- **Next:** continue the foundation audit at a concrete lifecycle/error boundary; extend existing QA coverage before making behavior-preserving corrections. Avoid speculative refactors and additional expensive fresh-world boots.
 ## Standing ownership and execution rule — READ FIRST
 
 This is a persistent operating rule, not a preference to reconfirm in each conversation:
