@@ -66,8 +66,37 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     const computerGeneration = await page.evaluate(
         () => window.__H2K_TEST__.getComputerGenerationProbe()
     );
-    expect(computerGeneration.locationCount).toBeGreaterThan(0);
+    // The source datasets intentionally differ: only location-aligned nodes
+    // receive generated filesystems in a fresh world. Preserve this boundary.
+    expect(computerGeneration.nodeCount).toBe(10000);
+    expect(computerGeneration.locationCount).toBe(9986);
+    expect(computerGeneration.nodeCount - computerGeneration.locationCount).toBe(14);
     expect(computerGeneration.accountDataErrorCount).toBe(0);
+
+    const startupPhaseOrder = await page.evaluate(() => {
+        const names = window.__H2K_STARTUP_DIAGNOSTICS__?.events.map(event => event.name) || [];
+        const required = [
+            "locations-fetch-complete",
+            "passwords-fetch-complete",
+            "cities-fetch-complete",
+            "nodes-fetch-complete",
+            "world-records-prepared",
+            "filesystem-generation-start",
+            "filesystem-generation-complete",
+            "map-setup-start",
+            "map-fetch-complete",
+            "map-and-dns-setup-complete",
+            "email-population-start",
+            "email-population-complete",
+            "intro-and-first-frame-scheduled",
+            "first-game-frame"
+        ];
+        return required.map(name => ({ name, index: names.indexOf(name) }));
+    });
+    expect(startupPhaseOrder.every(phase => phase.index >= 0)).toBe(true);
+    expect(startupPhaseOrder.map(phase => phase.index)).toEqual(
+        [...startupPhaseOrder.map(phase => phase.index)].sort((a, b) => a - b)
+    );
     expect(computerGeneration.sampleNodes).toHaveLength(4);
     for (const node of computerGeneration.sampleNodes) {
         expect(node.idMatches).toBe(true);
