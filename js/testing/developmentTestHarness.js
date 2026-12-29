@@ -45,7 +45,7 @@ async function verifyWorldInitializationFailurePropagation() {
         showDevelopmentTestCredentials, getWidth, getHeight,
         h2kStartupMark, saveAllArrays
     };
-    const captureFailure = async (operation, expectedMessage) => {
+    const captureFailure = async operation => {
         try {
             await operation();
             return { rejected: false, message: null };
@@ -87,7 +87,6 @@ async function verifyWorldInitializationFailurePropagation() {
         h2kStartupMark = () => {};
         results.filesystemGeneration = await captureFailure(
             () => createAllFS(),
-            "QA filesystem generation failure"
         );
         results.filesystemGeneration.stoppedBeforeMapSetup = !mapStarted;
 
@@ -99,7 +98,6 @@ async function verifyWorldInitializationFailurePropagation() {
         });
         results.filesystemPersistence = await captureFailure(
             () => createAllFS(),
-            "QA filesystem persistence failure"
         );
 
         prepareMapScenario();
@@ -108,7 +106,6 @@ async function verifyWorldInitializationFailurePropagation() {
         createAllEmails = async () => { emailPopulationStarted = true; };
         results.dnsPersistence = await captureFailure(
             () => loadMap(),
-            "QA DNS filesystem save failure"
         );
         results.dnsPersistence.stoppedBeforeEmailPopulation = !emailPopulationStarted;
 
@@ -116,7 +113,6 @@ async function verifyWorldInitializationFailurePropagation() {
         populateEmailServers = async () => { throw new Error("QA email population failure"); };
         results.emailPopulation = await captureFailure(
             () => loadMap(),
-            "QA email population failure"
         );
 
         prepareMapScenario();
@@ -124,7 +120,6 @@ async function verifyWorldInitializationFailurePropagation() {
         nodes[256].fileSystem.save = async () => { throw new Error("QA email provider save failure"); };
         results.emailProviderPersistence = await captureFailure(
             () => loadMap(),
-            "QA email provider save failure"
         );
 
         return results;
