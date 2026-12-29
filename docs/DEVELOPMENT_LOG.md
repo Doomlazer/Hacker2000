@@ -172,3 +172,12 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Change:** The QA bridge can temporarily set a controlled DNS list. Playwright now saves a non-default pair, verifies that exact pair after the first reload, restores the original list, saves again, and verifies the original list after the second reload. DNS key data is also compared across the first reload.
 - **Safety/scope:** This mutation is confined to the isolated Playwright QA world and is restored before the second reload. No normal-game behavior, IndexedDB schema/version, or record format changed. Both full reloads remain.
 - **Verification:** New Actions run triggered by the test changes; owner will report when it completes. No waiting or polling.
+
+
+## 2026-12-29 — Prevent intro-dismissal key from reaching terminal
+
+- **Branch:** `maintenance/m1-test-harness`.
+- **Observed behavior:** On a fresh game, dismissing the intro with a keypress (likely Enter) could also deliver that same keypress to the focused terminal. An Enter key with an empty command produces `SYNTAX ERROR: No command`, masking the expected `mal-90` startup text.
+- **Change:** `doKeyDown()` now clears `player.intro` and immediately returns when the intro is active. The dismissal key is consumed and is not forwarded to the terminal.
+- **Scope:** One-line input-routing correction; no command parser, startup sequence, persistence behavior, or gameplay systems changed.
+- **Verification:** Code and documentation committed on the M1 maintenance branch. Browser regression workflow is triggered; owner will report its result. Manual confirmation should include dismissing the intro and checking that the initial `mal-90` text remains visible.
