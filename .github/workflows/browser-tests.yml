@@ -6,9 +6,17 @@ concurrency:
   group: browser-tests-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
+# Documentation-only commits do not need the browser regression suite.
+# GitHub runs the workflow when any non-ignored path is also changed.
 on:
   push:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
 
 jobs:
   playwright:
