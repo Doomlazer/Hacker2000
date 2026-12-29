@@ -14,6 +14,13 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - Keep fresh-world generation and saved-world resume distinct; their totals are not interchangeable.
 
 
+### On-demand filesystem lifecycle — accepted future goal
+
+- **Status:** PLANNED — architecture/design work; not part of the current accuracy audit.
+- The accepted direction is to generate most computer filesystems on demand and persist each computer's state in IndexedDB.
+- Current implementation eagerly generates and persists 9,986 location-backed filesystems during fresh-world initialization and restores filesystem objects for all 10,000 node records on resume. Do not describe the on-demand lifecycle as implemented.
+- Before implementation, design how filesystem generation, persistence, caching/in-memory attachment, remote SSH access and session restoration preserve existing player-visible behavior and save compatibility. No code changes are authorized by this roadmap entry alone.
+
 ### Broader project accuracy review
 
 - **Status:** IN PROGRESS — source/documentation and design-intent alignment.
