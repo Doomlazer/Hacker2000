@@ -839,3 +839,10 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Preserved behavior:** prompt handling, attempt counters, disconnect/stack-pop behavior, account matching/coercion, logging, compromised-account tracking, `lastAuthAccount`, and filesystem-directory reset. Existing quirks were deliberately retained; no security cleanup was included.
 - **Scope:** source-ownership extraction and regression coverage only. No intended gameplay, visual, persistence-schema or external-network changes.
 - **Separate outstanding test gap:** chained SSH (player → intermediate → third computer, then one-hop disconnect restoring the intermediate session) remains required and is not claimed as covered by PR #32.
+
+
+## Chained SSH close semantics clarification — 2026-12-29
+
+The owner clarified that each SSH hop must be closable independently, returning the player to the preceding device, and the chain must be unwindable all the way to the player's machine. Source inspection confirms the existing implementation: `exitCommand()` in `computerCommands.js` pops one remote node from `player.nodeStack`, reattaches the terminal to the preceding node, refreshes proxy text and restores that node's last-authenticated account context. Repeating `EXIT` unwinds successive hops; local `EXIT` closes the terminal. `HANGUP` is for dialed phone calls and does not pop the SSH stack.
+
+**Status:** behavior source-audited; the explicit multi-hop regression remains pending. No runtime code changed in this clarification.
