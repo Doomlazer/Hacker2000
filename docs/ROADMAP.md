@@ -60,9 +60,9 @@ These are candidate design topics, not confirmed commitments:
 
 ## Immediate next work
 
-1. Complete the automated regression for PR #5 on the self-hosted runner.
-2. If it passes, merge the behavior-preserving persistence refactor and use the updated architecture map to choose the next coupling boundary.
-3. Continue incremental foundation work with automated regression coverage; reserve human QA for periodic checkpoints or issues automation cannot meaningfully verify.
+1. Review the architecture map against the current source tree and trace the remaining persistence/bootstrap dependencies.
+2. Select the next structural refactor based on coupling, testability and future feature impact—not cosmetic reorganization.
+3. Continue incremental foundation work with automated regression coverage and update the handoff after each meaningful change.
 
 ## Priority policy
 
