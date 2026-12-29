@@ -1,18 +1,17 @@
-# Current pickup — post-M1 baseline (2026-12-29)
+# Current pickup — foundation restructuring (2026-12-29)
 
 ## Repository state
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Latest maintenance merge:** `32edd7707248e202af439fc0c61bb13cc38103cb` (PR #4; smoke checklist documentation)
-- **Merged M1 commit:** `7d095c84721e08c79f1fb6ac517fd9cc2f01f7cc`
-- **M1 PR:** [#1 — Complete M1 persistence and regression hardening](https://github.com/Doomlazer/Hacker2000/pull/1) — CLOSED / MERGED.
-- **Latest workflow fix:** PR #3 merged; docs-only path exclusions now apply to both `push` and `pull_request` events.
-- **Latest workflow verification:** Actions #246 passed the full Playwright suite on `win11-arm-h2k`; Actions #245 push run was cancelled by the shared concurrency rule. The docs-only skip itself has not yet had a post-fix docs-only event test.
-- **Current main HEAD:** `175ba543e8956d58bd7f7e640c97724c968e3b28` (PR #5 merge).
-- **Latest architectural change:** shared IndexedDB transaction boundary merged; Actions #250 passed on `win11-arm-h2k` against PR head `a6619bc7b9f2dc8cd77bf68f56517414ce3621f7`.
-- **Current work:** [PR #7 — Separate world persistence orchestration](https://github.com/Doomlazer/Hacker2000/pull/7), extracting save/restore orchestration from `main.js` into `js/persistence/worldPersistence.js`. Actions #256 is queued for code head `eaf8a61e8b370659f288d841f0e7597e8cde1524`.
-- **Next architectural focus:** once this extraction is verified, continue reducing `main.js` responsibility and script-order coupling incrementally. Preserve the current classic-script runtime until a deliberate module migration is designed.
+- **Current main HEAD:** `cebb2c66cfe20b1b31012a768f22f763516303ec` (PR #7 — world persistence orchestration extraction).
+- **Latest verified full regression:** Actions [#256](https://github.com/Doomlazer/Hacker2000/actions/runs/52486223570), successful on self-hosted `win11-arm-h2k`; Playwright job completed successfully for PR #7 code head `eaf8a61e8b370659f288d841f0e7597e8cde1524`.
+- **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary (Actions #250 passed); PR #7 world persistence orchestration extraction (Actions #256 passed).
+- **Current work branch:** `refactor/separate-world-initialization`
+- **Current work HEAD:** `e2d9a9ce6d6d73cb4120309051818056392f7093`
+- **Current work:** extract fresh-world data loading/generation, map setup, filesystem/email population into `js/world/worldInitialization.js`; extract temporary QA account setup and `window.__H2K_TEST__` bridge into `js/testing/developmentTestHarness.js`. `main.js` retains global runtime state, startup entry, and frame loop. `index.html` loads both modules as classic scripts after their dependencies.
+- **Verification status:** IMPLEMENTED — NOT YET AUTOMATED-VERIFIED. Source boundary and script order were inspected. Full Playwright regression is required once for this coherent code batch; do not claim runtime behavior verified until Actions completes.
+- **Next:** finish source/diff review, update docs in this branch, open one PR, start the full browser regression on `win11-arm-h2k`, report the run URL and stop polling.
 
 ## M1 disposition
 
