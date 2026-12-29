@@ -118,6 +118,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
     );
     expect(worldStateAfter).toEqual(worldStateBefore);
+    expect(worldStateAfter.dnsServers).toEqual(worldStateBefore.dnsServers);
+    expect(worldStateAfter.dnsKeys).toEqual(worldStateBefore.dnsKeys);
 
     progress("Verifying game-clock continuity across reload");
     const gameClockAfterReload = await page.evaluate(
