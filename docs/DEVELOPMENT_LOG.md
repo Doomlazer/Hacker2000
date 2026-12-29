@@ -26,6 +26,15 @@ This log records auditable milestones. Add an entry whenever a meaningful implem
 - **Documentation updated:** Roadmap and LLM handoff.
 - **Next step:** Confirm the full browser regression run, then continue the M1 persistence/source audit and manual fresh-world/resume smoke test.
 
+## 2026-12-29 — Shared IndexedDB transaction boundary merged
+
+- **PR / merge:** [PR #5 — Centralize IndexedDB transaction handling](https://github.com/Doomlazer/Hacker2000/pull/5), merge commit `175ba543e8956d58bd7f7e640c97724c968e3b28`.
+- **Implementation:** `H2KIndexedDB` now owns database opening, existing-store setup, transaction completion/error/abort handling and connection closure. `ArrayStorage` and `FileSystem` retain domain-specific APIs and their `openDatabase()` failure-injection seams.
+- **Compatibility:** preserved `VirtualFileSystemDB` v2, both object stores, keys, record formats, per-filesystem save serialization, array batch atomicity, and the DELETEALL persistence guard. No gameplay/UI/command changes.
+- **Verification:** Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) passed the full Playwright regression on self-hosted `win11-arm-h2k` against PR head `a6619bc7b9f2dc8cd77bf68f56517414ce3621f7` (one Playwright job; all steps successful).
+- **Architectural value:** persistence operations now share one low-level transaction lifecycle instead of duplicating open/close/error handling in two facades. This is a first incremental boundary, not a complete persistence redesign.
+- **Next:** continue the architecture audit and choose the next high-value coupling reduction; prioritize clear subsystem ownership and explicit dependencies while retaining behavior and regression coverage.
+
 ## Entry template
 
 ### YYYY-MM-DD — Milestone title
