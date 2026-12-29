@@ -9,7 +9,9 @@
 - **M1 PR:** [#1 — Complete M1 persistence and regression hardening](https://github.com/Doomlazer/Hacker2000/pull/1) — CLOSED / MERGED.
 - **Latest workflow fix:** PR #3 merged; docs-only path exclusions now apply to both `push` and `pull_request` events.
 - **Latest workflow verification:** Actions #246 passed the full Playwright suite on `win11-arm-h2k`; Actions #245 push run was cancelled by the shared concurrency rule. The docs-only skip itself has not yet had a post-fix docs-only event test.
-- **Current work:** PR #5, shared IndexedDB transaction boundary; automated verification pending. The owner has explicitly redirected work toward foundation restructuring and does not want frequent manual smoke tests. Use the automated browser regression for routine verification; request human testing only when necessary.
+- **Current main HEAD:** `175ba543e8956d58bd7f7e640c97724c968e3b28` (PR #5 merge).
+- **Latest architectural change:** shared IndexedDB transaction boundary merged; Actions #250 passed on `win11-arm-h2k` against PR head `a6619bc7b9f2dc8cd77bf68f56517414ce3621f7`.
+- **Current work:** no open implementation PR. Continue foundation restructuring from the architecture map and roadmap.
 
 ## M1 disposition
 
