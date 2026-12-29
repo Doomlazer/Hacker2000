@@ -7,7 +7,7 @@
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
 - Default branch: `main`.
-- Current main HEAD immediately before this handoff refresh: `3b42f9e38a6a903db212bcef3f4d65f579342353` (PRs #39, #40 and #41 merged; subsequent audit documentation updates committed). Resolve live `main` before relying on this SHA in a later session.
+- Current main HEAD immediately before this handoff refresh: `8d1f168dfa925cab50eda24505d3a930ac92de53` (PRs #39, #40 and #41 merged; subsequent audit documentation updates committed). Resolve live `main` before relying on this SHA in a later session.
 - Latest merged application change: PR [#41](https://github.com/Doomlazer/Hacker2000/pull/41), squash merge `0884c8e55610626188d440db92af6357d2a6a1c8` (path-specific fresh-world progress wording). Tested PR head: `659e3f9dc39c6fe08b8355a13a77b832376938fc`.
 - Latest verification: full `npm run test:e2e` passed on PR [run #394](https://github.com/Doomlazer/Hacker2000/actions/runs/52606376838) and merged-main [run #395](https://github.com/Doomlazer/Hacker2000/actions/runs/52606665772). Run #395 tested main merge commit `0884c8e55610626188d440db92af6357d2a6a1c8`. Both used headed Microsoft Edge on the configured self-hosted `win11-arm-h2k` Windows x64 runner.
 - PR #37 branch `perf/batch-world-filesystem-restore` is merged; no active PR remains for that work.
