@@ -627,3 +627,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Proposed next batch:** move the cohesive virtual-computer generation cluster into `js/computer/computerGeneration.js`, keep existing global function names and classic-script loading, and update script order only as required. Avoid splitting it into multiple micro-modules until a stronger boundary is demonstrated.
 - **Test coverage:** the regular `npm run test:e2e` suite runs the large authentication/persistence scenario; the startup performance diagnostic is explicitly excluded by the package script. The main regression covers first boot, reload restoration, filesystem and email persistence, DNS/world state, authentication, and storage failure/atomicity probes. Add focused assertions for generated computer filesystem/account/email-host invariants within the existing browser test rather than adding another expensive fresh-world boot.
 - **Constraints:** no generation algorithm changes, random-number sequence changes, world data changes, persistence schema changes, or gameplay/UI behavior changes. First finish PR #8 approval/merge, then use this dependency map to scope the next batch.
+
+
+## 2026-12-29 — PR #8 merged: world initialization and development QA harness
+
+- **PR:** [#8 — Separate world initialization and development QA harness](https://github.com/Doomlazer/Hacker2000/pull/8).
+- **Merge commit:** `51e47fb808a13199483667505175f8b7fe2c2ec7` on `main`.
+- **Verified application-code revision:** `e2d9a9ce6d6d73cb4120309051818056392f7093`; subsequent PR-branch commits were documentation-only.
+- **Verification:** Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) completed successfully on the self-hosted `win11-arm-h2k` runner. The Playwright browser regression job and its browser regression step both passed.
+- **Result:** the world-initialization and development QA harness extraction is VERIFIED and MERGED. `main.js` retains runtime entry/frame responsibilities; world initialization and the temporary QA bridge live in their dedicated classic-script modules. No gameplay or persistence-format changes were part of this refactor.
+- **Next:** proceed with the researched computer-generation boundary as one coherent batch; preserve generation order and randomness, and add inexpensive invariants to the existing Playwright scenario.
