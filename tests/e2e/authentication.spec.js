@@ -1,6 +1,26 @@
 const { test, expect } = require("@playwright/test");
 
 test("local and remote file commands persist creation, contents, and deletion", async ({ page }) => {
+    const testStartedAt = Date.now();
+    const progress = message => {
+        const elapsed = ((Date.now() - testStartedAt) / 1000).toFixed(1);
+        console.log(`[H2K TEST +${elapsed}s] ${message}`);
+    };
+    const waitForGameReady = async label => {
+        progress(`${label}: waiting for game initialization`);
+        const heartbeat = setInterval(() => progress(`${label}: game is still initializing`), 10000);
+        try {
+            await page.waitForFunction(
+                () => window.__H2K_TEST__?.isReady(),
+                null,
+                { timeout: 280000 }
+            );
+            progress(`${label}: game is ready`);
+        } finally {
+            clearInterval(heartbeat);
+        }
+    };
+
     const pageErrors = [];
     const consoleErrors = [];
     const failedRequests = [];
@@ -8,12 +28,9 @@ test("local and remote file commands persist creation, contents, and deletion", 
     page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
     page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
 
+    progress("Opening game in QA mode");
     await page.goto("/?testMode=1");
-    await page.waitForFunction(
-        () => window.__H2K_TEST__?.isReady(),
-        null,
-        { timeout: 280000 }
-    );
+    await waitForGameReady("Initial startup");
 
     const diagnostics = await page.evaluate(() => ({
         commandHandlerType: typeof window.commandHandler,
@@ -22,14 +39,17 @@ test("local and remote file commands persist creation, contents, and deletion", 
     }));
     console.log("H2K browser diagnostics:", JSON.stringify({ diagnostics, pageErrors, consoleErrors, failedRequests }));
 
+    progress("Checking QA credentials");
     const credentials = await page.evaluate(() => window.__H2K_TEST__.credentials);
     expect(credentials.local.username).toBe("qa-local");
     expect(credentials.remote.username).toBe("qa-remote");
 
+    progress("Authenticating to local computer");
     const localLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(0));
     expect(localLogin.authenticated).toBe(true);
     expect(localLogin.accountIndex).toBe(1);
 
+    progress("Authenticating to remote computer");
     const remoteLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(3));
     expect(remoteLogin.authenticated).toBe(true);
     expect(remoteLogin.accountIndex).toBe(1);
@@ -40,12 +60,14 @@ test("local and remote file commands persist creation, contents, and deletion", 
     const remoteContent = "H2K filesystem persistence verified after reload for node 3.";
 
     for (const [nodeId, path, content] of [[0, localPath, localContent], [3, remotePath, remoteContent]]) {
+        progress(`Node ${nodeId}: creating persistence test file`);
         const touch = await page.evaluate(
             ({ nodeId, path }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "TOUCH " + path),
             { nodeId, path }
         );
         expect(touch.output).toContain("Created file");
 
+        progress(`Node ${nodeId}: writing persistence test contents`);
         const write = await page.evaluate(
             ({ nodeId, path, content }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "WRITE " + path + " \"" + content + "\""),
             { nodeId, path, content }
@@ -53,17 +75,17 @@ test("local and remote file commands persist creation, contents, and deletion", 
         expect(write.output).toContain("File updated");
     }
 
+    progress("Saving world before first reload");
     await page.evaluate(() => window.__H2K_TEST__.saveWorld());
+    progress("Reloading game to verify saved file contents");
     await page.reload();
-    await page.waitForFunction(
-        () => window.__H2K_TEST__?.isReady(),
-        null,
-        { timeout: 280000 }
-    );
+    await waitForGameReady("First reload");
 
+    progress("Verifying local and remote file contents after reload");
     expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(0, path), localPath)).toBe(localContent);
     expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(3, path), remotePath)).toBe(remoteContent);
 
+    progress("Rechecking remote authentication after reload");
     const remoteLoginAfterReload = await page.evaluate(
         () => window.__H2K_TEST__.authenticate(3)
     );
@@ -71,6 +93,7 @@ test("local and remote file commands persist creation, contents, and deletion", 
     expect(remoteLoginAfterReload.accountIndex).toBe(1);
 
     for (const nodeId of [0, 3]) {
+        progress(`Node ${nodeId}: deleting persistence test file`);
         const deletion = await page.evaluate(
             ({ nodeId, path }) => window.__H2K_TEST__.runTerminalCommand(nodeId, "DEL " + path),
             { nodeId, path: nodeId === 0 ? localPath : remotePath }
@@ -78,15 +101,15 @@ test("local and remote file commands persist creation, contents, and deletion", 
         expect(deletion.output).toContain("Deleted file");
     }
 
+    progress("Reloading game to verify deletions persisted");
     await page.reload();
-    await page.waitForFunction(
-        () => window.__H2K_TEST__?.isReady(),
-        null,
-        { timeout: 280000 }
-    );
+    await waitForGameReady("Second reload");
+
+    progress("Verifying deleted files remain absent");
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(0, path), localPath)).toBe(false);
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(3, path), remotePath)).toBe(false);
 
     const unexpectedPageErrors = pageErrors.filter(message => message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
+    progress("All authentication and filesystem persistence checks passed");
 });
