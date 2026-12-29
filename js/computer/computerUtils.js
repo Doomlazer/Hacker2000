@@ -856,7 +856,7 @@ function attachNode(window, node) {
 function doBrute() {
     for (let i = 0; i < player.bruteWindow.length; i++) {
         const c = player.bruteWindow[i];
-        if (c.type == "brute" && c.cracked == false) {
+        if (c.type == "brute" && c.cracked == false && !c.qaResumePaused) {
             //let stack = player.nodeStack;
             let node = nodes[c.bNode];
             if (node.nuked) {
