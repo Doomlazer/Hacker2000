@@ -146,3 +146,11 @@ The regular Playwright regression suite now runs in installed Microsoft Edge via
 - **Automated filesystem persistence: VERIFIED.** Actions #222 passed local/remote file creation, writing, deletion and reload checks, plus email-provider filesystem/message persistence and save-failure/atomicity probes. The owner has deferred manual repetition of those file-persistence tests. This is automated verification only, not human verification or a guarantee against all browser/device/storage failure modes.
 - **Brute-force progress:** a manual reload test reported that the window returned but search progress restarted. The prior automated check verified window restoration/advancement but did not assert the exact checkpoint; it was insufficient. A separate `bruteJobs` checkpoint record and exact-index/loop-count regression are **IMPLEMENTED — UNVERIFIED** pending CI.
 - **Mail access:** `MAIL` is being changed to open the player's assigned mailbox directly without provider/account/password entry. Existing UI and message storage are retained; overhaul remains deferred. Implementation and normal-command regression are **IMPLEMENTED — UNVERIFIED** pending CI.
+
+
+## Known issue recorded during M1 — email body click changes selection
+
+- **OBSERVED / USER-REPORTED:** clicking in the email body/content area changes the current email selection unexpectedly.
+- **Disposition:** record for follow-up; do not expand current M1 direct-mailbox access into a mail UI overhaul. Reassess after M1 unless it blocks acceptance of the current mail access path.
+- **M1 priority:** verify the pending brute-force checkpoint and direct-mailbox changes, then address remaining M1 acceptance gaps. The owner accepts up to approximately one second of repeated brute-force work after reload; restarting from the beginning is not acceptable.
+- Filesystem persistence remains **VERIFIED by automated tests only** for the covered paths; human repetition is explicitly deferred.
