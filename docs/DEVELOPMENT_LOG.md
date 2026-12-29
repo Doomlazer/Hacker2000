@@ -457,3 +457,11 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Regression status:** the regular persistence Playwright test also passed in this run, including its full reload checks. No game algorithm or persistence behavior was changed by this diagnostic.
 - **CI cleanup:** the three one-off browser benchmark steps have been removed from routine Actions so they do not repeat on every code push. The diagnostic test and environment switches remain available for deliberate manual profiling; the normal persistence regression remains enabled. Documentation-only changes continue to be excluded from Actions.
 - **Next performance step:** do not optimize filesystem generation based on the bundled-Chromium timings. If startup work is revisited, profile Edge on the user's normal environment and focus first on the IndexedDB persistence path, with correctness and full reload coverage preserved.
+
+
+## 2026-12-29 — Run normal browser regression suite in installed Edge (Actions #222)
+
+- **Change:** CI sets `H2K_BROWSER_CHANNEL: msedge` for the regular Playwright regression step. The Playwright configuration already supports selecting a Chromium-family browser channel, so this changes the automated test browser only; it does not force players' browsers or change game runtime behavior.
+- **VERIFIED:** [Actions #222](https://github.com/Doomlazer/Hacker2000/actions/runs/52474256598) completed successfully on self-hosted runner `win11-arm-h2k`. Job logs explicitly show `H2K_BROWSER_CHANNEL: msedge`; the full regression completed with 1 test passed in 35.0 seconds.
+- **Interpretation:** the earlier Edge diagnostic was followed through into routine CI. This is the intended faster test path. Chromium remains available for deliberate cross-browser diagnostics. The workflow still installs Playwright Chromium, so this change does not yet eliminate that install step.
+- **Scope:** CI browser selection only. No game code, persistence behavior, or IndexedDB implementation changed.
