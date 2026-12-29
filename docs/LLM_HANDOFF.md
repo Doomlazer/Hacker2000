@@ -79,13 +79,16 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 - **Coverage:** brute-job isolation, 150-to-100-line log cleanup, repeat-scan deduplication, all-node discovery initialization, generated output lengths and RNG call counts.
 - **Status:** AUTOMATED-VERIFIED and MERGED. This supersedes the old pending-verification entry.
 
-## Current batch — PR #25 network session and telephone commands
+## Latest verified batch — PR #25 network session and telephone commands
 
-- Moved `sshCommand()`, `hangupCommand()` and `dialCommand()` from `js/computer/computerCommands.js` into `js/computer/networkCommands.js`.
-- Added the new file to `index.html`; existing global function names and dispatcher calls are unchanged.
-- Added Playwright checks for SSH connection setup/cached authentication, phone hangup audio, and dial-string normalization/DTMF dispatch.
-- Existing shared responsibilities remain in place: SSH logging stays in `logging.js`; proxy-window construction stays in `computerUtils.js`; audio playback remains in `audio.js`.
-- **Status:** IMPLEMENTED — UNVERIFIED. Actions [#52570085295](https://github.com/Doomlazer/Hacker2000/actions/runs/52570085295) is pending. Do not merge or claim verification until the run result is available.
+- **PR:** [#25](https://github.com/Doomlazer/Hacker2000/pull/25), branch `refactor/network-session-commands`.
+- **Tested HEAD:** `0f8ba7e414de95a226354fe8d2a8ad833eba25ae`.
+- **Implementation:** `sshCommand()`, `hangupCommand()` and `dialCommand()` now live in `js/computer/networkCommands.js`; `index.html` loads the file. Existing global names and dispatcher calls remain unchanged.
+- **Dependencies:** SSH logging remains in `logging.js`; proxy-window construction in `computerUtils.js`; DTMF/audio in `audio.js`.
+- **Verification:** **AUTOMATED-VERIFIED.** Actions [#52574947682](${runUrl}), run #321, passed the full Playwright regression on self-hosted `win11-arm-h2k`.
+- **Coverage:** SSH stack/proxy/logging/cached authentication; HANGUP audio and terminal output; DIAL number filtering and DTMF dispatch; existing filesystem and persistence regressions.
+- **Test-harness notes:** deterministic SCAN fixture selection and local/remote QA terminal filesystem binding were corrected during regression work. These corrections are test-only and do not alter player-facing behavior.
+- **Status:** ready for merge. No intended gameplay, UI, persistence schema or network-command behavior changes.
 
 ## Next recommended work
 
