@@ -271,12 +271,14 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 
 ## Latest pickup update — startup keyboard input guard (2026-12-29)
 
-- **Branch:** maintenance/m1-test-harness; implementation/test commit before documentation: ecd5cd981c818e7eba2bb452fdf5669048e28072.
+- **Branch:** maintenance/m1-test-harness; current source head at verification: `7046a200412e53f5a6619aecc267099a508e45c6`.
 - **User report:** Enter pressed during fresh-world generation skipped the intro once generation completed.
-- **Implemented — UNVERIFIED:** doKeyDown() now discards all keyboard input while H2K_GAME_READY is false; no key is buffered for later. Paste input is gated identically. Readiness begins on the first game frame. Existing intro dismissal after readiness remains unchanged.
-- **Regression added — UNVERIFIED:** Playwright simulates Enter and an ordinary key during the startup gate and asserts no intro or terminal state changes, then checks normal post-startup intro dismissal.
-- **Next:** Inspect the latest diff, push the documentation update, and wait for the owner to report the Actions result; do not poll. If it passes, mark this correction VERIFIED. If it fails, inspect the job logs and fix within this approved scope.
-- **No change:** main remains untouched; PR #1 remains open; no merge. Mouse behavior and post-startup input behavior are unchanged.
+- **VERIFIED:** `doKeyDown()` discards all keyboard input while `H2K_GAME_READY` is false; no key is buffered for later. Paste input is gated identically. Readiness begins on the first game frame. Existing intro dismissal after readiness remains unchanged.
+- **Regression evidence:** [Actions #208](https://github.com/Doomlazer/Hacker2000/actions/runs/52469021608) passed on self-hosted runner `win11-arm-h2k`, one Playwright test in 2.0 minutes. The test dispatches Enter and an ordinary key during the startup gate, asserts intro/terminal state is unchanged, then verifies normal post-startup intro dismissal.
+- **Scope:** Mouse behavior and post-startup input behavior are unchanged. The paste guard is implemented; the regression's direct startup input assertions focus on keyboard events.
+- **CI concurrency:** push run #207 was cancelled and PR run #208 completed for the same source head, demonstrating that the shared source-branch concurrency group now coalesces the two event types.
+- **Remaining manual validation:** owner-run fresh-world/resume and normal-browser smoke checks are still pending. Do not merge PR #1 without explicit authorization; `main` remains untouched.
+- **Release cleanup gate:** keep temporary QA accounts and test harness for planned manual validation, then remove them before release or player-registration implementation.
 
 
 ## CI concurrency correction — 2026-12-29
@@ -284,3 +286,12 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - Push and pull-request runs from the same source branch now use a shared concurrency group: `browser-tests-${{ github.event.pull_request.head.ref || github.ref_name }}`.
 - Older runs on that branch are cancelled when a newer run starts, regardless of whether the event is `push` or `pull_request`. This prevents duplicate event types from separately occupying the single self-hosted runner.
 - CI-only change; no gameplay or test implementation changed. Do not poll the resulting Actions run; wait for the owner to report completion.
+
+
+## Latest verified regression result — Actions #208 (2026-12-29)
+
+- [Actions #208](https://github.com/Doomlazer/Hacker2000/actions/runs/52469021608) passed on `win11-arm-h2k`, testing source head `7046a200412e53f5a6619aecc267099a508e45c6`; one Playwright test passed in 2.0 minutes.
+- Startup keyboard input guard is now **VERIFIED**, not merely implemented: Enter and an ordinary character sent while the game is not ready are discarded and do not alter the intro or terminal; post-startup intro dismissal still works.
+- Existing M1 persistence suite also passed, including both full reloads, all 10,000 filesystems restored before welcome-back, terminal transcript and active brute-job resumption, email/filesystem/world-state persistence, game clock, save failure recovery, and atomic array-batch rollback.
+- CI concurrency behavior was observed as intended: same-head push run #207 cancelled; PR run #208 completed successfully.
+- **Next priority:** owner-run manual fresh-world/resume smoke test and normal-browser check. Remaining known coverage gaps are listed in the latest DEVELOPMENT_LOG entry. Keep PR #1 open and do not merge without authorization.

@@ -402,3 +402,15 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Change:** Push and pull-request events for the same source branch now share one concurrency group, using the PR head branch name when available and `github.ref_name` otherwise. `cancel-in-progress: true` therefore cancels/replaces an older run across event types instead of maintaining separate push and PR queues.
 - **Scope:** CI scheduling only; no game source, tests, or runtime behavior changed.
 - **Verification:** Workflow configuration committed. A new Actions run is expected; per owner instruction, do not poll. This scheduling change itself is not a test result and does not verify the pending startup-input regression.
+
+
+## 2026-12-29 — Startup input guard and unified CI concurrency VERIFIED
+
+- **Branch/head tested:** `maintenance/m1-test-harness`, source head `7046a200412e53f5a6619aecc267099a508e45c6` (PR merge ref included this branch head).
+- **Run:** [GitHub Actions #208](https://github.com/Doomlazer/Hacker2000/actions/runs/52469021608), pull-request event, completed successfully on self-hosted runner `win11-arm-h2k`. One Playwright end-to-end test passed in 2.0 minutes.
+- **Startup input regression VERIFIED:** the browser test sends Enter and an ordinary character while `H2K_GAME_READY` is false and verifies neither is queued into the terminal nor dismisses the intro. It then verifies the normal post-startup intro-dismissal behavior remains intact. Paste remains gated during startup by the same implementation; this test's direct assertions focus on keyboard input.
+- **Broader regression VERIFIED in this run:** local/remote QA authentication; TOUCH/WRITE/DEL and contents/deletions across two real reloads; email-provider filesystem and synthetic message persistence; player/map/DNS/nuclear-state checks; game-clock continuity; brute-force job resumption; terminal transcript restoration before the welcome-back message; filesystem/global-array/command save-failure reporting and recovery; and atomic multi-record rollback.
+- **Resume diagnostics:** both reloads restored all 10,000 of 10,000 filesystems before the welcome-back announcement. The test retained both reloads.
+- **Concurrency correction VERIFIED by observed scheduling:** for the same source head, push run [#207](https://github.com/Doomlazer/Hacker2000/actions/runs/52469015288) was cancelled while PR run #208 completed successfully. This is the intended single-run behavior across push and pull-request events.
+- **Known limits remain:** manual fresh-world/resume and normal-browser smoke checks are still pending; synthetic email coverage is not a substitute for full email UI send/receive testing; no active nuclear event is generated; not every background save call site is independently failure-injected; reader/card/audio/Minesweeper child-window reload lifecycle remains unresolved.
+- **Next:** owner-run manual fresh-world/resume smoke test, then review remaining M1 gaps. PR #1 remains open; `main` is untouched and must not be merged without explicit authorization. Temporary QA accounts and harness remain a release/player-registration cleanup gate.

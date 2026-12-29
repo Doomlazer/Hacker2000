@@ -108,3 +108,13 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 - **Change on the maintenance branch:** doKeyDown() now discards all keyboard events while H2K_GAME_READY is false. It does not buffer or replay them. The paste handler applies the same startup gate. The gate opens on the first game frame, after fresh-world generation/email setup or saved-world restoration has scheduled the game loop.
 - **Regression added:** Playwright forces the startup state, dispatches Enter and an ordinary character key, and asserts the intro, terminal input, and transcript remain unchanged. It then verifies the existing post-startup intro-dismissal behavior still consumes the key.
 - **Status:** IMPLEMENTED — UNVERIFIED pending the next Actions run. This does not change mouse/title-screen behavior or intro dismissal after startup.
+
+
+### Latest M1 verification — Actions #208 (2026-12-29)
+
+- **VERIFIED:** startup keyboard events are discarded while `H2K_GAME_READY` is false; Enter and an ordinary key do not dismiss the intro or enter terminal input. Normal post-startup intro dismissal still works.
+- **VERIFIED:** the complete existing Playwright persistence regression passed, including local/remote authentication, terminal file create/write/delete over two real reloads, email-provider data, world/DNS state, game-clock continuity, brute-force job resume, terminal transcript restoration before welcome-back, save-failure recovery, and atomic array-batch rollback.
+- **Resume ordering:** both reloads restored 10,000/10,000 filesystems before the welcome-back announcement.
+- **Evidence:** [Actions #208](https://github.com/Doomlazer/Hacker2000/actions/runs/52469021608), self-hosted `win11-arm-h2k`, source head `7046a200412e53f5a6619aecc267099a508e45c6`, one Playwright test passed in 2.0 minutes.
+- **CI scheduling:** push run #207 was cancelled while the same-head PR run #208 completed, confirming the shared push/PR concurrency group behavior.
+- **Still outstanding:** owner-run manual fresh-world/resume and normal-browser smoke checks; email UI send/receive; active nuclear-event persistence; independent failure injection at every background save call site; reader/card/audio/Minesweeper child-window lifecycle. PR #1 remains open; no merge without explicit authorization. QA account/test-harness removal remains a pre-release/player-registration gate.
