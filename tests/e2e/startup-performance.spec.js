@@ -1,5 +1,7 @@
 const { test: base, expect } = require("@playwright/test");
 
+let browserLaunchReport = null;
+
 const test = base.extend({
     // Override the worker browser fixture so the diagnostic can measure launch
     // time separately from page navigation and game startup.
@@ -15,7 +17,7 @@ const test = base.extend({
         const browser = await playwright[browserName].launch(launchOptions);
         const browserLaunchMs = Math.round(performance.now() - launchStartedAt);
 
-        console.log("[H2K PERF BROWSER]", JSON.stringify({
+        browserLaunchReport = {
             browserName,
             channel: process.env.H2K_BROWSER_CHANNEL || "playwright-bundled",
             headless: launchOptions.headless,
@@ -24,7 +26,8 @@ const test = base.extend({
             runner: process.env.GITHUB_RUNNER_NAME || null,
             os: process.env.OS || process.platform,
             architecture: process.env.PROCESSOR_ARCHITECTURE || null
-        }));
+        };
+        console.log("[H2K PERF BROWSER]", JSON.stringify(browserLaunchReport));
 
         try {
             await use(browser);
@@ -114,7 +117,7 @@ test("startup performance diagnostic — fresh world", async ({ page }, testInfo
                 initToWorldCheckMs: durationBetween("init-start", "indexeddb-world-check-complete"),
                 worldCheckToFreshStartMs: durationBetween("indexeddb-world-check-complete", "fresh-world-start"),
                 mapFetchMs: durationBetween("map-fetch-start", "map-fetch-complete"),
-                mapAndDnsSetupMs: mapSetup?.elapsedMs ?? null,
+                mapAndDnsSetupMs: durationBetween("map-setup-start", "map-and-dns-setup-complete"),
                 emailPopulationMs: email?.details?.populationMs ?? null,
                 emailPersistenceMs: email?.details?.persistenceMs ?? null
             },
@@ -133,7 +136,7 @@ test("startup performance diagnostic — fresh world", async ({ page }, testInfo
     const report = {
         diagnostic: "fresh-world-startup",
         project: testInfo.project.name,
-        browserLaunchMeasuredSeparately: true,
+        browserLaunch: browserLaunchReport,
         navigationMs,
         readyMs: Math.round(performance.now() - testStartedAt),
         browser: browserReport,
