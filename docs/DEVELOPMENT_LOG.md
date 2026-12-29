@@ -163,3 +163,12 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Scope:** Test-only coverage and documentation correction. No IndexedDB schema, version, record format, production save orchestration or player-visible behavior changed. Both full reloads remain.
 - **Verification:** New Actions run triggered by this commit; result is intentionally left for the owner to report. Earlier runs #53/#54 were observed as failed but their logs have not been inspected, per owner instruction.
 - **Next:** Review the owner-reported CI result; continue to require manual fresh-world/resume smoke testing before closing M1. QA accounts and bridge remain behind the release/player-registration removal gate.
+
+
+## 2026-12-29 — Strengthen DNS persistence test with a non-default value
+
+- **Branch:** `maintenance/m1-test-harness`.
+- **Reason:** Merely comparing the default DNS server list before and after reload could pass even if the persisted `DNSServers` record were missing, because the backward-compatible load fallback restores the same defaults.
+- **Change:** The QA bridge can temporarily set a controlled DNS list. Playwright now saves a non-default pair, verifies that exact pair after the first reload, restores the original list, saves again, and verifies the original list after the second reload. DNS key data is also compared across the first reload.
+- **Safety/scope:** This mutation is confined to the isolated Playwright QA world and is restored before the second reload. No normal-game behavior, IndexedDB schema/version, or record format changed. Both full reloads remain.
+- **Verification:** New Actions run triggered by the test changes; owner will report when it completes. No waiting or polling.
