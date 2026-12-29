@@ -1,17 +1,15 @@
-# Current pickup — foundation restructuring (2026-12-29, end of session)
+# Current pickup — foundation restructuring (2026-12-29, after PR #23 merge)
 
 ## Repository state
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `9cf034b61d7ccd69d5b3e1f10b40039689050d29` (PR #21 documentation-only handoff/roadmap/development-log refresh after PR #20).
-- **Latest verified full regression:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948), successful on self-hosted `win11-arm-h2k`; Playwright passed for PR #20 map/discovery command extraction.
-- **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation; PR #15 mail-window runtime; PR #16 filesystem command handlers; PR #20 map/discovery command handlers.
-- **Current work branch:** `fix/obvious-runtime-bugs` (pending verification/PR); based on main `9cf034b61d7ccd69d5b3e1f10b40039689050d29`.
-- **Latest completed batch:** PR #20 map/discovery handlers are merged and automated-verified. `mapCommand()`, `scanCommand()` and `regCommand()` now live in `js/computer/mapCommands.js`.
-- **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), MERGED.
-- **Merge commit:** `02c8a4e999a33659a85fc13055170516733382ed`.
-- **Verification status:** AUTOMATED-VERIFIED for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on `win11-arm-h2k`; the Playwright job and browser regression step passed. No application-code changes followed the tested revision in PR #10.
+- **Current main HEAD at latest confirmed merge:** `8499cbdb52dbfd02dcc8d715a368a1b61eb5ae0b` (PR #23).
+- **Latest verified application revision:** `396ecfb117d828cacc4dd3bfbd021532d7843862`.
+- **Latest regression:** Actions [#52498980921](https://github.com/Doomlazer/Hacker2000/actions/runs/52498980921), run #305, successful; Playwright browser regression job and all steps passed.
+- **Merged architecture steps:** PRs #5, #7, #8, #10, #15, #16, #20, and #23.
+- **Latest completed batch:** PR #23 fixed four audited runtime defects and is AUTOMATED-VERIFIED / MERGED.
+- **PR:** [#23 — Fix audited runtime bugs](https://github.com/Doomlazer/Hacker2000/pull/23), merged by squash at `8499cbdb52dbfd02dcc8d715a368a1b61eb5ae0b`.
 
 ## Standing ownership and execution rule — READ FIRST
 
@@ -70,20 +68,20 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 - **Verification:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948) passed on `win11-arm-h2k`. Status: AUTOMATED-VERIFIED and MERGED.
 - Function bodies were source-compared and moved unchanged. Existing map/player/world globals and rendering/input ownership remain as before.
 
-## Current maintenance batch — obvious runtime bug fixes
+## Latest completed maintenance batch — PR #23 runtime bug fixes
 
-- **Branch:** `fix/obvious-runtime-bugs`, based on main `9cf034b61d7ccd69d5b3e1f10b40039689050d29`.
-- **Implemented — UNVERIFIED:** brute-force loop skips nuked targets rather than blocking later jobs; log cleanup now uses `j.length`; SCAN uses `n.discovered`; node initialization sets `discovered` and removes the old misspelled field; `generateGiberish(length)` truncates output to the requested length.
-- **RNG compatibility:** generator retains the old generation loop and random-call sequence; only the returned text length changes.
-- **Regression coverage:** targeted Playwright probes cover all five behaviors, including repeat scans and newline-preserving log truncation.
-- **Next:** run the self-hosted Playwright workflow, fix any failures, then merge the validated PR and refresh this handoff with the merge SHA and Actions evidence.
+- **PR:** [#23](https://github.com/Doomlazer/Hacker2000/pull/23), merged to `main`.
+- **Branch:** `fix/obvious-runtime-bugs`; tested revision `396ecfb117d828cacc4dd3bfbd021532d7843862`.
+- **Merge commit / main HEAD at merge:** `8499cbdb52dbfd02dcc8d715a368a1b61eb5ae0b`.
+- **Verification:** Actions [#52498980921](https://github.com/Doomlazer/Hacker2000/actions/runs/52498980921), run #305, completed successfully. The Playwright browser regression job and all reported steps passed.
+- **Fixes:** nuked brute-force targets no longer block later jobs; log trimming preserves the latest 100 newline-delimited entries; SCAN and fresh-world initialization consistently use `discovered`, initialized for every node including nodes without location records; `generateGiberish(length)` honors requested output length.
+- **Compatibility:** gibberish generation retains the original random-call sequence. No intended gameplay, UI or persistence-schema changes.
+- **Coverage:** brute-job isolation, 150-to-100-line log cleanup, repeat-scan deduplication, all-node discovery initialization, generated output lengths and RNG call counts.
+- **Status:** AUTOMATED-VERIFIED and MERGED. This supersedes the old pending-verification entry.
 
 ## Next recommended work
 
-At the next session, re-audit the remaining computer/runtime responsibilities and select the next cohesive, behavior-preserving extraction. Candidate groups include network session commands (`sshCommand()`, `hangupCommand()`, `dialCommand()`) or a cohesive security/bruteforce group; inspect dependencies and current tests before choosing. Do not begin implementation until the next batch is scoped. No further code work was started after PR #20 merge.
-
-
-After this batch is verified and merged, continue auditing computer/runtime responsibility boundaries. Preserve existing command semantics and visual behavior; raise meaningful design or scope tradeoffs before implementation.
+Re-audit the remaining computer/runtime responsibilities and select the next cohesive, behavior-preserving extraction. Candidate groups include network session commands (`sshCommand()`, `hangupCommand()`, `dialCommand()`) or a cohesive security/bruteforce group; inspect current dependencies and tests before choosing. Do not begin implementation until the next batch is scoped. Preserve established gameplay and classic-script integration.
 
 ## Development constraints
 
