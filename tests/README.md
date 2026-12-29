@@ -26,3 +26,14 @@ The accounts replace the generated secondary account on those two computers only
 **Temporary development aid:** remove the QA account configuration, test bridge, Playwright scaffolding and this documentation before release or before player registration is implemented. These credentials are public test values, not secure player credentials.
 
 For a clean manual QA run, use a fresh browser profile or delete the complete `VirtualFileSystemDB` database first. Deleting it removes the entire local game save, not just the QA accounts.
+
+
+## Terminal file-management commands
+
+Standard virtual computers now include:
+
+- `TOUCH [path]` — create an empty file without overwriting an existing file or folder.
+- `WRITE [path] [text]` — replace the contents of an existing file; text may contain spaces.
+- `DEL [path]` — delete a file, never a directory.
+
+These commands use the current computer's filesystem permissions and save successful changes. Existing saved worlds receive the command entries when loaded.
