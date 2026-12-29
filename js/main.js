@@ -119,8 +119,17 @@ async function init() {
     ctx.fillStyle = '#f4eded';
 
     // has the world been initialized?
-    const hasSavedWorld = await ArrayStorage.exists("cities");
-    h2kStartupMark("indexeddb-world-check-complete", { hasSavedWorld });
+    let hasSavedWorld;
+    try {
+        hasSavedWorld = await ArrayStorage.exists("cities");
+        h2kStartupMark("indexeddb-world-check-complete", { hasSavedWorld });
+    } catch (error) {
+        h2kStartupMark("world-check-failed", {
+            message: error?.message || String(error)
+        });
+        console.error("World initialization check failed", error);
+        return;
+    }
     if (hasSavedWorld) {
         h2kStartupMark("resume-load-start");
         try {
@@ -138,7 +147,15 @@ async function init() {
         // left behind by an interrupted/legacy database wipe.
         H2K_BRUTE_SAVE_DISABLED = false;
         H2K_BRUTE_SAVE_LAST_AT = 0;
-        await ArrayStorage.delete("bruteJobs");
+        try {
+            await ArrayStorage.delete("bruteJobs");
+        } catch (error) {
+            h2kStartupMark("fresh-world-startup-failed", {
+                message: error?.message || String(error)
+            });
+            console.error("Fresh-world initialization failed", error);
+            return;
+        }
         // this leads to the mal90 author supposedly :)
         locpnum = getRandInt(999) + 1;
 
