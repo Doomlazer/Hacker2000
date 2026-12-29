@@ -1,7 +1,7 @@
 ## Current regression review pickup — PR #33 (2026-12-29)
 
 - **Active PR:** [#33 — Chained SSH hop-by-hop regression](https://github.com/Doomlazer/Hacker2000/pull/33), branch `test/chained-ssh-unwind-regression`.
-- **Current branch head after review/test/docs updates:** `f3ea3e9b45d77f2ee54d4fed4a90809f04b117a0` (confirm after any subsequent edits).
+- **Corrected code/test revision:** `51268557ba929f6e14145eb1d62b9f92a67e2b16`; documentation commits follow this revision, so query the branch for its live HEAD before further work.
 - **Current status:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. Earlier Actions run [#364](https://github.com/Doomlazer/Hacker2000/actions/runs/52588039803) failed on the first version of the chained-session probe. That probe was replaced; do not report the earlier run as a pass or as evidence of a runtime defect.
 - **Test change:** the revised chained probe calls `sshCommand()` twice against controlled in-memory nodes, checks both active session contexts and account indices, then exercises each `EXIT` through return to local terminal. `attachNode`, proxy creation and logging side effects are controlled stubs; this isolates session-stack semantics while using the real command handlers.
 - **Existing persistence coverage:** M1 already exercises local and remote filesystem create/write/delete through terminal commands and real reloads, reconnecting to the remote QA node after reload. The remote QA helper uses real SSH/authentication but explicitly assigns the node's `fileSystem` to the terminal after attachment. Do not add a duplicate remote persistence test. If warranted later, separately test production `attachNode()` filesystem resolution.
