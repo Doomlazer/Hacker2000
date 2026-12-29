@@ -1,0 +1,225 @@
+/**
+ * World persistence orchestration.
+ *
+ * Coordinates world/player snapshots and resumable brute-force checkpoints.
+ * Low-level IndexedDB transaction mechanics live in H2KIndexedDB; per-node
+ * filesystem records remain owned by FileSystem.
+ */
+
+function restoreBruteForceWindows() {
+    if (!Array.isArray(player.bruteWindow)) player.bruteWindow = [];
+
+    const restoredWindows = [];
+    for (const savedWindow of player.bruteWindow) {
+        if (!savedWindow || typeof savedWindow !== "object" || savedWindow.type !== "brute") {
+            continue;
+        }
+
+        const targetNode = nodes[savedWindow.bNode];
+        if (!targetNode || !targetNode.accounts?.[savedWindow.authAccountIndex]) {
+            console.warn("[Hacker2000] Skipping a saved brute-force job with an invalid target.", savedWindow);
+            continue;
+        }
+
+        // IndexedDB JSON restores own state but not the aniRect prototype methods.
+        Object.setPrototypeOf(savedWindow, aniRect.prototype);
+        restoredWindows.push(savedWindow);
+        cast.push(savedWindow);
+    }
+
+    player.bruteWindow = restoredWindows;
+}
+
+let H2K_BRUTE_SAVE_PROMISE = Promise.resolve();
+let H2K_BRUTE_SAVE_LAST_AT = 0;
+let H2K_BRUTE_SAVE_DISABLED = false;
+
+// Brute-force progress changes every frame. Persist a compact snapshot at a
+// one-second cadence rather than rewriting the entire world snapshot each tick.
+function persistBruteJobs(force = false) {
+    if (H2K_BRUTE_SAVE_DISABLED || !player || !Array.isArray(player.bruteWindow)) {
+        return Promise.resolve();
+    }
+
+    const now = Date.now();
+    if (!force && now - H2K_BRUTE_SAVE_LAST_AT < 1000) {
+        return H2K_BRUTE_SAVE_PROMISE;
+    }
+    H2K_BRUTE_SAVE_LAST_AT = now;
+
+    const snapshot = JSON.parse(JSON.stringify(player.bruteWindow));
+    H2K_BRUTE_SAVE_PROMISE = H2K_BRUTE_SAVE_PROMISE
+        .catch(() => {})
+        .then(() => ArrayStorage.save("bruteJobs", snapshot));
+
+    return handleBackgroundPersistence(H2K_BRUTE_SAVE_PROMISE, "Brute-force progress");
+}
+
+const H2K_PERSISTENCE_DIAGNOSTICS = [];
+
+function handleBackgroundPersistence(savePromise, context) {
+    return Promise.resolve(savePromise).catch(error => {
+        const diagnostic = {
+            context,
+            message: error?.message || String(error),
+            timestamp: Date.now()
+        };
+        if (H2K_TEST_MODE) H2K_PERSISTENCE_DIAGNOSTICS.push(diagnostic);
+        console.error(`[Hacker2000] ${context} persistence failed:`, error);
+        return false;
+    });
+}
+
+async function saveAllArrays() {
+    // Build the complete world snapshot before opening IndexedDB. ArrayStorage
+    // serializes every value first, then commits these records atomically.
+    const nodesToSave = nodes.map(node => {
+        const copy = { ...node };
+        delete copy.fileSystem;
+        return copy;
+    });
+
+    gUsers[1] = {
+        realStartTime: gameTimer.realStartTime,
+        startDate: gameTimer.startDate.getTime()
+    };
+    gUsers[2] = locpnum;
+    gUsers[3] = JSON.stringify(cast[0].displayLines);
+    gUsers[4] = player.t2sVoice;
+
+    await ArrayStorage.saveMany([
+        ["map", map],
+        ["locations", locations],
+        ["passwords", passwords],
+        ["cities", cities],
+        ["nodes", nodesToSave],
+        ["emailProviders", emailProviders],
+        ["DNSServers", DNSServers],
+        ["DNSKeys", DNSKeys],
+        ["gUsers", gUsers],
+        ["nukes", nukes]
+    ]);
+}
+
+async function loadAllArrays() {
+    const resumeStartedAt = performance.now();
+    h2kStartupMark("resume-array-load-start");
+    nodes = await ArrayStorage.load("nodes");
+    //console.log("nodes loaded", nodes)
+
+    const arrayTotal = 9;
+    const fsTotal = nodes.length;
+    const total = arrayTotal + fsTotal;
+    let done = 0;
+    drawFSProgress(++done, total);
+
+    map = await ArrayStorage.load("map");
+    //console.log("Map loaded", map)
+    drawFSProgress(++done, total);
+
+    locations = await ArrayStorage.load("locations");
+    //console.log("locations loaded", locations)
+    drawFSProgress(++done, total);
+
+    passwords = await ArrayStorage.load("passwords");
+    //console.log("passwords loaded", passwords)
+    drawFSProgress(++done, total);
+
+    cities = await ArrayStorage.load("cities");
+    //console.log("cities loaded", cities)
+    drawFSProgress(++done, total);
+
+
+    emailProviders = await ArrayStorage.load("emailProviders");
+    //console.log("emailProviders loaded", emailProviders)
+    drawFSProgress(++done, total);
+
+    const savedDNSServers = await ArrayStorage.load("DNSServers");
+    if (Array.isArray(savedDNSServers)) DNSServers = savedDNSServers;
+    DNSKeys = await ArrayStorage.load("DNSKeys");
+    //console.log("DNSKeys loaded", DNSKeys)
+    drawFSProgress(++done, total);
+
+    nukes = await ArrayStorage.load("nukes");
+    //console.log("cities loaded", cities)
+    drawFSProgress(++done, total);
+    //console.log(nukes, " load nukes");
+
+
+    gUsers = await ArrayStorage.load("gUsers");
+    //console.log("gUsers loaded", gUsers)
+    drawFSProgress(++done, total);
+    player = gUsers[0];
+    const savedBruteJobs = await ArrayStorage.load("bruteJobs");
+    if (Array.isArray(savedBruteJobs)) {
+        player.bruteWindow = savedBruteJobs;
+    }
+    h2kStartupMark("resume-array-load-complete", {
+        elapsedMs: Math.round(performance.now() - resumeStartedAt),
+        nodeCount: nodes.length
+    });
+    const filesystemRestoreStartedAt = performance.now();
+    h2kStartupMark("resume-filesystem-restore-start", { filesystemCount: nodes.length });
+    // Proxy windows are live aniRect instances and cannot be restored from
+    // JSON. Clear the serialized copies so the next SSH command recreates one.
+    player.proxyWindow = [];
+    gameTimer.realStartTime = gUsers[1].realStartTime;
+    gameTimer.startDate = new Date(gUsers[1].startDate);
+    locpnum = gUsers[2];
+    let playersWindow = new aniRect(getWidth()/20, getHeight()/8, getWidth()/3, getHeight()/1.5);
+    attachNode(playersWindow, nodes[0]);
+    //playersWindow.admins.push(0); // add player as admin to own computer
+    cast.push(playersWindow);
+
+    // Restore terminal output from the last completed command save.
+    // Keep the existing string-encoded displayLines format for old saves.
+    const savedTerminalLines = JSON.parse(gUsers[3] || "[]");
+    cast[0].displayLines = Array.isArray(savedTerminalLines) ? savedTerminalLines : [];
+
+    player.t2sVoice = gUsers[4];
+    player.mailWindow = 0;
+
+    // Reload every computer filesystem before announcing that the session resumed.
+    for (let i = 0; i < nodes.length; i++) {
+        nodes[i].fileSystem = await FileSystem.load(i);
+        done++;
+        drawFSProgress(done, total);
+    }
+
+    h2kStartupMark("resume-filesystem-restore-complete", {
+        elapsedMs: Math.round(performance.now() - filesystemRestoreStartedAt),
+        filesystemCount: nodes.length
+    });
+
+    // Add basic file-management utilities to worlds saved before these commands existed.
+    for (const node of nodes) {
+        const fs = node.fileSystem;
+        const binFolder = fs.getFolder("C:\\System\\bin");
+        if (!binFolder) continue;
+        let changed = false;
+        for (const commandName of ["touch", "write", "del"]) {
+            if (!binFolder.files[commandName]) {
+                const created = fs.createFile("C:\\System\\bin\\" + commandName, 0, 0, "", 0);
+                if (created === true) changed = true;
+            }
+        }
+        if (changed) await fs.save();
+    }
+
+    // Active brute jobs are both simulation state and visible aniRect windows.
+    // Reattach their saved state only after the world filesystems are ready.
+    restoreBruteForceWindows();
+
+    // The welcome line is intentionally last: setText() also speaks it when
+    // text-to-speech is enabled, so it must not run until all filesystem loads
+    // and compatibility migrations have completed.
+    h2kStartupMark("resume-welcome-back", {
+        loadedFilesystemCount: nodes.filter(node => !!node.fileSystem).length,
+        totalFilesystemCount: nodes.length
+    });
+    cast[0].setText("Welcome back...");
+    showDevelopmentTestCredentials();
+
+    installDevelopmentTestBridge();
+    requestAnimationFrame(frame);
+}
