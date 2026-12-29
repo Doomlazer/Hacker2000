@@ -141,6 +141,17 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(emailBefore.firstInboxContent).not.toBeNull();
     expect(emailBefore.firstSentContent).not.toBeNull();
 
+    progress("Opening the player's mailbox through the normal MAIL command without entering credentials");
+    await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAIL"));
+    const mailWindowProbe = await page.evaluate(() => window.__H2K_TEST__.getMailWindowProbe());
+    expect(mailWindowProbe.open).toBe(true);
+    expect(mailWindowProbe.authMode).toBe(false);
+    expect(mailWindowProbe.host).toBe(emailBefore.email.split("@")[1]);
+    expect(mailWindowProbe.user).toBe(emailBefore.username);
+    expect(mailWindowProbe.filesystemAttached).toBe(true);
+    expect(mailWindowProbe.inboxCount).toBe(emailBefore.inboxFiles.length);
+    expect(mailWindowProbe.sentCount).toBe(emailBefore.sentFiles.length);
+
     const emailProbeContent = JSON.stringify({
         messageId: "H2K-PERSISTENCE-TEST",
         subject: "Persistence test",
@@ -194,7 +205,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     const terminalResumeMarker = "H2K-SESSION-RESUME-OUTPUT";
     progress("Typing a real terminal command and preparing an active brute-force job for reload-resume verification");
     const bruteResumeProbeBeforeReload = await page.evaluate(async marker => {
-        const bruteProbe = window.__H2K_TEST__.createBruteResumeProbe();
+        const bruteProbe = await window.__H2K_TEST__.createBruteResumeProbe();
         const terminal = cast[0];
         terminal.inputStr = marker;
         await terminal.keyHandler({ key: "Enter" });
@@ -244,15 +255,16 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
 
     progress("Verifying the active brute-force job and its window resume after reload");
     const bruteResumeProbeAfterReload = await page.evaluate(
-        () => window.__H2K_TEST__.verifyBruteResumeProbe()
+        expected => window.__H2K_TEST__.verifyBruteResumeProbe(expected),
+        bruteResumeProbeBeforeReload
     );
     expect(bruteResumeProbeAfterReload.restoredAsAniRect).toBe(true);
     expect(bruteResumeProbeAfterReload.attachedToCast).toBe(true);
-    expect(
-        bruteResumeProbeAfterReload.progressed ||
-        bruteResumeProbeAfterReload.after.tryAuthPwd !== bruteResumeProbeBeforeReload.tryAuthPwd ||
-        bruteResumeProbeAfterReload.after.loops !== bruteResumeProbeBeforeReload.loops
-    ).toBe(true);
+    expect(bruteResumeProbeAfterReload.restoredProgress).toEqual({
+        tryAuthPwd: bruteResumeProbeBeforeReload.tryAuthPwd,
+        loops: bruteResumeProbeBeforeReload.loops
+    });
+    expect(bruteResumeProbeAfterReload.progressed).toBe(true);
 
     progress("Verifying player, map, and nuclear state after reload");
     const worldStateAfter = await page.evaluate(
