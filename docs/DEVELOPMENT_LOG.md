@@ -54,11 +54,22 @@
 - This post-merge run confirms the PR #37 behavior on the actual main merge commit, in addition to PR-head runs #388 and #389.
 
 
-## Progress display accuracy issue and planned project review (2026-12-29)
+## Progress display report — source-audited and closed (2026-12-29)
 
-- **Status:** **USER-REPORTED / OPEN.** No source audit or fix has yet been performed for this report.
-- The owner reports that the fresh-world progress bar displayed a maximum of **10,009 items to load**. The owner states this total is inaccurate.
-- This is distinct from the already-recorded wording issue: the progress label currently says “Loading game data” even though this phase creates the game world. The requested wording is “Creating game world”.
-- Follow-up must inspect the actual progress producer and consumer, identify what each increment represents, and verify the denominator and completion behavior against the real generation workload. Do not assume 10,009 is correct, and do not simply change the text while leaving a misleading count.
-- Keep this task separate from the saved-world reload optimization in PR #37; do not conflate fresh-world generation with saved-world resume.
-- **Planned review:** the owner also wants a broader project accuracy review soonish. Scope it initially as an evidence-led audit of player-facing status/progress, diagnostics, tests and documentation against source/runtime behavior. Record discrepancies and recommendations before making broader changes. This is not authorization for gameplay redesign or an unapproved architecture expansion.
+- **Status:** **SOURCE-AUDITED / CLOSED.** The owner reported seeing a 10,009 maximum and asked for a source check.
+- The source audit established that 10,009 is the saved-world resume total (9 coarse saved-array progress increments plus 10,000 filesystem restores); fresh-world generation uses the 9,986-entry `locations` array. The two startup paths are distinct.
+- The owner confirmed the 10,009 calculation is acceptable and requested documentation only. No runtime count or label change was requested.
+- The broader project accuracy review is tracked separately below.
+
+
+## Broader project accuracy review — phase 1 (2026-12-29)
+
+- **Status:** **IN PROGRESS — source/documentation audit; no runtime changes.**
+- **Audit baseline:** `main` at `d87833dbbf738e4b2104484acece509d3804322e`.
+- Compared player-facing README/reference material and the Game Bible / Feature Inventory against current source, test definitions and recorded Actions evidence.
+- **Confirmed stale persistence claims:** README and Player Reference still called persistence a work in progress. This conflicts with M1 persistence acceptance paths automated-verified in Actions #233 and PR #37's saved-world batch restore/performance guard. Documentation is being corrected to describe implemented persistence with bounded test coverage, not universal durability.
+- **Confirmed stale test-status claim:** Game Bible's prior audit snapshot said no automated test suite or reproducible test workflow was found. Current repository has a Playwright E2E suite (`npm run test:e2e`), `playwright.config.js`, and a GitHub Actions browser workflow. It has no evident build/bundling pipeline. The current review itself did not launch the live game or run a new E2E workflow.
+- **Confirmed stale source finding:** Feature Inventory claimed `index.html` still contained `type="tex.javascript"` JSON script tags and a missing `data/countries.json` reference. Current `index.html` contains ordinary JavaScript module includes and no such JSON script tags; the current `data/` directory contains cities, locations, map, nodes, passwords, text and tools, with no `countries.json`. The old finding is removed/replaced with the current data-loading description.
+- **Reset guidance clarified:** `DELETEALL` and deleting `VirtualFileSystemDB` are destructive full-reset operations. README guidance is being changed so database deletion is not presented as routine troubleshooting for a load failure.
+- **Owner feedback:** the owner reports saved-world reload is now almost instant locally after PR #37. This is qualitative user-reported feedback, not a measured local benchmark; CI measurements retain their separate environment/provenance.
+- **Scope:** documentation accuracy only. No gameplay, visual, persistence schema, architecture or network behavior changes. The broader review remains open for player-facing status/help, startup diagnostics, command behavior and test-coverage claims.

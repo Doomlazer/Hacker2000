@@ -2,7 +2,7 @@
 
 <img src="./pics/intro.png" width="800" alt="Game intro screen"></img>
 
-IMPORTANT NOTICE TO THE PLAYER: Despite the fact this is a browser-based game, the simulated computers are created locally on your device. The pretend tools in this videogame, such as SSH, are NOT connecting over the internet to real computers. The DTMF tones from DIAL are NOT makeing real world phone calls. That said, this game does make real network connections for the command AUDIO, which streams music from real urls over the real world internet. Streaming Jungle music (and whatever URLs you add to the playlist) is the only network connection this game will make.
+IMPORTANT NOTICE TO THE PLAYER: The simulated computers and network are fictional and run locally in your browser. In-game SSH does NOT connect to real computers, and DIAL does NOT place real-world phone calls. AUDIO is the documented exception: it can stream audio from external URLs over the internet. The game also loads its own game data and assets from the site hosting it.
 
 <img src="./pics/ssh.png" width="800" alt="SSH command tunneling through multible nodes"></img>
 
@@ -10,11 +10,9 @@ IMPORTANT NOTICE TO THE PLAYER: Despite the fact this is a browser-based game, t
 
 Lots of bugs and missing features.
 
-Persistence is currently a work in progress. If the game will not load, trash the database in your browser's JS console with: 
+Game state is saved locally in your browser using IndexedDB. Automated browser regression tests cover the agreed persistence paths, including filesystem and world-state restoration across reloads. This does not make browser storage immune to corruption, user-cleared site data, or every possible failure.
 
-indexedDB.deleteDatabase("VirtualFileSystemDB");
-
-If the game will run, typing the command DELETEALL in-game will also reset everything.
+**Destructive full reset:** If you intentionally want to erase this browser's local game save, use the in-game `DELETEALL` command or delete the `VirtualFileSystemDB` database from browser developer tools. This permanently removes the local save; it is not a routine troubleshooting step.
 
 LLM Disclosure: code was generated from an LLM for traversing filesystems, junk email/phone number generation, and the audio player design.
 

@@ -9,7 +9,7 @@
 - **Live playable alpha:** https://doomlazer.github.io/Hacker2000/
 - **Genre / format:** Browser-based retro hacking simulation with a simulated operating system, network exploration, computer interactions and side activities.
 - **Implementation:** Plain JavaScript and HTML Canvas; no build pipeline is evident in the current root.
-- **Current declared state:** Playable alpha. The repository README explicitly warns that bugs and missing features remain and persistence is a work in progress.
+- **Current declared state:** Playable alpha. Bugs and unfinished features remain. IndexedDB persistence is implemented, with the agreed M1 persistence paths covered by automated browser regression; this is not a guarantee against every browser-storage failure.
 
 ## High-concept premise
 
@@ -33,16 +33,16 @@ The README states that simulated computers are created locally and that in-game 
 
 ## Current state snapshot
 
-Audit baseline: **2026-12-28** (repository source snapshot; latest commit on `main` at audit time: `b74927e51fe15c71cf84590aa0143ae0f4ecd78b`, dated 2026-10-24).
+Audit baseline: **2026-12-29** (repository/source and documentation review started from `main` at `d87833dbbf738e4b2104484acece509d3804322e`).
 
 - The repository describes the game as a **playable alpha**.
 - A substantial canvas-based game shell and many gameplay systems are present.
 - The terminal command dispatcher and in-game Mal90 manual expose the core interaction vocabulary.
 - Procedural world, node, user, filesystem and email setup is present.
-- IndexedDB-backed persistence is present, but the README warns it is still work in progress.
+- IndexedDB-backed persistence is implemented. The M1 acceptance paths have automated Playwright coverage (Actions #233); saved-world filesystem restoration was subsequently batched in PR #37 and has a dedicated performance regression guard. The owner reports local reload is now almost instant. These facts do not imply every game feature or browser-storage failure mode is covered.
 - The codebase contains experimental browser-rendering and WebGL components that are not integrated into the active startup/render loop.
-- No automated test suite or reproducible build/test workflow was found in the inspected root and source layout.
-- This audit inspected source and repository metadata; it did not launch the game or execute end-to-end gameplay tests.
+- A Playwright browser E2E suite and GitHub Actions workflow are present. Run `npm run test:e2e` after installing dependencies and Playwright browsers; the workflow runs headed Microsoft Edge on the configured self-hosted Windows runner. The fresh-world startup performance diagnostic is intentionally excluded from the default E2E command. No build/bundling pipeline is evident.
+- This snapshot was checked against source, documentation, test definitions and recorded Actions results. The current accuracy review did not itself launch the live game or run a new E2E workflow.
 
 See [FEATURES.md](FEATURES.md) for evidence-based status and [ROADMAP.md](ROADMAP.md) for open work.
 

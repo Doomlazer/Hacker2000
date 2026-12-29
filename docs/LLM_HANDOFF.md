@@ -7,7 +7,7 @@
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
 - Default branch: `main`.
-- Main HEAD immediately before this handoff refresh: `656531a57057f1ec06ca7b93d915b82394ce562f`. Resolve live `main` before relying on this SHA in a later session.
+- Main HEAD at the start of the current accuracy audit: `d87833dbbf738e4b2104484acece509d3804322e`. Documentation audit is in progress on branch `docs/accuracy-audit-current-state`; resolve live branch and PR status before continuing.
 - Latest merged application change: PR [#37](https://github.com/Doomlazer/Hacker2000/pull/37), squash merge `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d).
 - Tested PR head: `8d0c84ec2c4b18efed38e416d5c1544992e3d054).
 - Latest verification: full `npm run test:e2e` passed on PR [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577) and merged-main [run #390](https://github.com/Doomlazer/Hacker2000/actions/runs/52601717765). Run #390 tested main merge commit `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d`. Both used headed Microsoft Edge 159.0.4402.78 on self-hosted `win11-arm-h2k`, Windows x64.
@@ -38,7 +38,7 @@
 - The owner reports saved-world reload is now “almost instant” in local use after PR #37. This is qualitative owner confirmation, not a measured local benchmark. Controlled headed-Edge CI evidence remains recorded above.
 
 ### Next actions
-1. **Planned:** conduct the broader project accuracy review soonish. Compare player-facing status/progress, diagnostics, tests, feature documentation and technical descriptions with source/runtime behavior. Start by recording evidence-backed discrepancies and recommendations; do not expand into gameplay redesign or broad architecture changes without discussion.
+1. **IN PROGRESS:** phase 1 of the broader project accuracy review is correcting confirmed stale claims in README, Game Bible, Player Reference and Feature Inventory. Branch: `docs/accuracy-audit-current-state`, based on main `d87833dbbf738e4b2104484acece509d3804322e`. This pass is documentation-only; continue auditing player-facing status/help, startup diagnostics, command behavior and test-coverage claims after the documentation PR is merged. Do not expand into gameplay redesign or broad architecture changes without discussion.
 
 
 ### Relevant project invariants

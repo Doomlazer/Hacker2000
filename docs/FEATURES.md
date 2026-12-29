@@ -1,6 +1,6 @@
 # Feature Inventory
 
-This inventory maps capabilities visible in the checked-in source. **Source-present does not mean runtime-verified.** Unless explicitly noted, status below means the implementation is present in source; this audit did not execute the game.
+This inventory maps capabilities visible in the checked-in source. **Source-present does not mean runtime-verified.** Status distinguishes source implementation from the specific automated regression evidence recorded below; this review did not perform a complete manual playthrough.
 
 ## Status vocabulary
 
@@ -92,7 +92,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Key/value array storage | Implemented (source) | `ArrayStorage` |
 | Per-node filesystem persistence | Implemented (source) | `FileSystem.save/load` |
 | Save/load of world and player state | Implemented (source) | `saveAllArrays()`, `loadAllArrays()` |
-| Persistence reliability | M1 acceptance paths automated-VERIFIED | Actions #233 covers filesystem/world-state reloads, email-provider data, exact brute-job checkpoint restoration, terminal transcript ordering, direct mailbox access, atomic world-array rollback, and representative failure reporting/recovery. Owner deferred human repetition of filesystem persistence tests. Broader normal-browser interaction/startup smoke checks remain outside the automated evidence. |
+| Persistence reliability | M1 acceptance paths automated-VERIFIED | Actions #233 covers filesystem/world-state reloads, email-provider data, exact brute-job checkpoint restoration, terminal transcript ordering, direct mailbox access, atomic world-array rollback, and representative failure reporting/recovery. PR #37 adds batched saved-world filesystem restore and a headed-Edge performance guard. Owner reports local reload is now almost instant. This is not universal durability or full manual UI verification. |
 | Migration/backup/import/export | Not established | No supported user-facing workflow confirmed by this audit |
 
 ## Important audit findings
@@ -100,8 +100,8 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 1. **Initial audit scope:** The original inventory was source-only. Subsequent M1 browser regression coverage is recorded below; not every feature in this inventory has been manually tested.
 2. **Dormant browser prototype:** Browser files exist but the script tags and test instantiation are commented out.
 3. **Dormant WebGL path:** A WebGL renderer object is created, but the active frame loop currently uses Canvas drawing; WebGL frame calls are commented.
-4. **Legacy/stale script includes:** `index.html` contains script tags with `type="tex.javascript"` pointing at JSON files. Runtime data is separately loaded with `fetch()`; the tags appear unnecessary and include `data/countries.json`, which was not present in the enumerated `data/` directory.
-5. **Persistence warning:** The README documents a recovery path that deletes all local game data. Treat this as destructive troubleshooting, not normal operation.
+4. **Data-loading note:** Current `index.html` loads JavaScript modules; JSON seed data is fetched at runtime from `js/main.js` and related loaders. The earlier audit note about `type="tex.javascript"` JSON script tags is stale: those tags are not present in the current `index.html`. The current `data/` directory contains `cities.json`, `locations.json`, `map.json`, `nodes.json`, `passwords.json`, `text/` and `tools/`; there is no `countries.json`.
+5. **Persistence reset:** `DELETEALL` and deleting `VirtualFileSystemDB` erase the local game save. These are destructive full-reset operations, not routine troubleshooting.
 6. **In-game manual known bugs:** Window priority and tab completion are explicitly called out as imperfect.
 7. **Documentation drift:** README and in-game help both describe features, but neither is a complete, source-verified technical specification. This documentation set is intended to close that gap.
 
@@ -110,7 +110,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 
 - Actions run [#52464050008](https://github.com/Doomlazer/Hacker2000/actions/runs/52464050008) passed on the self-hosted `win11-arm-h2k` runner.
 - Verified automation includes authentication, terminal file create/write/delete, filesystem and email-provider persistence across real reloads, world/player/map/DNS/game-clock/nuclear-state snapshots, atomic world-array batch rollback, representative save-failure reporting/recovery, keyboard-only intro dismissal, active brute-job restoration/continuation, and terminal transcript restoration before the welcome-back line.
-- This is automated regression evidence, not full manual validation of every listed feature. Owner-run fresh-world/resume and ordinary UI interaction checks remain pending.
+- This is automated regression evidence, not full manual validation of every listed feature. The owner reports saved-world reload is now almost instant locally after PR #37; that is qualitative feedback rather than a timed local benchmark. This audit did not perform a complete manual playthrough. Use the ordinary-browser smoke checklist for fresh launch, resume, terminal, network and desktop basics.
 
 
 ## M1 milestone verification — Actions #233
