@@ -277,3 +277,10 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - **Regression coverage:** job isolation, 150-to-100-line log cleanup, repeat-scan deduplication, all-node discovery initialization, generated lengths and RNG call counts.
 - **Status:** AUTOMATED-VERIFIED and MERGED. No intended gameplay, UI, persistence-schema or RNG-sequence change.
 - This entry supersedes earlier statements that PR #23 was pending verification.
+
+## 2026-12-29 — Network session and telephone command extraction verified
+
+- PR [#25](https://github.com/Doomlazer/Hacker2000/pull/25) extracts SSH, HANGUP and DIAL handlers into `js/computer/networkCommands.js`, retaining classic-script globals and existing collaborator ownership.
+- **AUTOMATED-VERIFIED:** Actions [#52574947682](${runUrl}), run #321, passed the complete Playwright regression on self-hosted `win11-arm-h2k` against `0f8ba7e414de95a226354fe8d2a8ad833eba25ae`.
+- Regression covers SSH connection/authentication setup, HANGUP audio/output and DIAL filtering/DTMF, alongside the existing persistence suite. QA-only deterministic scan fixtures and node filesystem binding were corrected as part of test stabilization.
+- No intended gameplay, UI, persistence schema or player-facing command behavior changes. PR is ready for merge.
