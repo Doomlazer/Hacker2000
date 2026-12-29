@@ -510,3 +510,16 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Broader backlog, not automatic M1 blockers:** full email UI send/receive, active nuclear-event persistence, per-callsite save-failure injection, reader/card/audio/Minesweeper child-window reload lifecycle, audio autoplay/URL behavior, and general UI interaction coverage.
 - **Useful optional closeout check:** ordinary-browser smoke test of startup/resume and primary terminal/mail/brute interactions only; do not repeat filesystem persistence cases. If deferred, record that no manual smoke test was performed.
 - **Known issue:** email-body click changes selected email (OBSERVED / USER-REPORTED), deferred; no mail overhaul during M1 unless it blocks direct mailbox access.
+
+
+## 2026-12-29 — Prevent stale brute-force windows after DELETEALL
+
+- **Branch:** `maintenance/m1-test-harness`
+- **User-reported defect:** after starting a new game, entering two brute-force test commands and refreshing, two brute windows from the previous game reappeared.
+- **Source-audited cause:** brute-force checkpoints are stored independently under the `bruteJobs` key in the existing IndexedDB `arrays` store. The animation loop continued to call `doBrute()` and checkpoint jobs while `DELETEALL` was requesting database deletion. A checkpoint write could therefore recreate the database after the wipe. Fresh-world startup also did not explicitly clear an orphaned checkpoint.
+- **Changes:** `DELETEALL` now disables brute checkpoint writes, clears the in-memory job list, waits for any already-queued checkpoint write to settle, then requests database deletion. Fresh-world initialization explicitly removes a leftover `bruteJobs` key before generating a new world.
+- **Regression:** extended the Playwright browser test to create at least two active brute windows, invoke the real terminal `DELETEALL` command, reload into a fresh world, and assert that no brute windows or standalone checkpoint record return.
+- **Compatibility:** no database schema/version/object-store changes; normal saved-world brute checkpoint resume and its one-second cadence are unchanged.
+- **Verification:** IMPLEMENTED — UNVERIFIED at documentation time. Actions [#236](https://github.com/Doomlazer/Hacker2000/actions/runs/52478433587) was pending on self-hosted runner `win11-arm-h2k`; per owner instruction, do not poll. Await owner completion report before marking verified.
+- **Commits:** implementation `8c02b1d2a5a9f61a541f4aceef59fb85e5904f06`; command cleanup `edd488acceb28d8ba08b6147aec045a00b8a3eb9`; regression `e0a7395a9da09b9ce1c2e105256ba24b189a6de3`.
+- **Next:** wait for the owner to report Actions completion, inspect the result, then update status accurately. No merge; `main` untouched.
