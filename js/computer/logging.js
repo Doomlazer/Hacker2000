@@ -18,7 +18,8 @@ function logSSH(win) {
     prevNode.fileSystem.appendFile(
         prevNode.logFile, str
     );
-    destNode.fileSystem.save();
+    handleBackgroundPersistence(destNode.fileSystem.save(), "SSH inbound log save");
+    handleBackgroundPersistence(prevNode.fileSystem.save(), "SSH outbound log save");
 }
 
 function logSSHDisconnect(win) {
@@ -39,11 +40,13 @@ function logSSHDisconnect(win) {
     destNode.fileSystem.appendFile(
         destNode.logFile, str
     );
-    destNode.fileSystem.save();
+    handleBackgroundPersistence(prevNode.fileSystem.save(), "SSH disconnect remote log save");
+    handleBackgroundPersistence(destNode.fileSystem.save(), "SSH disconnect local log save");
 }
 
 function logFailedAuth(win, node, user) {
     let ip = nodes[player.nodeStack[player.nodeStack.length-1]].ip_address;
     let str = `${gameTimer.formatted()} - Failed authenitcation from ${ip} for account ${user}\n`
     node.fileSystem.appendFile(node.logFile, str);
+    handleBackgroundPersistence(node.fileSystem.save(), "Failed authentication log save");
 }
