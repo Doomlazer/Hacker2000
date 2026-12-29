@@ -60,7 +60,7 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `MAP NODE` | Toggle discovered-node markers |
 | `MAP POP [threshold]` | Set city population filter |
 | `MAP ZOOM [level]` | Set map zoom |
-| `MAP RESET` | Re-center map, set `mapScale` to 4, and reset map-render progress counters; does not reset city/node visibility or the population threshold |
+| `MAP RESET` | Re-center map, set `mapScale` to 5, and reset map-render progress counters; does not reset city/node visibility or the population threshold |
 | `DNSLOOKUP [domain]` | Resolve a domain using simulated DNS |
 | `SSH [IP]` / `SSH [USER@IP]` | Connect to simulated remote computer |
 | `MAL [COMMAND]` | Run a command locally while connected remotely |
