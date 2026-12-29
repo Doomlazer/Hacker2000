@@ -1,37 +1,37 @@
 # LLM Handoff — Hacker2000
 
-**Read first:** [Documentation and Handoff Strategy](DOCUMENTATION_STRATEGY.md). It defines the evidence labels, source-of-truth hierarchy, benchmark provenance rules and required handoff format.
+**Read first:** [Documentation and Handoff Strategy](DOCUMENTATION_STRATEGY.md). It defines the source-of-truth hierarchy, evidence labels, provenance rules and handoff workflow.
 
 ## Current pickup — 2026-12-29
 
 ### Repository state
-- Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000)
-- Default branch: main.
-- Main HEAD immediately before this handoff refresh: f0aa32eacdfb936b2a0f2bf9efe2648359c5bf6b. This handoff commit will advance main; on the next session, resolve the live main HEAD before relying on any SHA.
-- Latest merged application change: PR #36, merge commit 18451660d51bc922c6b7b2af150dc686575473e8.
-- Latest verified application/test revision: PR #36 head 56d76129166b3532c183f363de9d22ebd8736e13. Full Playwright browser regression passed on self-hosted win11-arm-h2k in [Actions run #380](https://github.com/Doomlazer/Hacker2000/actions/runs/52595208893).
-- Documentation-only commits after PR #36 do not change the tested application revision. GitHub Pages is enabled and the repository homepage is https://doomlazer.github.io/Hacker2000/; live deployment status was not independently verified.
+- Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
+- Default branch: `main`.
+- Main HEAD immediately before this handoff refresh: `f20f4a1dc8efcc23667676cb1226ae186f72cf79`. Resolve live `main` before relying on this SHA in a later session.
+- Latest merged application change: PR [#37](https://github.com/Doomlazer/Hacker2000/pull/37), squash merge `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d).
+- Tested PR head: `8d0c84ec2c4b18efed38e416d5c1544992e3d054).
+- Latest verification: full `npm run test:e2e` passed on both push [run #388](https://github.com/Doomlazer/Hacker2000/actions/runs/52601281577) and PR [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577). Both used headed Microsoft Edge 159.0.4402.78 on self-hosted `win11-arm-h2k`, Windows x64.
+- PR #37 branch `perf/batch-world-filesystem-restore` is merged; no active PR remains for that work.
 
-### Current task and scope
-The owner requested a correction to the documentation/handoff strategy so technical knowledge remains accurate, reusable and current. The new authoritative process is in DOCUMENTATION_STRATEGY.md. This task changes documentation only; no runtime code or tests have been changed.
+### Completed investigation — saved-world reload performance
 
-The prior user-facing requests remain open:
-1. Change the world-generation progress label from “Loading game data” to wording that accurately says the game/world is being created (suggested text: “Creating game world”).
-2. Investigate the reported saved-game reload slowdown without conflating it with fresh-world generation.
+**Finding:** saved-world resume previously restored 10,000 filesystems with 10,000 sequential `FileSystem.load(i)` calls. Each call opened an IndexedDB connection and performed an individual readonly transaction. That serial open/read/close pattern dominated the reload filesystem phase. Fresh-world generation is a separate path and was not changed.
 
-### Performance findings — keep workloads separate
-- **USER-REPORTED:** the approximately 70-second fresh-world generation figure predates the switch to headed Edge. The owner reports fresh-world generation time remained essentially unchanged after the switch. The 70-second historical figure is therefore not a headed-Edge baseline and is not evidence of a current fresh-world regression.
-- **OBSERVED / provenance incomplete:** an approximately 9.5-second saved-world restore figure, including approximately 9.2 seconds attributed to loading 10,000 filesystems, was previously repeated in conversation. Its exact app/test SHA, browser mode/version, runner and artifact have not yet been re-established. Do not use it as a comparable headed-Edge baseline until provenance is recovered.
-- **USER-REPORTED:** saved-game reload became suddenly much slower while fresh-world generation appeared unchanged. This has not yet been independently reproduced or diagnosed. No root cause is established.
-- SOURCE-AUDITED: tests/e2e/startup-performance.spec.js measures **fresh-world startup** only. It captures browser launch, navigation, startup phases and first-frame timing. It is not a saved-world reload benchmark.
-- SOURCE-AUDITED: tests/e2e/authentication.spec.js performs real reloads and checks restored persistence state, and logs startup diagnostics. Its functional assertions do not enforce a reload-time performance threshold. A passing persistence regression cannot establish acceptable reload performance.
+**Fix merged in PR #37:** `FileSystem.loadMany(nodeIDs)` reads `getAllKeys()` and `getAll()` in one readonly transaction, maps records by node ID, and returns `FileSystem` instances in requested order. `loadAllArrays()` now uses this batch path. Individual `FileSystem.load()` remains for other callers. No schema, save format, key scheme or gameplay behavior changed.
 
-### Branch / worktree note
-- Branch perf/batch-world-filesystem-restore exists. It was created during the interrupted reload-performance investigation. No code or documentation changes were committed to that branch during the interrupted work; verify its live tip and diff before reusing it. Do not assume it is current or merge-ready.
-- No active PR was created for that investigation.
+**Measured evidence:**
+- Historical Actions [run #73](https://github.com/Doomlazer/Hacker2000/actions/runs/52455242588), commit `4c8a1d43639d3bc3f26458f62c799b1fabc7c2fd`, recorded 9,208 ms for 10,000 filesystem restores and 9,508 ms to first frame. It was headless Chromium on the old self-hosted Windows ARM64 UTM runner; exact browser version and runner name were not recorded. It predates the IndexedDB transaction refactor and is not comparable to current headed Edge. The run later failed a separate world-state assertion after timing was captured.
+- Before the batch fix, headed Edge [run #383](https://github.com/Doomlazer/Hacker2000/actions/runs/52599864831) measured 3,608/3,704 ms for two reloads on `win11-arm-h2k`.
+- A/B [run #387](https://github.com/Doomlazer/Hacker2000/actions/runs/52600880538): current sequential loader 3,796/4,224 ms; legacy request-success sequential loader 3,706/3,297 ms; production batch loader 796/898 ms.
+- After the fix, [run #388](https://github.com/Doomlazer/Hacker2000/actions/runs/52601281577) measured 816/801 ms and [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577) measured 808/797 ms. Both full E2E runs passed.
+- The regression test verifies 10,000 attached filesystems, 9,986 persisted records, 14 correctly empty nodes, out-of-order IDs `[3, 0, 9999]`, and a restore threshold under 3,000 ms.
+
+**Regression-testing correction:** the workflow now explicitly sets `H2K_HEADLESS=0` with `H2K_BROWSER_CHANNEL=msedge`, and logs browser version/mode, runner, OS and architecture. The persistence test now has a reload performance assertion. `startup-performance.spec.js` remains a fresh-world diagnostic and is not a reload benchmark.
+
+**Interpretation limit:** the original 9.2-second measurement and current headed-Edge measurements used different machines/browser configurations. The owner's abrupt local slowdown was not reproduced as a same-device before/after regression. The serial IndexedDB bottleneck was independently isolated and the batched implementation verified to reduce current headed-Edge restore time to about 0.8 seconds.
 
 ### Next action
-First recover the provenance of the historical saved-world restore timing and identify the last comparable headed-Edge reload measurement (if one exists). Inspect relevant commit/test/workflow history before drawing conclusions. If no comparable baseline exists, establish one with a controlled reload diagnostic on the current main revision, recording browser mode/version, runner, app/test SHAs, workload and phase timings. Keep this separate from the fresh-world diagnostic. Then address the progress-label wording as a small independent UI correction and update the relevant docs with exact verification evidence.
+Correct the fresh-world progress label in `js/util.js`: replace “Loading game data” with “Creating game world”. Keep it a separate, UI-copy-only change; do not change progress accounting or world-generation behavior. This was requested but is not yet implemented.
 
 ### Relevant project invariants
 - Preserve established gameplay, visuals, save formats and player-visible behavior during foundation cleanup.
@@ -41,10 +41,10 @@ First recover the provenance of the historical saved-world restore timing and id
 - The assistant owns routine engineering execution, testing, documentation and merge within agreed scope. The owner controls gameplay/visual decisions and meaningful product/scope tradeoffs. Honor explicit stop/hold instructions.
 
 ## Authoritative references
-- [Documentation and Handoff Strategy](DOCUMENTATION_STRATEGY.md) — rules and evidence requirements.
+- [Documentation and Handoff Strategy](DOCUMENTATION_STRATEGY.md) — evidence and provenance requirements.
 - [Game Bible](GAME_BIBLE.md) — high-level project intent and design.
 - [Feature Inventory](FEATURES.md) — implemented behavior and verification status.
-- [Roadmap](ROADMAP.md) — open work and deferred decisions.
+- [Roadmap](ROADMAP.md) — open work.
 - [Architecture](ARCHITECTURE.md) and [Technical Reference](TECHNICAL_REFERENCE.md) — current technical contracts.
 - [Development Log](DEVELOPMENT_LOG.md) — dated history, test evidence and corrections.
 - [Browser QA tests](../tests/README.md) — test setup and harness constraints.
