@@ -119,7 +119,7 @@ test("startup performance diagnostic — fresh world", async ({ page }, testInfo
                 emailPersistenceMs: email?.details?.persistenceMs ?? null
             },
             resources: resources
-                .filter(entry => /\\.js(?:$|\\?)|\\/data\\//i.test(entry.name))
+                .filter(entry => entry.name.includes(".js") || entry.name.includes("/data/"))
                 .map(entry => ({
                     resource: entry.name.split("/").slice(-2).join("/"),
                     type: entry.initiatorType,
