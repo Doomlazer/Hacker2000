@@ -154,3 +154,13 @@ The regular Playwright regression suite now runs in installed Microsoft Edge via
 - **Disposition:** record for follow-up; do not expand current M1 direct-mailbox access into a mail UI overhaul. Reassess after M1 unless it blocks acceptance of the current mail access path.
 - **M1 priority:** verify the pending brute-force checkpoint and direct-mailbox changes, then address remaining M1 acceptance gaps. The owner accepts up to approximately one second of repeated brute-force work after reload; restarting from the beginning is not acceptable.
 - Filesystem persistence remains **VERIFIED by automated tests only** for the covered paths; human repetition is explicitly deferred.
+
+
+### M1 latest verification — Actions #233 (2026-12-28)
+
+- [x] **VERIFIED:** brute-force search checkpoint survives reload. The regression asserts the exact persisted password index and loop count before the restored job advances. Owner accepts up to approximately one second of repeated search work; restarting from the beginning is not acceptable.
+- [x] **VERIFIED:** normal terminal `MAIL` command opens the player's assigned mailbox without credential prompts; provider filesystem and Inbox/Sent are checked. Existing mail UI/storage remain; overhaul is not part of M1.
+- [x] **VERIFIED:** complete Playwright regression passed on self-hosted `win11-arm-h2k`, Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786), tested HEAD `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`; one test passed in 59.6 seconds. Includes local/remote file mutations and deletion across real reloads, email data, DNS/world state, game-clock continuity, terminal transcript restoration, save-failure recovery and atomic batch rollback.
+- **Filesystem verification boundary:** covered filesystem persistence is automated-VERIFIED. Owner deferred human repetition; do not describe it as human-verified or universally durable.
+- **OBSERVED / USER-REPORTED:** clicking inside the email body unexpectedly changes the selected email. Deferred for follow-up; do not expand M1 into a mail UI overhaul unless this blocks acceptance of direct mailbox access.
+- **Still outstanding / classify before closure:** normal-browser fresh-world/resume smoke test; full email UI send/receive; active nuclear-event persistence; per-callsite background-save failure injection; reader/card/audio/Minesweeper child-window reload lifecycle. These are not all automatically M1 blockers; compare each against the agreed M1 acceptance criteria before deciding. QA accounts and test hooks remain a pre-release/player-registration cleanup gate.
