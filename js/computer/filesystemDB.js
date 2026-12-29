@@ -2,9 +2,7 @@ var H2K_PERSISTENCE_DISABLED = false;
 
 /**
  * Shared IndexedDB boundary for the game's existing persistence stores.
- * The database name, version, object stores and stored value formats are
- * intentionally unchanged. This class owns schema setup and transaction
- * lifecycle; domain-specific serialization remains in ArrayStorage/FileSystem.
+ * Database name, version, object stores and stored value formats are unchanged.
  */
 class H2KIndexedDB {
     static DB_NAME = "VirtualFileSystemDB";
@@ -20,14 +18,9 @@ class H2KIndexedDB {
             };
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
-            request.onblocked = () => reject(new Error("IndexedDB open was blocked."));
         });
     }
 
-    /**
-     * Runs one transaction and always closes the connection when it settles.
-     * The opener is injectable so existing failure-injection seams remain.
-     */
     static async withTransaction(storeName, mode, enqueue, openDatabase = () => H2KIndexedDB.openDatabase()) {
         const db = await openDatabase();
         try {
@@ -77,7 +70,7 @@ class ArrayStorage {
     static DB_VERSION = H2KIndexedDB.DB_VERSION;
     static STORE_NAME = "arrays";
 
-    // Preserve the established injection point used by save-failure tests.
+    // Preserve this injection point for the existing failure regression.
     static openDatabase() { return H2KIndexedDB.openDatabase(); }
 
     static withTransaction(mode, enqueue) {
@@ -99,7 +92,6 @@ class ArrayStorage {
         });
     }
 
-    // Save multiple named records in one atomic transaction.
     static async saveMany(entries) {
         if (H2K_PERSISTENCE_DISABLED) {
             throw new Error("Persistence is disabled because DELETEALL is in progress.");
@@ -220,135 +212,11 @@ class FileSystem {
     // IndexedDB
     //=====================================================
 
-    static DB_NAME =
-        "VirtualFileSystemDB";
-
-    static DB_VERSION = 2;
-
-    static STORE_NAME =
-        "filesystems";
-
-
-    static openDatabase() {
-
-        return new Promise((resolve, reject) => {
-
-            const request =
-                indexedDB.open(
-                    FileSystem.DB_NAME,
-                    FileSystem.DB_VERSION
-                );
-
-
-            request.onupgradeneeded = function (event) {
-
-                const db = event.target.result;
-
-                if (!db.objectStoreNames.contains("filesystems")) {
-                    db.createObjectStore("filesystems");
-                }
-
-                if (!db.objectStoreNames.contains("arrays")) {
-                    db.createObjectStore("arrays");
-                }
-            };
-
-
-            request.onsuccess =
-                function () {
-
-                    resolve(
-                        request.result
-                    );
-
-                };
-
-
-            request.onerror =
-                function () {
-
-                    reject(
-                        request.error
-                    );
-
-                };
-
-        });
-
-    }
-
-
-    static async load(nodeID) {
-
-        const fs =
-            new FileSystem(nodeID);
-
-        const db =
-            await FileSystem.openDatabase();
-
-
-        const data =
-            await new Promise(
-                (resolve, reject) => {
-
-                    const transaction =
-                        db.transaction(
-                            FileSystem.STORE_NAME,
-                            "readonly"
-                        );
-
-                    const store =
-                        transaction.objectStore(
-                            FileSystem.STORE_NAME
-                        );
-
-                    const request =
-                        store.get(nodeID);
-
-
-                    request.onsuccess =
-                        function () {
-
-                            resolve(
-                                request.result || null
-                            );
-
-                        };
-
-
-                    request.onerror =
-                        function () {
-
-                            reject(
-                                request.error
-                            );
-
-                        };
-
-                }
-            );
-
-
-        db.close();
-
-
-        /*
-        * This is different from checking:
-        *
-        * fs.exists("C:\\")
-        *
-        * because a brand-new FileSystem already has
-        * a C:\ root in memory.
-        */
-           //=====================================================
-    // IndexedDB
-    //=====================================================
-
     static DB_NAME = H2KIndexedDB.DB_NAME;
     static DB_VERSION = H2KIndexedDB.DB_VERSION;
     static STORE_NAME = "filesystems";
 
-    // Preserve the established injection point used by save-failure tests.
+    // Preserve this injection point for the existing failure regression.
     static openDatabase() { return H2KIndexedDB.openDatabase(); }
 
     static withTransaction(mode, enqueue) {
@@ -421,7 +289,150 @@ class FileSystem {
     }
 
 
-           type: "folder",
+    //=====================================================
+    // Path Tab Completion
+    //=====================================================
+
+    tabComplete(
+        input,
+        userID = 0
+    ) {
+
+        input =
+            String(input)
+                .replace(/\//g, "\\");
+
+
+        /*
+        * Determine the directory being searched and
+        * the partial path segment being completed.
+        *
+        * Examples:
+        *
+        *   "Doc"
+        *       directory = "."
+        *       partial   = "Doc"
+        *
+        *   "Documents\\Pro"
+        *       directory = "Documents"
+        *       partial   = "Pro"
+        *
+        *   "C:\\Documents\\Pro"
+        *       directory = "C:\\Documents"
+        *       partial   = "Pro"
+        */
+
+        const lastSlash =
+            input.lastIndexOf("\\");
+
+
+        let directory;
+        let partial;
+
+
+        if (lastSlash === -1) {
+
+            directory = ".";
+
+            partial = input;
+
+        } else {
+
+            directory =
+                input.slice(
+                    0,
+                    lastSlash
+                );
+
+            partial =
+                input.slice(
+                    lastSlash + 1
+                );
+
+            /*
+            * "C:\\" means the root directory.
+            */
+            if (
+                directory === "C:"
+            ) {
+
+                directory = "C:\\";
+
+            }
+
+        }
+
+
+        /*
+        * Resolve the directory portion relative to
+        * the current working directory.
+        */
+        const directoryPath =
+            this.resolvePath(
+                directory || "."
+            );
+
+
+        /*
+        * Get the directory while respecting permissions.
+        */
+        const folder =
+            this.getFolderForUser(
+                directoryPath,
+                userID
+            );
+
+
+        if (!folder) {
+
+            return [];
+
+        }
+
+
+        /*
+        * Listing a directory requires read permission.
+        */
+        if (
+            !this.hasPermission(
+                folder,
+                userID,
+                "read"
+            )
+        ) {
+
+            return [];
+
+        }
+
+
+        const lowerPartial =
+            partial.toLowerCase();
+
+        const matches = [];
+
+
+        /*
+        * Complete folders.
+        */
+        for (
+            const name of
+            Object.keys(folder.folders)
+        ) {
+
+            if (
+                name
+                    .toLowerCase()
+                    .startsWith(
+                        lowerPartial
+                    )
+            ) {
+
+                matches.push({
+
+                    name,
+
+                    type: "folder",
 
                     path:
                         directoryPath === "C:\\"
