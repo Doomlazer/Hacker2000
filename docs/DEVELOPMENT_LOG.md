@@ -211,5 +211,5 @@
 - **PR:** [#45 — Modernize SCAN, SU and simulated SSH authentication](https://github.com/Doomlazer/Hacker2000/pull/45).
 - **Merge commit:** `2d1183f73701e8fc060a8800dd38103ae5ba9786`.
 - **Scope:** MAP RESET now restores zoom 5; SCAN uses deterministic country-scoped discovery batches and aggregated SCAN REG; SU switches the effective session account with Unix-like root/non-root authentication; SSH session identity is tracked per hop; simulated key generation, authorized-key installation, explicit-user public-key authentication and method-specific logs are implemented.
-- **Verification:** MAP RESET/SCAN passed in Actions #415; SU/session and the SSH key workflow passed in #462; final exact-username public-key matching and full browser suite passed in #466. Post-merge main verification is running as Actions #467.
+- **Verification:** MAP RESET/SCAN passed in Actions #415; SU/session and the SSH key workflow passed in #462; final exact-username public-key matching and full browser suite passed in #466. Post-merge main verification passed in Actions [run #467](https://github.com/Doomlazer/Hacker2000/actions/runs/52619706733) on merge commit `2d1183f73701e8fc060a8800dd38103ae5ba9786`.
 - **Limitations:** SSH key identities are a lightweight in-game simulation, not RSA or a real SSH protocol. No real networking or save-schema change was introduced.
