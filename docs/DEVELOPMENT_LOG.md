@@ -229,3 +229,11 @@
 - Corrected the in-game SSH manual and Player Reference: an unqualified `SSH [IP]` tries a public key for the local account's username first, then uses the separate cached-account fallback; `SSH USER@IP` checks the key only for that exact account. Logs distinguish `publickey`, `password`, and `cached credentials`.
 - Updated `SSH-COPY-ID USER@IP` to behave as a one-shot remote utility: it authenticates with the target account's password, installs the public key, logs the connection/authentication, and automatically disconnects back to the source computer.
 - E2E coverage verifies the in-game manual's SSH description in Actions [run #469](https://github.com/Doomlazer/Hacker2000/actions/runs/52620363073), and verifies the one-shot return-to-source behavior plus the key-install/login workflow in [run #471](https://github.com/Doomlazer/Hacker2000/actions/runs/52620833396).
+
+
+## Broader accuracy audit — MAL local execution context (2026-12-29)
+
+- **Status:** **SOURCE-AUDITED; OWNER DIRECTION DEFERRED.**
+- `malCommand()` forwards to `commandHandler(win, true)`. The `mal` flag selects Mal90's local installed-command list, but the handler does not rebind `win.node`, its filesystem, or the active account to the local computer.
+- Filesystem helpers such as `PWD`, `LS`, `TOUCH`, `WRITE` and `DEL` still use the terminal's attached node and account. Thus MAL is not currently a complete local shell while connected remotely.
+- The in-game manual, Player Reference and Technical Reference now label this experimental and explain the limitation. A full fix requires deciding how local execution should interact with SSH, authentication, session-stack and global-UI commands; no behavior change was made pending owner direction.
