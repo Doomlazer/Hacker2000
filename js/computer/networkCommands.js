@@ -2,89 +2,64 @@
 // Function names remain global to preserve existing command dispatch integration.
 
 function sshCommand(win, command) {
-    // ssh [ip_address] or ssh [user@ip_address]
-
-    // spawn proxy window if one doesn't exist
-    if (player.proxyWindow.length < 1) {
-        spawnProxyWin(win);
-    }
+    if (player.proxyWindow.length < 1) spawnProxyWin(win);
     win.setText("Connecting...", false);
-    // searches nodes until ip found and addis it to the connection chain
+
     if (command.length < 2) {
-        // ssh command HELP string
         win.setText(
-            `ssh \- OpenSSH remote login client
-
-            \tssh [ip address]
-            \tssh [user]@[ip address]
-            
-            ex. ssh jdoe@198.51.100.5`
+            `ssh - OpenSSH remote login client\n\n\tssh [ip address]\n\tssh [user]@[ip address]\n\nex. ssh jdoe@198.51.100.5`
         );
+        return;
+    }
+
+    const address = command[1].split("@");
+    const explicitUsername = address.length > 1;
+    const ip = explicitUsername ? address.slice(1).join("@") : address[0];
+    player.tryAuthName = explicitUsername ? address[0] : player.uName;
+
+    const target = nodes.find(node => node && node.ip_address === ip && !node.nuked);
+    if (!target) {
+        win.setText("Unable to open a connection or host does not exist.");
+        return;
+    }
+
+    beginSSHAuthSession();
+    player.nodeStack.push(target.id);
+    player.pendingAuth = { kind: "ssh" };
+    player.askedForName = false;
+    player.askedForPwd = false;
+    logSSH(win);
+    attachNode(win, target);
+    win.setProxyText();
+
+    const cachedAccounts = Array.isArray(target.compromisedAccounts)
+        ? target.compromisedAccounts
+        : [];
+
+    if (!explicitUsername && cachedAccounts.length > 0) {
+        const accountIndex = cachedAccounts.find(index => target.accounts[index]);
+        if (Number.isInteger(accountIndex)) {
+            const account = target.accounts[accountIndex];
+            setCurrentAuthAccount(accountIndex);
+            target.lastAuthAccount = accountIndex;
+            player.pendingAuth = null;
+            logSSHAuthentication(win, target, account, "cached credentials");
+            win.setText("Auto authenticating " + account.user + " with cached credentials...");
+            return;
+        }
+    }
+
+    const accountIndex = target.accounts.findIndex(
+        account => account.user === player.tryAuthName
+    );
+    if (accountIndex !== -1) {
+        player.pendingAuth = { kind: "ssh", accountIndex };
+        player.askedForPwd = true;
+        win.setText(target.ip_address + ": Enter password");
     } else {
-        let addr = command[1].split("@");
-        let ip;
-
-        if (addr.length < 2) {
-            // no user provided
-            player.tryAuthName = player.uName;
-            ip = addr[0];
-        } else {
-            // user@ip_address provided
-            player.tryAuthName = addr[0];
-            ip = addr[1];
-        }
-
-        // try to find the ip address
-        let notFound = true;
-        for (let i of nodes) {
-            if (ip == i.ip_address) {
-                if (!i.nuked) {
-                    player.nodeStack.push(i.id);
-                    logSSH(win);
-                    attachNode(win, nodes[i.id]);
-                    win.setProxyText();
-                    notFound = false;
-                }
-            }
-        }
-
-        // if the ip_address was found, 
-        // then try to find the account
-        if (notFound) {
-            //console.log("player.lastScanIP: ", player.lastScanIP);
-            win.setText("Unable to open a connection or host does not exist.");
-        } else {
-            let stack = player.nodeStack;
-            let node = nodes[stack[stack.length-1]];
-
-            // Auto Auth if no username provided and previously compromised
-            if (addr.length < 2 && node.compromisedAccounts.length > 0) {
-                // no username was provided so 
-                // use the first compromised account
-                player.authAccountIndex = node.compromisedAccounts[0];
-                let account = node.accounts[player.authAccountIndex].user;
-                win.setText(`Auto authenticating ${account}...`, false);
-                win.setText(`Welcome, ${account}`);
-                node.lastAuthAccount = node.compromisedAccounts[0];
-            } else {
-                const accountIndex = node.accounts.findIndex(
-                    account => account.user === player.tryAuthName
-                );
-
-                if (accountIndex !== -1) {
-                    // Found the username; ask for its password next.
-                    player.authAccountIndex = accountIndex;
-                    player.askedForName = false;
-                    player.askedForPwd = true;
-                    win.setText(node.ip_address + ": Enter password");
-                } else {
-                    // No matching account; ask for a username.
-                    player.askedForPwd = false;
-                    player.askedForName = true;
-                    win.setText(node.ip_address + ": Enter username");
-                }
-            }
-        }
+        player.pendingAuth = { kind: "ssh" };
+        player.askedForName = true;
+        win.setText(target.ip_address + ": Enter username");
     }
 }
 
