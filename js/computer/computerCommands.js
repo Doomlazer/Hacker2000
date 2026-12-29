@@ -139,7 +139,15 @@ async function commandHandler(win, mal = false) {
         if (bin.includes(command[0].toLowerCase()) || command[0].toLowerCase() == 'deleteall' || command[0].toLowerCase() == 'mal') {
             switch (command[0].toLowerCase()) {
                 case 'deleteall':
-                    // debug command wipe the entire indexdb
+                    // Stop the frame loop from recreating standalone brute-job
+                    // checkpoints while the whole database is being deleted.
+                    H2K_BRUTE_SAVE_DISABLED = true;
+                    if (player && Array.isArray(player.bruteWindow)) {
+                        player.bruteWindow = [];
+                    }
+                    // Drain any checkpoint write that was already queued before
+                    // requesting deletion of the entire IndexedDB database.
+                    await H2K_BRUTE_SAVE_PROMISE.catch(() => {});
                     const request = indexedDB.deleteDatabase("VirtualFileSystemDB");
                     request.onsuccess = () => {
                         win.setText("Database deleted");
