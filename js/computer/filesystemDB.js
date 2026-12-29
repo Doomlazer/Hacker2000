@@ -149,6 +149,138 @@ class H2KIndexedDB {
     }
 }
 
+
+/**
+ * Isolated immutable-content repository primitives.
+ *
+ * These helpers deliberately do not create an object store, change the
+ * database version, or participate in FileSystem save/load yet. Callers must
+ * prepare payloads before opening a transaction, then call putPrepared()
+ * from an active contents-store request callback chain.
+ */
+class H2KContentRepository {
+    static RECORD_VERSION = 1;
+
+    static async preparePayload(payload, encoding = "utf8", digest = null) {
+        if (encoding !== "utf8" && encoding !== "bytes") {
+            throw new TypeError("Content encoding must be utf8 or bytes.");
+        }
+
+        let storedPayload;
+        let byteLength;
+        if (encoding === "utf8") {
+            if (typeof payload !== "string") {
+                throw new TypeError("UTF-8 content payload must be a string.");
+            }
+            storedPayload = payload;
+            byteLength = new TextEncoder().encode(payload).byteLength;
+        } else {
+            if (!(payload instanceof Uint8Array)) {
+                throw new TypeError("Binary content payload must be a Uint8Array.");
+            }
+            storedPayload = new Uint8Array(payload);
+            byteLength = storedPayload.byteLength;
+        }
+
+        let hash = null;
+        let contentId;
+        if (typeof digest === "function") {
+            hash = await digest(storedPayload, encoding);
+        } else if (globalThis.crypto && globalThis.crypto.subtle &&
+                   typeof globalThis.crypto.subtle.digest === "function") {
+            const bytes = encoding === "utf8"
+                ? new TextEncoder().encode(storedPayload)
+                : storedPayload;
+            const digestBuffer = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+            hash = Array.from(new Uint8Array(digestBuffer), value =>
+                value.toString(16).padStart(2, "0")
+            ).join("");
+        }
+
+        if (hash !== null && (typeof hash !== "string" || hash.length === 0)) {
+            throw new TypeError("Content digest must be a non-empty string.");
+        }
+        if (hash) {
+            contentId = "sha256:" + hash.toLowerCase();
+        } else {
+            const randomId = globalThis.crypto && typeof globalThis.crypto.randomUUID === "function"
+                ? globalThis.crypto.randomUUID()
+                : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) +
+                  "-" + H2KContentRepository._fallbackSequence++;
+            contentId = "unique:" + randomId;
+        }
+
+        return {
+            contentId,
+            record: {
+                recordVersion: H2KContentRepository.RECORD_VERSION,
+                encoding,
+                payload: storedPayload,
+                byteLength,
+                hashAlgorithm: hash ? "SHA-256" : null,
+                hash: hash ? hash.toLowerCase() : null
+            }
+        };
+    }
+
+    static _fallbackSequence = 0;
+
+    static _payloadsEqual(left, right) {
+        if (!left || !right || left.encoding !== right.encoding) return false;
+        if (left.encoding === "utf8") return left.payload === right.payload;
+        if (!(left.payload instanceof Uint8Array) ||
+            !(right.payload instanceof Uint8Array) ||
+            left.payload.byteLength !== right.payload.byteLength) return false;
+        for (let i = 0; i < left.payload.byteLength; i++) {
+            if (left.payload[i] !== right.payload[i]) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Resolve or insert a prepared record without awaiting inside the
+     * IndexedDB transaction. Must be called while the transaction is active.
+     * Result is delivered through onResolved; errors abort through onError.
+     */
+    static putPrepared(store, prepared, onResolved, onError) {
+        if (!store || typeof store.get !== "function" || typeof store.add !== "function") {
+            throw new TypeError("A content object store is required.");
+        }
+        if (!prepared || typeof prepared.contentId !== "string" ||
+            !prepared.record || typeof onResolved !== "function" ||
+            typeof onError !== "function") {
+            throw new TypeError("Invalid prepared content record or callbacks.");
+        }
+
+        const tryKey = (key, collisionIndex) => {
+            const request = store.get(key);
+            request.onerror = () => onError(request.error || new Error("Content lookup failed."));
+            request.onsuccess = () => {
+                const existing = request.result;
+                if (existing !== undefined) {
+                    if (H2KContentRepository._payloadsEqual(existing, prepared.record)) {
+                        onResolved(key, false);
+                        return;
+                    }
+                    tryKey(prepared.contentId + "~" + (collisionIndex + 1), collisionIndex + 1);
+                    return;
+                }
+
+                const record = Object.assign({}, prepared.record, { contentId: key });
+                const addRequest = store.add(record, key);
+                addRequest.onerror = () => onError(addRequest.error || new Error("Content insertion failed."));
+                addRequest.onsuccess = () => onResolved(key, true);
+            };
+        };
+
+        try {
+            tryKey(prepared.contentId, 0);
+        } catch (error) {
+            onError(error);
+        }
+    }
+}
+
 class ArrayStorage {
     static DB_NAME = H2KIndexedDB.DB_NAME;
     static DB_VERSION = H2KIndexedDB.DB_VERSION;

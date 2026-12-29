@@ -312,3 +312,17 @@ This inventory is not necessarily exhaustive of indirect/dynamic callers; repeat
 **Status: IMPLEMENTED — UNVERIFIED.** `FileSystem.save()` now snapshots immediately, then queues the write in a static per-node-ID lane shared by all `FileSystem` instances in the same JavaScript realm. `FileSystem.delete(nodeID)` uses that same lane, so same-realm saves and deletes preserve invocation order for a node. A failed operation rejects its caller but does not poison later queued operations. The existing filesystem record shape, DB version, stores, and synchronous in-memory mutation behavior are unchanged.
 
 **Boundary:** this coordinator does not order operations across independent tabs/workers/realms. IndexedDB serializes conflicting readwrite transactions, but cross-context invocation order is not guaranteed by this implementation. Cross-tab coordination is deferred; no Web Locks/BroadcastChannel dependency is introduced. The browser regression verifies distinct instances saving the same node in order and deletion after a save.
+
+
+## Shared-content repository primitives — implementation checkpoint (2026-12-29)
+
+**Status: IMPLEMENTED — BROWSER VERIFICATION PENDING.** Added isolated `H2KContentRepository` helpers in `js/computer/filesystemDB.js`; they are not called by production filesystem save/load.
+
+- `preparePayload()` validates UTF-8 string or `Uint8Array` payloads and calculates true UTF-8/binary byte length before a transaction is opened.
+- Uses Web Crypto SHA-256 when available. If unavailable, assigns a unique non-deduplicating ID rather than risking a false match.
+- `putPrepared()` performs lookup, full payload equality comparison and insertion through IndexedDB request callbacks; it does not await while a transaction is active. Equal content reuses an ID. A same-digest/different-payload collision probes a suffixed key and preserves both records.
+- Record payloads are copied for binary input. Record version, encoding, byte length and digest metadata are stored with the immutable payload.
+- Added focused E2E coverage for UTF-8 byte lengths, binary payloads, invalid input, equal-content deduplication, forced digest collisions and transaction rollback.
+- Tests use a temporary test-only IndexedDB database/store. No production object store, database version, filesystem record format, save/load behavior or runtime mutation path changed.
+
+The helpers are a first primitive, not yet a complete content repository lifecycle: there is no read/hydration API, migration, reference tracking, garbage collection or filesystem integration. Browser test results must be recorded before treating this implementation as verified.

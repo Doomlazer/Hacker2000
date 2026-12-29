@@ -304,3 +304,8 @@ Added tests/e2e/indexeddb-transactions.spec.js to verify two-store commit, expli
 ## 2026-12-29 — filesystem save ordering across instances
 
 **Status: IMPLEMENTED — UNVERIFIED pending browser regression.** Source audit identified independent per-instance save queues allowing two `FileSystem` instances with the same node ID to persist out of invocation order. Added a shared per-node-ID persistence queue used by both `save()` and `delete()`. Snapshots remain immediate; database schema, stored record shape and synchronous mutation behavior are unchanged. Added `tests/e2e/filesystem-save-ordering.spec.js` to hold the first write while a second instance queues a newer snapshot, then verify final persisted content and deletion. Scope is same JavaScript realm; cross-tab logical ordering remains deferred.
+
+
+## 2026-12-29 — isolated shared-content repository primitives
+
+**Status: IMPLEMENTED — BROWSER VERIFICATION PENDING.** Added test-isolated immutable content preparation/insertion primitives. UTF-8 and byte payloads are validated and measured before opening a transaction; SHA-256 is used when Web Crypto is available, with unique IDs and no deduplication as the safe fallback. IndexedDB insertion compares complete payloads, reuses identical records and allocates collision suffixes for different payloads sharing a digest. Added E2E tests for byte lengths, invalid inputs, deduplication, collisions and transaction rollback. No production store, schema version, filesystem serialization or save/load behavior changed.

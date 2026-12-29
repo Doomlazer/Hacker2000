@@ -87,3 +87,14 @@
 - PR #51 merged: `3e8e3210721177be12e35045b930e36381abed5e` added same-realm per-node-ID ordering for `FileSystem.save()` and `FileSystem.delete()`. Full browser regression passed in Actions run #487. This prevents stale same-realm writes from distinct instances overwriting newer snapshots.
 - Boundary: this queue does not coordinate separate tabs/workers/realms. No cross-context ordering guarantee has been added.
 - Neither PR changes DB version 2, filesystem record shape, or production content persistence. The multi-store helper remains unused by production code.
+
+
+## Shared-content repository primitive checkpoint — 2026-12-29
+
+Branch: `feature/shared-content-repository-primitives`.
+
+Implemented in `js/computer/filesystemDB.js`: `H2KContentRepository.preparePayload()` validates and prepares UTF-8 or byte payloads, computes byte length, hashes with Web Crypto SHA-256 when available, and uses unique IDs without deduplication when digest support is unavailable. `putPrepared()` resolves existing identical content by full payload comparison and safely allocates collision suffixes; all IDB requests are callback-chained without awaiting inside an active transaction.
+
+Added `tests/e2e/content-repository-primitives.spec.js` for byte lengths/input validation, deduplication, forced collisions and rollback. **Verification is pending.** The helpers are isolated and not used by production filesystem code. No schema/store/version/save-format change has been made.
+
+Next: inspect and run the focused browser tests, then full regression. Do not integrate into filesystem save/load or create the production `contents` store until these primitives and subsequent hydration/lifecycle behavior are verified.
