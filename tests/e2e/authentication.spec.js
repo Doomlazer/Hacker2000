@@ -109,7 +109,7 @@ test("local and remote file commands persist creation, contents, and deletion", 
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(0, path), localPath)).toBe(false);
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(3, path), remotePath)).toBe(false);
 
-    const unexpectedPageErrors = pageErrors.filter(message => message !== "WebGL unavailable");
+    const unexpectedPageErrors = pageErrors.filter(error => error.message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
     progress("All authentication and filesystem persistence checks passed");
 });
