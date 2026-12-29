@@ -90,3 +90,15 @@
 - **Other scope decisions recorded:** SSH chaining with hop-by-hop EXIT is an existing verified behavior; retro/vector presentation should preserve the established style; existing AUDIO streaming is the only approved external-network feature; multiplayer remains a future possibility only; DNS compromise/redirection and cryptography/decryptable documents are deferred pending separate discussion; nuclear-war actions should normally end the game and are not the intended core loop.
 - **Merge:** phase-2 design-intent corrections were merged in [PR #40](https://github.com/Doomlazer/Hacker2000/pull/40) as `916b5422c470a1cb91e530810e1e07d2017ac430`.
 - **Scope:** no runtime, gameplay, visual, network, persistence-schema or architecture changes. The next audit work remains checking player-facing status/help, startup diagnostics, command descriptions and test-coverage claims against current code and runtime evidence.
+
+
+## PR #41 — fresh-world progress label (2026-12-29)
+
+- **Status:** **AUTOMATED-VERIFIED / MERGED.**
+- **PR:** [#41 — Distinguish world creation from saved-game loading](https://github.com/Doomlazer/Hacker2000/pull/41), branch `fix/fresh-world-progress-label`.
+- **Tested head:** `659e3f9dc39c6fe08b8355a13a77b832376938fc`.
+- **Squash merge:** `0884c8e55610626188d440db92af6357d2a6a1c8`.
+- **Implementation:** `drawFSProgress()` accepts an optional label override. Fresh-world filesystem generation now displays “Creating game world”; saved-world resume continues to display “Loading game data”. Email population wording is unchanged.
+- **Regression:** the Playwright test instruments Canvas `fillText()` and asserts that fresh-world startup shows the creation label but not the loading label, then asserts that saved-world resume shows the loading label but not the creation label.
+- **Verification:** PR-triggered headed-Edge Actions [run #394](https://github.com/Doomlazer/Hacker2000/actions/runs/52606376838) passed. Post-merge main run #395 was queued at the time of this log update.
+- **Scope:** no progress totals, filesystem generation, persistence behavior, gameplay, visual design, save format or architecture changes.
