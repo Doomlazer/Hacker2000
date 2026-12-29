@@ -9,8 +9,9 @@ Welcome to the Hacker2000 project reference. Start with [GAME_BIBLE.md](GAME_BIB
 3. [Roadmap](ROADMAP.md) — confirmed work, audit findings and candidate future directions.
 4. [Architecture](ARCHITECTURE.md) — runtime structure, systems and dependencies.
 5. [Technical Reference](TECHNICAL_REFERENCE.md) — commands, data, persistence and important implementation details.
-6. [Development Log](DEVELOPMENT_LOG.md) — dated milestones and audit history.
-7. [LLM Handoff](LLM_HANDOFF.md) — how a new developer or LLM should resume work.
+6. [Development Log](DEVELOPMENT_LOG.md) — append-only dated discoveries, decisions, changes, verification and corrections.
+7. [LLM Handoff](LLM_HANDOFF.md) — concise current pickup for the next session.
+8. [Documentation and Handoff Strategy](DOCUMENTATION_STRATEGY.md) — source-of-truth hierarchy, evidence labels, provenance requirements, performance-baseline rules and handoff workflow.
 
 ## Developer testing
 
@@ -19,9 +20,11 @@ Welcome to the Hacker2000 project reference. Start with [GAME_BIBLE.md](GAME_BIB
 
 ## Documentation rules
 
-- These documents describe the checked-in source, not assumptions about intended behavior.
-- Distinguish **implemented in source** from **tested in a running browser**. Do not mark a feature verified merely because a function exists.
-- Every completed milestone must update this index if needed, the feature/roadmap status, the development log, and any affected architecture or technical reference.
-- Record the commit SHA and date for each audit or milestone.
+- These documents describe checked-in source and recorded evidence, not assumptions about intended behavior.
+- Distinguish implemented-in-source from tested-in-a-running-browser. Do not mark a feature verified merely because a function exists.
+- Keep one current pickup in LLM_HANDOFF; preserve chronology and corrections in DEVELOPMENT_LOG.
+- Keep ROADMAP limited to open work. Keep ARCHITECTURE and TECHNICAL_REFERENCE source-grounded.
+- Record exact commit identities and verification provenance. Never guess missing runner, browser, revision, timing or test details.
+- Keep performance workloads separate: fresh-world generation, saved-world reload/resume, navigation/browser launch and first-frame readiness are different measurements.
 - Preserve unresolved questions as questions. Do not silently turn guesses into requirements.
-- Update docs in the same commit as meaningful implementation changes whenever practical.
+- Update affected docs in the same change as meaningful implementation work whenever practical. Follow DOCUMENTATION_STRATEGY.md for the full workflow.
