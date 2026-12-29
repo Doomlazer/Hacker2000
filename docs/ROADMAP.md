@@ -234,9 +234,11 @@ The owner explicitly deferred human repetition of filesystem persistence tests; 
 Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal browser context. Use a private/incognito context for clean-world startup so an existing save is not disturbed. The checklist explicitly excludes manual filesystem create/write/delete retests and destructive `DELETEALL` use in the normal profile.
 
 
-### Player mail window runtime extraction (in progress)
+### Player mail window runtime extraction — VERIFIED and MERGED
 
-- [ ] Extract `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` from `computerUtils.js` into `js/computer/mailWindow.js`, preserving global names and mailbox behavior. Branch: `refactor/extract-mail-window-runtime`. Application changes are implemented but not yet regression-verified or merged; run the browser regression before merge.
+- PR [#15](https://github.com/Doomlazer/Hacker2000/pull/15) merged at `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`.
+- Actions [#52494203488](https://github.com/Doomlazer/Hacker2000/actions/runs/52494203488) passed on self-hosted `win11-arm-h2k`.
+- `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` live in `js/computer/mailWindow.js`; global names and call sites are preserved.
 
 
 ## 2026-12-29 — Verified computer runtime extractions
@@ -244,3 +246,12 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - **PR #15 — Player mail window runtime:** merged at `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`; Actions [#52494203488](https://github.com/Doomlazer/Hacker2000/actions/runs/52494203488) passed on `win11-arm-h2k`. Mail filesystem attachment, mailbox loading and window creation are in `js/computer/mailWindow.js`.
 - **PR #16 — Filesystem command handlers:** merged at `d9b4b4b919f38eeaf428a7d990aa189943b1d03e`; Actions [#52495039935](https://github.com/Doomlazer/Hacker2000/actions/runs/52495039935) passed on `win11-arm-h2k`. Shared target resolution and TOUCH/WRITE/DEL/READ/CD/LS/PWD handlers are in `js/computer/filesystemCommands.js`; regression covers navigation and invalid targets.
 - Both are AUTOMATED-VERIFIED source-ownership extractions. No intentional gameplay, terminal UI, persistence-format or filesystem-schema changes.
+
+
+### Map and network-discovery command extraction — IMPLEMENTED, UNVERIFIED
+
+- **Branch:** `refactor/extract-map-discovery-commands`, based on main `80de80e46c58c088bddb36789d0c18c96bf05b0b`.
+- Move `mapCommand()`, `scanCommand()` and `regCommand()` to `js/computer/mapCommands.js`; retain command parsing/dispatch and global handler names.
+- Add browser regression for map visibility toggles, centering/reset/zoom, deterministic scan discovery and scan-queue registration output.
+- Preserve the map renderer/input controller boundary and existing shared-global behavior. No map rendering, scan algorithm or gameplay change intended.
+- Status remains IMPLEMENTED — UNVERIFIED until the self-hosted browser regression passes.

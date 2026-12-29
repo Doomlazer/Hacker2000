@@ -250,6 +250,63 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     const missingReadTarget = await page.evaluate(path => window.__H2K_TEST__.runTerminalCommand(0, "READ " + path), missingFilePath);
     expect(missingReadTarget.output).toContain("File not found");
 
+
+    progress("Checking map display controls and network-discovery commands");
+    const mapInitial = await page.evaluate(() => ({
+        drawNodes: player.drawNodes,
+        drawCities: player.drawCities,
+        mapScale,
+        mapXOff,
+        mapYOff,
+        width: getWidth(),
+        height: getHeight()
+    }));
+    await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAP NODES"));
+    expect(await page.evaluate(() => player.drawNodes)).toBe(!mapInitial.drawNodes);
+    await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAP NODES"));
+    expect(await page.evaluate(() => player.drawNodes)).toBe(mapInitial.drawNodes);
+    await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAP CITIES"));
+    expect(await page.evaluate(() => player.drawCities)).toBe(!mapInitial.drawCities);
+    await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAP CITIES"));
+    expect(await page.evaluate(() => player.drawCities)).toBe(mapInitial.drawCities);
+    await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAP CENTER"));
+    expect(await page.evaluate(() => ({ x: mapXOff, y: mapYOff }))).toEqual({
+        x: mapInitial.width / 2,
+        y: mapInitial.height / 2
+    });
+    await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAP ZOOM 7"));
+    expect(await page.evaluate(() => mapScale)).toBe(7);
+    await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "MAP RESET"));
+    expect(await page.evaluate(() => ({ scale: mapScale, x: mapXOff, y: mapYOff }))).toEqual({
+        scale: 4,
+        x: mapInitial.width / 2,
+        y: mapInitial.height / 2
+    });
+
+    const scanTarget = await page.evaluate(() => {
+        const index = nodes.findIndex(node =>
+            node.country === player.selCountry && !node.discovered && !node.nuked
+        );
+        if (index < 0) throw new Error("No undiscovered scan target exists in the selected country.");
+        return { index, ip: nodes[index].ip_address, street: nodes[index].street };
+    });
+    const scanResult = await page.evaluate(async targetIndex => {
+        const originalRandom = Math.random;
+        Math.random = () => (targetIndex + 0.25) / nodes.length;
+        try {
+            return await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
+        } finally {
+            Math.random = originalRandom;
+        }
+    }, scanTarget.index);
+    expect(scanResult.output).toContain(scanTarget.ip);
+    expect(scanResult.output).toContain("Scan Complete");
+    const registration = await page.evaluate(() =>
+        window.__H2K_TEST__.runTerminalCommand(0, "SCAN REG")
+    );
+    expect(registration.output).toContain(scanTarget.ip);
+    expect(registration.output).toContain(scanTarget.street);
+
     const localContent = "H2K filesystem persistence verified after reload for node 0.";
     const remoteContent = "H2K filesystem persistence verified after reload for node 3.";
 
