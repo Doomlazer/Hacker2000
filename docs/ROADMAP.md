@@ -64,8 +64,9 @@ These are candidate design topics, not confirmed commitments:
 
 ## Immediate next work
 
-1. PR #10 is merged at `02c8a4e999a33659a85fc13055170516733382ed`; its tested application-code revision passed Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515).
-2. Re-audit remaining responsibility boundaries in the computer/runtime subsystem and choose one cohesive, behavior-preserving extraction based on the current source. Do not pre-commit to a design before reviewing the boundaries.
+- **PR #25 — IMPLEMENTED, UNVERIFIED:** network session and telephone handlers `sshCommand()`, `hangupCommand()` and `dialCommand()` moved to `js/computer/networkCommands.js`; classic-script loading and global command names are preserved. Playwright coverage was added for SSH setup/cached authentication, HANGUP audio and DIAL DTMF behavior.
+- **Verification pending:** Actions [#52570085295](https://github.com/Doomlazer/Hacker2000/actions/runs/52570085295) on self-hosted `win11-arm-h2k`. Do not mark complete until the run passes.
+- After merge, audit the remaining security/bruteforce responsibilities before choosing the next behavior-preserving extraction.
 
 ## Priority policy
 
