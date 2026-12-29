@@ -1,3 +1,14 @@
+## 2026-12-29 — Terminal filesystem attachment reference correction
+
+- **Branch:** `fix/attach-node-filesystem-reference`.
+- **Finding:** source audit showed `attachNode()` assigned `window.fileSystem = FileSystem[node.id]`, although the authoritative per-node instance is held by `node.fileSystem`. The existing QA terminal helper then overwrote the attachment for local and remote targets, masking the production assignment.
+- **Change:** `attachNode()` now assigns `node.fileSystem`. The QA helper no longer overwrites the reference and asserts strict identity between the terminal's attached filesystem and its active node's filesystem after both local attachment and real SSH authentication.
+- **Regression scope:** reuses the existing single fresh-world Playwright scenario and local/remote terminal commands. No additional world boot or duplicate persistence test. The assertion checks attachment identity, while existing tests continue to cover filesystem commands and reload persistence.
+- **Compatibility:** no IndexedDB schema, stored data, command semantics, SSH behavior, gameplay or visual changes intended. `node.fileSystem` remains the source of truth.
+- **Verification:** IMPLEMENTED — AWAITING PR CI at this documentation revision. Do not mark automated-verified until the full browser regression passes.
+
+---
+
 # Development Log
 
 This log records auditable milestones. Add an entry whenever a meaningful implementation, test, design or documentation milestone is reached.
