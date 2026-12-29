@@ -176,13 +176,12 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - Do not optimize first-world generation yet. Preserve correctness and profile generation versus IndexedDB write costs independently before proposing changes. Keep both full reloads and readiness checks.
  
 
-## 2026-12-28 — Intro click and empty terminal input fix
+## Intro input routing correction
 
-- Current branch: `maintenance/m1-test-harness`.
-- Mouse-click dismissal now consumes the click by returning immediately from `doMouseDown()` after clearing `player.intro`.
-- Terminal Enter ignores whitespace-only input, preventing a blank command from reaching `commandHandler()` and producing `SYNTAX ERROR: No command`. Non-empty commands are unchanged.
-- Playwright now includes a focused regression assertion for both behaviors in addition to the existing authentication, filesystem, email, world-state, and reload checks.
-- Await the owner's report of the Actions result; do not poll. Manual title-screen confirmation in the user's normal browser remains useful.
+- `doMouseDown()` and `doKeyDown()` both return immediately after clearing `player.intro`, so the click/key used to dismiss the intro is consumed rather than delivered to the active window.
+- The unrelated empty-terminal Enter guard was removed. Empty commands retain their original terminal behavior; the intro dismissal fix prevents the dismissal key from generating one in the first place.
+- Playwright now dispatches real `keydown` events for Enter and an ordinary character while the intro is active, asserting that the intro closes but terminal input/output remains unchanged. It also retains the mouse-dismissal assertion.
+- Manual title-screen confirmation in the user's normal browser remains useful.
 
 
 ## M1 current status — 2026-12-29
@@ -191,7 +190,7 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - **Latest tested HEAD:** `71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b`
 - **Latest regression:** [Actions #102](https://github.com/Doomlazer/Hacker2000/actions/runs/52459570523) passed on self-hosted runner `win11-arm-h2k`; 1 Playwright test passed in 2.1 minutes. This run includes the full background-persistence save-call audit.
 - **Automated coverage:** local/remote authentication; terminal TOUCH/WRITE/DEL; filesystem content/deletion across two real reloads; email-provider filesystem and synthetic inbox message persistence; DNS server/key persistence; player/map/nuclear-state snapshot persistence; game-clock continuity; injected FileSystem, ArrayStorage and command-dispatch save-failure reporting/recovery.
-- **Limitations:** no active nuclear event is generated; not every background save call site is independently failure-injected; partial multi-record commit recovery is not tested; synthetic email coverage does not replace testing normal email UI interactions. The intro keyboard fix exists in `js/control.js`, but the current Playwright intro assertion tests mouse dismissal, not a real keyboard event.
+- **Limitations:** no active nuclear event is generated; not every background save call site is independently failure-injected; partial multi-record commit recovery is not tested; synthetic email coverage does not replace testing normal email UI interactions. The intro keyboard fix exists in `js/control.js`; the latest Playwright revision now exercises actual Enter and ordinary-key events as well as mouse dismissal.
 - **Startup timing:** headless Playwright measured about 92.5 seconds fresh-world initialization and 9.1–9.6 seconds for resume. The owner reports about 7 seconds locally and under 10 seconds in Edge on the runner. Treat the headless measurement as environment-specific; do not optimize without an Edge-versus-Playwright comparison.
 - **Remaining human checks:** fresh-world startup, saved-world resume, ordinary email UI interactions, and title-screen dismissal using Enter and an ordinary key. The owner intends to do these against the GitHub Pages build after merge.
 - **Before release/player registration:** remove temporary QA accounts and credentials, `?testMode=1`, `window.__H2K_TEST__`, and the temporary Playwright/test scaffolding. Do not remove them before the agreed human validation.
