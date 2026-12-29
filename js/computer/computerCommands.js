@@ -295,9 +295,9 @@ Mal90 Operations Manual
 
         DNSLOOKUP [domain] - Translate domain to IP address using the configurted DNS server.
         
-        SSH - Secure Shell tunnel. SSH [IP] or SSH [USERNAME@IP]. Mal90 caches remote authintications and SSH [IP] will autouthenitcate with the first account cached for the device, eleminating the need to enter a password after the first authentication. Press Tab to auto complete the IP addresses of all cached authenitcations.
+        SSH - Secure Shell tunnel. Use SSH [IP] or SSH [USERNAME@IP]. SSH [IP] first reuses a previously authenticated account with cached credentials when available; otherwise it requests a username/password. System logs record whether authentication used a password or cached credentials. Cached credentials are not SSH keys.
 
-        MAL [COMMAND] - Mal90's terminal shell provides MAL to execute commands locally while connected over SSH. Example: MAL FULLSCREEN
+        SU [username] - Switch to another account on the current computer. Defaults to root. Root may switch without a password; other users must enter the target account's password. Filesystem permissions follow the active account.\n\n        MAL [COMMAND] - Mal90's terminal shell provides MAL to execute commands locally while connected over SSH. Example: MAL FULLSCREEN
 
         DIAL [PHONENUMBER] - Call a phone number in the simulation. A phone number is required.
 
