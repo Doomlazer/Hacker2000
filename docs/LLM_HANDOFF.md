@@ -40,10 +40,10 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 
 Continue foundation restructuring without changing established gameplay:
 
-1. Complete the automated Playwright regression for PR #5 on the self-hosted `win11-arm-h2k` runner.
-2. If green, merge the behavior-preserving shared persistence-boundary refactor.
-3. Select the next incremental coupling reduction from the architecture audit and roadmap; keep the automated suite as the normal verification path.
-4. Use human testing periodically, or when a failure/behavior cannot be adequately assessed through automation. Do not ask the owner to perform routine smoke checks.
+1. Audit the persistence and bootstrap dependencies now that IndexedDB transaction ownership is centralized.
+2. Identify the next high-value structural seam—prefer explicit subsystem APIs and reduced global/script-order coupling over cosmetic file movement.
+3. Propose and implement the next incremental, behavior-preserving slice with regression coverage.
+4. Keep architecture, roadmap, development log and this handoff synchronized so a new chat can resume from repository state.
 
 ## Development constraints
 
