@@ -699,3 +699,12 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Regression:** Actions [#52496249948](https://github.com/Doomlazer/Hacker2000/actions/runs/52496249948) passed on self-hosted `win11-arm-h2k`; Playwright browser regression passed. Coverage includes map toggles, centering/reset/zoom, deterministic scan discovery and registration output.
 - **Result:** AUTOMATED-VERIFIED and MERGED. This supersedes the prior IMPLEMENTED — UNVERIFIED entry. No intended gameplay, map algorithm, persistence-format or UI changes.
 - **Stopping point:** this is the completed work batch for the session. No further code refactor was started.
+
+
+## 2026-12-29 — Obvious runtime bug-fix batch
+
+- **Branch:** `fix/obvious-runtime-bugs`, based on main `9cf034b61d7ccd69d5b3e1f10b40039689050d29`.
+- **Implemented — UNVERIFIED:** corrected the brute-force early exit, log-cleanup length typo, SCAN discovery-property mismatch and node initialization typo. Also corrected `generateGiberish(length)` to honor its requested length.
+- **RNG compatibility:** the original gibberish generation loop remains intact; output is truncated only after the loop. The number/order of random calls per invocation therefore remains unchanged.
+- **Tests added:** regression checks for job-loop isolation, newline-preserving 100-line log retention, repeat-scan deduplication, discovery-state initialization, and exact generated-text lengths without changing RNG call counts.
+- **Verification:** pending self-hosted Actions/Playwright run. This entry must be superseded with its run URL, tested code SHA and final status after verification.
