@@ -199,6 +199,16 @@ function configureDevelopmentTestAccounts() {
     }
 }
 
+function showDevelopmentTestCredentials() {
+    if (!H2K_TEST_MODE || !cast[0]) return;
+    cast[0].setText(
+        "DEVELOPMENT QA MODE - TEMPORARY TEST ACCOUNTS\n" +
+        "Local computer: qa-local / H2K-local-2000\n" +
+        "Remote computer (node 3): qa-remote / H2K-remote-2000\n" +
+        "These accounts are temporary and will be removed before release."
+    );
+}
+
 function installDevelopmentTestBridge() {
     if (!H2K_TEST_MODE) return;
 
@@ -256,6 +266,7 @@ async function loadMap() {
             attachNode(playersWindow, nodes[0]);
             playersWindow.admins.push(0); // add player as admin to own computer
             cast.push(playersWindow);
+            showDevelopmentTestCredentials();
 
             // dns
             fsDNS(nodes[1].fileSystem, DNSServers[0], 1);
@@ -468,6 +479,7 @@ async function loadAllArrays() {
     attachNode(playersWindow, nodes[0]);
     //playersWindow.admins.push(0); // add player as admin to own computer
     cast.push(playersWindow);
+    showDevelopmentTestCredentials();
     //console.log(JSON.parse(gUsers[3]).displayLines)
     cast[0].displayLines = JSON.parse(gUsers[3]);
     cast[0].setText("Welcome back...")
