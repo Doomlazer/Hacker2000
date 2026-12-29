@@ -249,3 +249,10 @@ The extraction preserves the existing prompt flow, attempt counters and threshol
 **Verification:** **AUTOMATED-VERIFIED / MERGED.** PR [#32](https://github.com/Doomlazer/Hacker2000/pull/32), tested head `44f1e891d1864c81eb1757a5783bc69ee7ed8073`, passed the full Playwright browser regression on `win11-arm-h2k` in [Actions run #360, attempt 2](https://github.com/Doomlazer/Hacker2000/actions/runs/52585905904). The initial attempt was cancelled during job setup and ran no tests; the successful retry completed all job steps. Squash merge: `e80c2809f20907f49089c730334f9f09e6afc0c0`.
 
 The new E2E coverage exercises wrong-username and wrong-password disconnect thresholds and successful interactive authentication state updates. This extraction does not add new multi-hop SSH coverage: the owner-confirmed chained-SSH behavior remains a separate explicit regression requirement.
+
+
+### Chained SSH navigation and unwinding
+
+The existing `EXIT` command is the per-hop SSH close operation (implemented in `exitCommand()` in `computerCommands.js`). When the player is remote, it logs the disconnect for the current node, pops exactly the newest entry from `player.nodeStack`, reattaches the terminal to the preceding node, refreshes proxy text, and restores that preceding node's last authenticated account context. Repeating `EXIT` unwinds each remaining hop in turn until the player returns to the local machine. At the local machine, `EXIT` closes the terminal window. The `HANGUP` command is separate: it handles a dialed phone call and does not unwind SSH.
+
+This is an owner-confirmed compatibility invariant. Regression coverage must traverse player → intermediate → third computer, then issue `EXIT` at the third computer and verify return to the intermediate, issue `EXIT` again and verify return to the player machine, and verify local `EXIT` retains its existing terminal-close behavior. Assert stack contents, active node/terminal context, and restored authentication context at each step. Do not conflate `HANGUP` with SSH disconnection or assume active SSH session state persists across reload.
