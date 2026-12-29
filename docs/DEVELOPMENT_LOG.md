@@ -102,3 +102,12 @@
 - **Regression:** the Playwright test instruments Canvas `fillText()` and asserts that fresh-world startup shows the creation label but not the loading label, then asserts that saved-world resume shows the loading label but not the creation label.
 - **Verification:** PR-triggered headed-Edge Actions [run #394](https://github.com/Doomlazer/Hacker2000/actions/runs/52606376838) passed. Post-merge main [run #395](https://github.com/Doomlazer/Hacker2000/actions/runs/52606665772) also passed on merge commit `0884c8e55610626188d440db92af6357d2a6a1c8`; the Playwright job and all steps succeeded.
 - **Scope:** no progress totals, filesystem generation, persistence behavior, gameplay, visual design, save format or architecture changes.
+
+
+## Broader project accuracy review — command-reference pass (2026-12-29)
+
+- **Status:** **IN PROGRESS — player-facing command documentation audit.**
+- Compared the Player Reference and Technical Reference command descriptions with the dispatcher and embedded Mal90 manual.
+- **Confirmed mismatch:** the Player Reference directed players to the in-game manual for NUKE syntax, but the embedded manual does not document NUKE. The current handler also does not define a documented argument syntax. The player guide now identifies it as experimental and notes the manual omission; the technical and feature inventories record the documentation gap.
+- The source implements the nuclear simulation, but owner-established design direction is that world-ending actions should normally cause game over and are not the intended core gameplay focus. No runtime or gameplay changes were made.
+- The wider command/help audit remains open for additional mismatches and coverage gaps.
