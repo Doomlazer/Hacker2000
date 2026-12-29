@@ -15,6 +15,17 @@ This log records auditable milestones. Add an entry whenever a meaningful implem
 - **Code changes:** Documentation only; game implementation was not changed.
 - **Next milestone:** Run a browser smoke-test and save/load regression pass, then update feature statuses based on observed behavior.
 
+## 2026-12-29 — M1 background persistence failure handling
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Goal:** Ensure background saves started by terminal commands, authentication logging and log maintenance report rejected IndexedDB writes rather than creating unhandled promise rejections.
+- **Changes:** Added a shared background-persistence rejection handler with contextual console diagnostics. QA mode retains structured diagnostics for regression assertions. Routed the command dispatcher, successful brute-force authentication logging and log-maintenance saves through the handler. No retry policy, command timing change, save schema change or player-facing UI was introduced.
+- **Verification:** Added a Playwright probe that injects an IndexedDB open failure through the real terminal command dispatcher, asserts the contextual failure is captured, then verifies a subsequent awaited world save succeeds. Existing direct FileSystem and ArrayStorage failure/recovery probes remain.
+- **Runtime status:** Awaiting GitHub Actions result; no runtime pass is claimed yet.
+- **Known limitation:** The injected command-path test exercises the shared background handler. Authentication-log and log-maintenance call sites are routed through the same handler but are not separately forced to fail in this regression.
+- **Documentation updated:** Roadmap and LLM handoff.
+- **Next step:** Confirm the full browser regression run, then continue the M1 persistence/source audit and manual fresh-world/resume smoke test.
+
 ## Entry template
 
 ### YYYY-MM-DD — Milestone title
