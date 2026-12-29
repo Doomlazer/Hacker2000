@@ -11,6 +11,7 @@ function ensureAuthAccountStack() {
                     : (Number.isInteger(node?.authAccountIndex) ? node.authAccountIndex : -1);
             }
             if (Number.isInteger(node?.authAccountIndex)) return node.authAccountIndex;
+            if (Number.isInteger(node?.lastAuthAccount) && node.lastAuthAccount >= 0) return node.lastAuthAccount;
             return index === 0 ? 0 : -1;
         });
     }
@@ -41,7 +42,9 @@ function restorePreviousAuthSession() {
     const nodeID = player.nodeStack[player.nodeStack.length - 1];
     const fallback = Number.isInteger(nodes[nodeID]?.authAccountIndex)
         ? nodes[nodeID].authAccountIndex
-        : 0;
+        : (Number.isInteger(nodes[nodeID]?.lastAuthAccount) && nodes[nodeID].lastAuthAccount >= 0
+            ? nodes[nodeID].lastAuthAccount
+            : 0);
     const authStack = Array.isArray(player.authAccountStack) ? player.authAccountStack : [];
     const restored = authStack.length ? authStack[authStack.length - 1] : fallback;
     player.authAccountIndex = Number.isInteger(restored) && restored >= 0 ? restored : fallback;
