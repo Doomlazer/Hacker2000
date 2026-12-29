@@ -339,7 +339,7 @@ Mal90 Operations Manual
 
         TOUCH [path] - Create an empty file. Does not overwrite existing files.
 
-        WRITE [path] [text] - Replace the contents of an existing text file. Text may contain spaces.
+        win.setText("WRITE [path] [text] - Replace file contents. Text may contain spaces.");
 
         DEL [path] - Delete a file. DEL does not delete directories.
 
