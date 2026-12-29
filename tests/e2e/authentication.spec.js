@@ -902,6 +902,35 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(0, path), localPath)).toBe(localContent);
     expect(await page.evaluate(path => window.__H2K_TEST__.readFilesystemProbe(3, path), remotePath)).toBe(remoteContent);
 
+    progress("Verifying remote filesystem writes survive reconnects through authenticated SSH");
+    const remoteUpdatedContent = "H2K remote filesystem was modified after reload over SSH.";
+    const remoteUpdate = await page.evaluate(
+        ({ path, content }) => window.__H2K_TEST__.runTerminalCommand(
+            3,
+            "WRITE " + path + " \\"" + content + "\\""
+        ),
+        { path: remotePath, content: remoteUpdatedContent }
+    );
+    expect(remoteUpdate.output).toContain("File updated");
+
+    const remoteSshReadAfterReconnect = await page.evaluate(
+        path => window.__H2K_TEST__.readFilesystemOverSsh(3, path),
+        remotePath
+    );
+    expect(remoteSshReadAfterReconnect).toEqual({
+        nodeId: 3,
+        stack: [0, 3],
+        authenticatedAccount: 1,
+        content: remoteUpdatedContent
+    });
+
+    const remoteSshReadAfterSecondReconnect = await page.evaluate(
+        path => window.__H2K_TEST__.readFilesystemOverSsh(3, path),
+        remotePath
+    );
+    expect(remoteSshReadAfterSecondReconnect.content).toBe(remoteUpdatedContent);
+    expect(remoteSshReadAfterSecondReconnect.authenticatedAccount).toBe(1);
+
     progress("Verifying player email provider mailbox after reload");
     const emailAfterReload = await page.evaluate(() => window.__H2K_TEST__.getPlayerEmailProbe());
     expect(emailAfterReload.email).toBe(emailBefore.email);
