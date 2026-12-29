@@ -4,7 +4,7 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `38077409b48bf7cb954c3ab5910370f7e87a7cae` (PR #11 documentation update after PR #10).
+- **Current main HEAD:** `41fc40e72d0a41a8ba18feab29381866a56a0f4b` (PR #12 documentation update; latest main at handoff refresh).
 - **Latest verified full regression:** Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515), successful on self-hosted `win11-arm-h2k`; Playwright passed for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Later PR-branch commits were documentation-only.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation extraction.
 - **Current work branch:** none; PR #10 is merged. Continue from `main`.
@@ -12,6 +12,18 @@
 - **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), MERGED.
 - **Merge commit:** `02c8a4e999a33659a85fc13055170516733382ed`.
 - **Verification status:** AUTOMATED-VERIFIED for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on `win11-arm-h2k`; the Playwright job and browser regression step passed. No application-code changes followed the tested revision in PR #10.
+
+## Standing ownership and execution rule — READ FIRST
+
+This is a persistent operating rule, not a preference to reconfirm in each conversation:
+
+- **The assistant owns routine engineering delivery end to end** within the agreed project direction: inspect and plan the work, make sound technical/architectural decisions, implement, validate, maintain documentation, manage branches and PRs, and merge completed, validated engineering changes.
+- **Do not ask the owner to approve routine engineering steps or routine merges.** In particular, do not finish a validated, behavior-preserving refactor and then ask whether to merge it. That decision is part of the assistant's engineering responsibility unless an explicit hold or repository constraint says otherwise.
+- The owner is the decision-maker for gameplay and visual design. Roadmap priorities and major direction are jointly controlled. **Before making a significant gameplay, visual, scope, or project-direction change, explain the tradeoff and get the owner's input.**
+- Ask the owner only when a meaningful design choice, material scope change, unresolved product decision, or consequential tradeoff genuinely requires their judgment. Do not turn ordinary implementation choices, corrective iterations, testing, documentation, PR handling, or merges into approval checkpoints.
+- Once a work item is agreed, carry it through implementation, testing, documentation, and merge without repeatedly asking for permission at each small step.
+- Work in coherent batches. Keep the owner informed with concise reports of meaningful changes, verification evidence/limitations, and the next step. Do not make the owner supervise routine task sequencing or wait through unnecessary CI polling.
+- **Every new chat or handoff must follow this rule automatically. Do not ask the owner to repeat or restate it.** If an earlier note or PR description conflicts with this standing rule, this section is authoritative unless the owner has given a newer, explicit instruction for that specific task.
 
 ## M1 disposition
 
