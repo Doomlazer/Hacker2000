@@ -322,3 +322,11 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - Existing fresh-world scenario now asserts 10,000 nodes / 9,986 locations / 14 difference and the ordered startup phase transitions through first frame. Existing expensive boot reused.
 - Test-only instrumentation/assertions; no production behavior, gameplay, visuals, persistence schema or generated content changed.
 - **Next:** add focused startup error-boundary tests for filesystem generation/persistence, DNS filesystem save, and email population/provider persistence. The detached async transitions remain source-audited risk only; do not describe them as a confirmed runtime defect or change orchestration without test evidence.
+
+## 2026-12-29 — Fresh-world failure propagation — VERIFIED / MERGED
+
+- PR [#29](https://github.com/Doomlazer/Hacker2000/pull/29) merged as `98a962dd6fd79c294228a3f3cb5f373f352b6ed8`; full Playwright passed on tested head `a4713160713eaa295a4a47965e1a1e899ec799bc` in [Actions #346](https://github.com/Doomlazer/Hacker2000/actions/runs/52581837803).
+- Failure propagation now spans dataset loader chaining, filesystem generation/persistence, map/DNS setup, email population and provider filesystem persistence. One fresh-world startup boundary records `fresh-world-startup-failed` and logs the originating error.
+- Isolated QA probes cover five failure points and restore all patched globals.
+- Preserved startup order, batching/concurrency, random-call behavior, generated content, persistence formats and classic-script integration. No gameplay, visual, schema or external-network changes.
+- **Next:** continue the foundation audit at another concrete lifecycle/error boundary, reusing existing QA boots and avoiding speculative refactors. No gameplay or visual changes without owner input.
