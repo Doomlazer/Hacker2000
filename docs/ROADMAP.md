@@ -234,6 +234,16 @@ The owner explicitly deferred human repetition of filesystem persistence tests; 
 Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal browser context. Use a private/incognito context for clean-world startup so an existing save is not disturbed. The checklist explicitly excludes manual filesystem create/write/delete retests and destructive `DELETEALL` use in the normal profile.
 
 
-### Player mail window runtime extraction (in progress)
+### Player mail window runtime extraction — VERIFIED and MERGED
 
-- [ ] Extract `attachMailFilesystem()`, `loadMailFolders()`, `loadPlayerMailbox()` and `spawnMailWin()` from `computerUtils.js` into `js/computer/mailWindow.js`, preserving global names and mailbox behavior. Branch: `refactor/extract-mail-window-runtime`. Application changes are implemented but not yet regression-verified or merged; run the browser regression before merge.
+- PR #15 merged at `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`.
+- Actions [#52494203488](https://github.com/Doomlazer/Hacker2000/actions/runs/52494203488) passed on `win11-arm-h2k`.
+- Mail filesystem attachment, mailbox loading and window construction now live in `js/computer/mailWindow.js`; classic-script globals and call sites are preserved.
+
+
+### Filesystem command ownership extraction — IMPLEMENTED, awaiting verification
+
+- Move shared file-target resolution and the TOUCH, WRITE, DEL, READ, CD, LS and PWD handlers into `js/computer/filesystemCommands.js`.
+- Preserve command dispatch/global names, path resolution, permissions, output and persistence behavior.
+- Extend the existing Playwright fresh-world scenario with navigation and invalid-path/target cases, alongside its existing successful TOUCH/WRITE/DEL persistence checks.
+- **Branch:** `refactor/extract-filesystem-commands`. **Status:** IMPLEMENTED — UNVERIFIED until the self-hosted browser regression passes.

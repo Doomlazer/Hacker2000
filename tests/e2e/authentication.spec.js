@@ -225,6 +225,31 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
 
     const localPath = await page.evaluate(() => window.__H2K_TEST__.getFilesystemProbePath(0));
     const remotePath = await page.evaluate(() => window.__H2K_TEST__.getFilesystemProbePath(3));
+    const missingFilePath = localPath.replace(/QA-PERSISTENCE-TEST\.txt$/, "missing.txt");
+    const missingParentPath = localPath.replace(/QA-PERSISTENCE-TEST\.txt$/, "missing-parent\\probe.txt");
+
+    progress("Checking filesystem navigation commands and their error paths");
+    const pwdAtRoot = await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "PWD"));
+    expect(pwdAtRoot.output).toContain("C:");
+    const changeToUsers = await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "CD Users"));
+    expect(changeToUsers.output).toContain("Users");
+    const usersDirectory = await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "PWD"));
+    expect(usersDirectory.output).toContain("Users");
+    const usersListing = await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "LS"));
+    expect(usersListing.output).toContain("root");
+    const changeToRoot = await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "CD .."));
+    expect(changeToRoot.output).toContain("C:");
+    const rootListing = await page.evaluate(() => window.__H2K_TEST__.runTerminalCommand(0, "LS System\\bin"));
+    expect(rootListing.output).toContain("read");
+    const missingTouchParent = await page.evaluate(path => window.__H2K_TEST__.runTerminalCommand(0, "TOUCH " + path), missingParentPath);
+    expect(missingTouchParent.output).toContain("Directory not found.");
+    const missingWriteTarget = await page.evaluate(path => window.__H2K_TEST__.runTerminalCommand(0, "WRITE " + path + " probe"), missingFilePath);
+    expect(missingWriteTarget.output).toContain("File not found. Use TOUCH first.");
+    const missingDeleteTarget = await page.evaluate(path => window.__H2K_TEST__.runTerminalCommand(0, "DEL " + path), missingFilePath);
+    expect(missingDeleteTarget.output).toContain("File not found.");
+    const missingReadTarget = await page.evaluate(path => window.__H2K_TEST__.runTerminalCommand(0, "READ " + path), missingFilePath);
+    expect(missingReadTarget.output).toContain("File not found");
+
     const localContent = "H2K filesystem persistence verified after reload for node 0.";
     const remoteContent = "H2K filesystem persistence verified after reload for node 3.";
 
