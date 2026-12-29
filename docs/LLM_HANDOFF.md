@@ -1,5 +1,13 @@
 ## Current M1 persistence status — 2026-12-29
 
+### Background save rejection handling — implementation awaiting CI
+- Added `handleBackgroundPersistence()` in `js/main.js`. It catches rejected background save promises and logs a contextual `[Hacker2000]` error; QA mode also retains structured diagnostics.
+- Routed `commandHandler()` world-state saves, brute-force authentication-log saves and `doCleanLogs()` filesystem saves through the helper.
+- Playwright injects an ArrayStorage open failure while invoking the actual `help` command through `commandHandler()`, checks the captured diagnostic and verifies a later awaited world save succeeds.
+- Existing direct FileSystem/ArrayStorage failure probes remain in place. Separate injected-failure execution of the brute-force and log-maintenance paths is not yet covered.
+- No schema, retry policy, command semantics or visible save UI changes.
+- Do not claim this iteration passes until the owner reports the Actions run result.
+
 - **Branch:** `maintenance/m1-test-harness`
 - **Base commit before this iteration:** `d7955013fc17aff492eb59e884e7beead2c7d620`.
 - **Latest passing automated run:** [Actions #48](https://github.com/Doomlazer/Hacker2000/actions/runs/52450385569), tested code commit `57d26e7f0e2584e60599ec659cc528d86305a0a8`, passed on self-hosted runner `win11-arm-h2k`.
