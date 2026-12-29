@@ -119,3 +119,12 @@
 - Game Bible, Feature Inventory and Technical Reference now distinguish active AUDIO streaming from the dormant browser prototype. Reactivating the browser would expand external-network behavior and requires explicit owner authorization.
 - `SETParam` is an experimental property setter, absent from the in-game manual, with source comments indicating it needs improvement. The Technical Reference now labels it experimental rather than implying a stable supported parameter list.
 - No runtime or gameplay changes were made.
+
+## Broader project accuracy review — SCAN and SU command semantics (2026-12-29)
+
+- **Status:** **DOCUMENTATION CORRECTION IMPLEMENTED; PR AUTOMATED TEST PENDING.**
+- **Source evidence:** `scanCommand()` samples 100 entries from the existing `nodes` array, marks eligible undiscovered/non-nuked nodes in `player.selCountry` as discovered, and appends their IPs to `player.lastScanIP`. It does not create SSH/network connections.
+- **Source evidence:** `SCAN REG` loops through queued IPs and calls `regCommand()` for each match. Each call replaces the terminal text, so the final visible output is the last matching record rather than a list of all records.
+- **Source evidence:** `suCommand()` only mutates `win.admins`, an array owned by the current terminal window. No account or filesystem permission code reads this array; this is not privilege escalation.
+- **Corrections:** embedded HELP text, Player Reference, Technical Reference and Feature Inventory now state the actual behavior and experimental status. DIAL documentation now makes its required number explicit.
+- **Scope:** no command implementation, authentication, permission, network or gameplay behavior was changed. PR #42 browser regression validation is pending.
