@@ -29,7 +29,7 @@ These are observations of the current source, not a complete description of the 
 
 ## Safety and simulation boundary
 
-The README states that simulated computers are created locally and that in-game SSH and DIAL do not connect to real computers or place real calls. The AUDIO feature is an exception: it streams audio from real URLs, including external services and user-provided URLs. Preserve this distinction in all future documentation and UI messaging.
+The README states that simulated computers are created locally and that in-game SSH and DIAL do not connect to real computers or place real calls. The AUDIO feature is the active external-network exception: it streams audio from real URLs, including the default Archive.org playlist and player-supplied URLs. The dormant browser prototype contains XMLHttpRequest support for HTTP(S) resources, but its script includes are commented out and it is not integrated into active startup. Do not reactivate it or add other external connectivity without explicit owner authorization. Preserve this distinction in all future documentation and UI messaging.
 
 ## Current state snapshot
 
