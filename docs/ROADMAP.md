@@ -10,7 +10,7 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 
 - [ ] Run the current game in supported browsers and record a reproducible smoke-test checklist.
 - [ ] Verify fresh-world initialization from a clean IndexedDB database.
-- [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map, DNS, game clock and nuclear state. The full automated M1 regression passed in Actions #102 on `win11-arm-h2k`: local/remote filesystem mutations, email-provider mailbox persistence, DNS server/key persistence, player/map/nuclear-state snapshots, game-clock continuity, two real reloads, and injected filesystem/global-save failure reporting and recovery. The test does not create an active nuclear event, independently inject failures into every save call site, test partial multi-record commits, or exercise the complete email UI send/receive flow. Some transient player window-reference arrays remain a source-level verification gap, not a confirmed runtime failure. Manual fresh-world/resume coverage remains.
+- [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map, DNS, game clock and nuclear state. The M1 persistence regression passed at commit 71c0e25 in Actions #102 on win11-arm-h2k (the later keyboard-only intro-test revision is not yet verified): local/remote filesystem mutations, email-provider mailbox persistence, DNS server/key persistence, player/map/nuclear-state snapshots, game-clock continuity, two real reloads, and injected filesystem/global-save failure reporting and recovery. The test does not create an active nuclear event, independently inject failures into every save call site, test partial multi-record commits, or exercise the complete email UI send/receive flow. Some transient player window-reference arrays remain a source-level verification gap, not a confirmed runtime failure. Manual fresh-world/resume coverage remains.
 - [ ] Reproduce and document persistence failures; define backup/reset behavior before changing the storage schema.
 - [ ] Verify the main interaction loop: terminal input, focus, dragging, scrolling, map interaction and window closing.
 - [ ] Verify core network loop: SCAN → SCAN REG → SSH → authentication → filesystem commands → EXIT. A Playwright QA-authentication test has been scaffolded; it still needs a real browser run.
@@ -67,12 +67,12 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 
 ## Temporary development tasks
 
-- [x] Run the full Playwright persistence/authentication regression in GitHub Actions; Actions #102 passed on `win11-arm-h2k`. Normal-browser manual smoke testing remains.
+- [x] VERIFIED at tested commit 71c0e25: full Playwright persistence/authentication regression passed in Actions #102 on win11-arm-h2k. This pass predates the final keyboard-only intro-test revisions; those revisions are pending a new run. Normal-browser manual smoke testing remains.
 - [x] Expand automated coverage to filesystem mutations, email persistence, DNS/world state, game clock, save-failure recovery and reload/resume.
 - [ ] Remove all temporary QA accounts, credentials, test-mode hooks, test tooling and related documentation before release / player-registration implementation.
 
 
-- [x] Consume the keyboard input used to dismiss the intro. Playwright dispatches actual Enter and ordinary-key keyboard events and verifies neither reaches the terminal. Mouse-dismissal behavior is unchanged. Manual fresh-start confirmation remains pending.
+- [ ] IMPLEMENTED — UNVERIFIED: Consume the keyboard input used to dismiss the intro. Playwright now dispatches actual Enter and ordinary-key keyboard events and asserts neither reaches the terminal; the revised test still needs a successful Actions run. Mouse-dismissal behavior is unchanged. Manual fresh-start confirmation also remains pending.
 
 
 - [x] Add QA-only startup timing instrumentation to distinguish browser navigation/assets, fresh-world filesystem generation and writes, email population, and saved-world filesystem restoration. Analyze the next reported Actions run before considering performance changes.
