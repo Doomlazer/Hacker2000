@@ -41,9 +41,9 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 
 Continue foundation restructuring without changing established gameplay:
 
-1. Audit the persistence and bootstrap dependencies now that IndexedDB transaction ownership is centralized.
-2. Identify the next high-value structural seam—prefer explicit subsystem APIs and reduced global/script-order coupling over cosmetic file movement.
-3. Propose and implement the next incremental, behavior-preserving slice with regression coverage.
+1. Complete the automated Playwright regression for PR #7 on `win11-arm-h2k`.
+2. If green, merge the behavior-preserving world-persistence extraction.
+3. Inspect the remaining startup/world-generation responsibilities in `main.js` and select the next cohesive extraction.
 4. Keep architecture, roadmap, development log and this handoff synchronized so a new chat can resume from repository state.
 
 ## Development constraints
