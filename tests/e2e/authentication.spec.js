@@ -62,6 +62,48 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     await waitForGameReady("Initial startup");
     await reportStartupDiagnostics("initial startup");
 
+    progress("Checking generated computer, account, DNS, and email-host invariants");
+    const computerGeneration = await page.evaluate(
+        () => window.__H2K_TEST__.getComputerGenerationProbe()
+    );
+    expect(computerGeneration.locationCount).toBeGreaterThan(0);
+    expect(computerGeneration.accountDataErrorCount).toBe(0);
+    expect(computerGeneration.sampleNodes).toHaveLength(4);
+    for (const node of computerGeneration.sampleNodes) {
+        expect(node.idMatches).toBe(true);
+        expect(node.hasIpAddress).toBe(true);
+        expect(node.hasRootAccount).toBe(true);
+        expect(node.hasUserAccount).toBe(true);
+        expect(node.hasFilesystem).toBe(true);
+        expect(node.hasSystemFolder).toBe(true);
+        expect(node.hasRootUsersFolder).toBe(true);
+        expect(node.hasHomeFolder).toBe(true);
+        expect(node.missingCommands).toEqual([]);
+    }
+    expect(computerGeneration.providerMappings.length).toBeGreaterThan(0);
+    for (const provider of computerGeneration.providerMappings) {
+        expect(provider.nodeIsEmailServer).toBe(true);
+        expect(provider.dnsMatches).toBe(true);
+        expect(provider.filesystemLoaded).toBe(true);
+        expect(provider.emailRootExists).toBe(true);
+    }
+    for (const dns of computerGeneration.dnsFileSystems) {
+        expect(dns.hasDnsFolder).toBe(true);
+        expect(dns.hasDnsCommand).toBe(true);
+        expect(dns.dnsEntriesMatch).toBe(true);
+    }
+    for (const mailbox of computerGeneration.mailboxSamples) {
+        expect(mailbox.providerNodeId).toBeGreaterThan(0);
+        expect(mailbox.hasAccountFolder).toBe(true);
+        expect(mailbox.hasInboxFolder).toBe(true);
+        expect(mailbox.hasSentFolder).toBe(true);
+        expect(mailbox.passwordMatches).toBe(true);
+    }
+    expect(computerGeneration.specialNode.hasSpecialAccount).toBe(true);
+    expect(computerGeneration.specialNode.hasSourceFolder).toBe(true);
+    expect(computerGeneration.specialNode.hasNukeCommand).toBe(true);
+
+
     progress("Checking that intro dismissal consumes keyboard input");
     const introInputProbe = await page.evaluate(() => {
         const terminal = cast[0];

@@ -19,6 +19,7 @@ index.html
        ├─ users.js / audio.js
        ├─ computer/
        │    ├─ computerCommands.js
+       │    ├─ computerGeneration.js
        │    ├─ computerUtils.js
        │    ├─ filesystemDB.js
        │    ├─ phoneGenerator.js
@@ -55,7 +56,8 @@ The source relies heavily on shared global variables and functions. Script order
 | Rendering | `js/draw.js`, `js/animate.js`, `js/util.js` | Canvas drawing, windows, text, map and visual effects |
 | Input and interaction | `js/control.js` | Mouse, keyboard, wheel, window focus, terminal and UI actions |
 | User/player model | `js/users.js` | Player state, account/session data, settings and mini-game state |
-| Virtual computers | `js/computer/computerUtils.js` | Generate filesystems/accounts, attach nodes, create windows, populate email |
+| Computer generation | `js/computer/computerGeneration.js` | Generate virtual-computer filesystems, accounts, DNS files, special Mal90 content and email-provider mailboxes |
+| Computer runtime behavior | `js/computer/computerUtils.js` | Attach nodes and manage interactive windows, mail UI, brute-force behavior and other live computer interactions |
 | Filesystem and persistence | `js/computer/filesystemDB.js` | Virtual file/folder model, access rules, IndexedDB filesystem storage |
 | Command shell | `js/computer/computerCommands.js` | Command parsing, command availability, command implementations |
 | Email and phone content | `js/computer/emailGenerator.js`, `phoneGenerator.js`, `logging.js` | Procedural content and event logs |
@@ -72,6 +74,12 @@ The fresh-world path is orchestrated by `js/world/worldInitialization.js`, loade
 Temporary development-only account setup and the `window.__H2K_TEST__` bridge live in `js/testing/developmentTestHarness.js`. The QA harness is loaded before world initialization because fresh-world generation invokes its setup hooks. It remains intentionally present until the separately agreed pre-release/player-registration cleanup gate.
 
 The startup sequence remains: `init()` chooses saved-world restore or fresh-world dataset loading; fresh-world generation prepares nodes and accounts; filesystems are generated/persisted in batches; map and DNS setup runs; email servers are populated if absent; then the existing frame loop begins. All modules remain classic scripts and continue to share the legacy global namespace.
+
+## Computer generation boundary
+
+Procedural virtual-computer content is owned by `js/computer/computerGeneration.js`: `generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()` and `populateEmailServers()`. The functions retain their existing global names and use the shared classic-script namespace for world data, the filesystem model, phone/email generators and game time. `js/world/worldInitialization.js` remains the orchestration owner and calls these functions in the existing sequence.
+
+The module is loaded after `filesystemDB.js`, `phoneGenerator.js` and `emailGenerator.js`, and before command/runtime utilities and world initialization. This is a responsibility extraction only: generation algorithms, random-number call order, filesystem contents/formats, email generation, persistence and gameplay are not intentionally changed. Interactive window factories and live mail/brute-force behavior remain in `computerUtils.js`.
 
 ## Rendering model
 

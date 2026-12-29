@@ -28,7 +28,7 @@ The owner has redirected post-M1 work toward major foundation restructuring and 
 - [x] **World persistence orchestration extraction — VERIFIED and merged (PR #7).** Save/load snapshots, brute-force checkpoints and background-save diagnostics moved from `main.js` to `js/persistence/worldPersistence.js`; classic-script integration and public function names are preserved. Actions [#256](https://github.com/Doomlazer/Hacker2000/actions/runs/52486223570) passed on `win11-arm-h2k`.
 - [x] **Shared IndexedDB transaction boundary — VERIFIED and merged (PR #5).** `H2KIndexedDB` owns database opening, existing-store setup, transaction completion/error/abort handling and connection closure for both `ArrayStorage` and `FileSystem`. Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) passed on `win11-arm-h2k`. The v2 database schema and stored record formats are unchanged.
 
-**Current batch — VERIFIED and MERGED (PR #8):** startup/world initialization and development QA harness have been extracted from `main.js`. Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) passed on `win11-arm-h2k`; PR #8 merged at `${mergeSha}`.
+**Current batch — AUTOMATED-VERIFIED, PR OPEN:** the virtual-computer generation boundary is being extracted from `js/computer/computerUtils.js` into `js/computer/computerGeneration.js` on branch `refactor/extract-computer-generation`. The six generation functions retain their global names and current algorithms. The existing Playwright scenario now checks generated account/node metadata, standard filesystem layout and commands, provider/DNS host mapping, DNS filesystems, mailbox folder/password consistency and the special Mal90 computer. No additional fresh-world boot was added. Full Actions verification passed in [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) on self-hosted `win11-arm-h2k`; the Playwright job and browser regression step succeeded for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. PR #10 remains open and must not be merged without owner approval.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -64,10 +64,9 @@ These are candidate design topics, not confirmed commitments:
 
 ## Immediate next work
 
-1. Begin the next cohesive architecture batch: separate virtual-computer content generation from UI/window and gameplay orchestration currently combined in `js/computer/computerUtils.js`.
-2. Move `generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()`, and `populateEmailServers()` together into `js/computer/computerGeneration.js`, after verifying dependencies and script order.
-3. Add structural generation-invariant checks to the existing Playwright scenario. Preserve generation order, random-number consumption, global names, filesystem formats, IndexedDB schema and gameplay.
-4. Run the full regression once at the coherent batch boundary on `win11-arm-h2k`; do not spend Actions runs on minor intermediate edits.
+1. PR #10's computer-generation extraction is AUTOMATED-VERIFIED by Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) on `win11-arm-h2k`; the tested application-code revision is `5cf667d9824fe7a037171da00a32f7adda020c98`.
+2. PR #10 remains open. Await explicit owner approval before merging.
+3. After the PR disposition, inspect remaining responsibility boundaries in the computer/runtime subsystem and choose one cohesive, behavior-preserving extraction based on the resulting source. Do not pre-commit to a design before reviewing the boundaries.
 
 ## Priority policy
 

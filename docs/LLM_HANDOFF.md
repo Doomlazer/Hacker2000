@@ -4,11 +4,16 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `51e47fb808a13199483667505175f8b7fe2c2ec7` (PR #8 — world initialization and development QA harness extraction).
-- **Latest verified full regression:** Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578), successful on self-hosted `win11-arm-h2k`; the Playwright browser regression step passed for the PR code revision.
+- **Current main HEAD:** `35252caf099ca9cfa34c162c366647817fc7da59` (PR #9 documentation update after PR #8; PR #10 remains unmerged).
+- **Latest verified full regression:** Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578), successful on self-hosted `win11-arm-h2k`; the Playwright browser regression passed for PR #8's application-code revision.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary (Actions #250 passed); PR #7 world persistence orchestration extraction (Actions #256 passed); PR #8 world initialization and development QA harness extraction (Actions #262 passed).
-- **Current work:** no implementation PR is awaiting merge. The next planned batch is to extract the cohesive virtual-computer generation cluster from `js/computer/computerUtils.js` into `js/computer/computerGeneration.js`, preserving classic-script globals, generation order and random-number consumption.
-- **PR #8:** [Separate world initialization and development QA harness](https://github.com/Doomlazer/Hacker2000/pull/8) — CLOSED / MERGED at `51e47fb808a13199483667505175f8b7fe2c2ec7`. Its tested application-code revision was `e2d9a9ce6d6d73cb4120309051818056392f7093`; subsequent branch commits were documentation-only. Actions #262 passed.
+- **Current work branch:** `refactor/extract-computer-generation`.
+- **Current implementation revision:** `5cf667d9824fe7a037171da00a32f7adda020c98` (application code; subsequent commits are documentation-only).
+- **Current work:** extract six procedural computer-generation functions into `js/computer/computerGeneration.js`; keep `computerUtils.js` focused on interactive/runtime behavior. Extend the existing Playwright scenario with generated-world invariants.
+- **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), OPEN.
+- **Branch tip:** `14844b6267e465e6d020edbb72f38a17081ee469` before this verification-status documentation update.
+- **Verification status:** AUTOMATED-VERIFIED for the application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on `win11-arm-h2k`; the Playwright job and browser regression step passed. Later commits in the PR branch were documentation-only. PR #10 remains OPEN and unmerged pending owner approval.
+
 
 ## M1 disposition
 
@@ -35,11 +40,11 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 
 ## Next recommended work
 
-1. Start the next substantial architecture batch: move the six virtual-computer generation functions (`generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()`, and `populateEmailServers()`) from `computerUtils.js` into `js/computer/computerGeneration.js`.
-2. Before editing, inspect the current merged source, all references to those functions, script ordering in `index.html`, the QA bridge, and the existing Playwright scenario.
-3. Preserve generation order, random-number consumption, global function names, filesystem formats, IndexedDB schema and gameplay behavior. Add inexpensive structural generation-invariant assertions to the existing browser regression rather than booting a second fresh world.
-4. Implement the extraction, focused local checks and documentation as one coherent batch; run full Actions once at the batch boundary and report the URL without polling.
-5. Keep architecture, roadmap, development log and this handoff synchronized with verified repository state.
+1. PR #10's computer-generation extraction is AUTOMATED-VERIFIED by Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) on `win11-arm-h2k`; the tested application-code revision is `5cf667d9824fe7a037171da00a32f7adda020c98`.
+2. The batch moves `generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()`, and `populateEmailServers()` into `js/computer/computerGeneration.js`; `computerUtils.js` retains window factories and interactive computer behavior.
+3. The existing browser scenario checks generated location/account metadata plus representative filesystem, command, DNS, provider-host, mailbox and special Mal90 invariants without another fresh-world boot.
+4. PR #10 remains OPEN and unmerged; await explicit owner approval before merging.
+5. After the owner decides on PR #10, re-audit the remaining computer/runtime boundary before choosing the next cohesive extraction.
 
 ## Development constraints
 
