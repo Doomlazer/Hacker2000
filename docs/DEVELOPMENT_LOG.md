@@ -221,3 +221,11 @@
 - `init()` catches world-check, saved-world resume, fresh-world cleanup and fresh-world initialization errors. It records structured startup events only in test mode and writes the error to `console.error`; failing branches return without scheduling `frame()`, so the player receives a blank/inert canvas rather than an actionable explanation.
 - Existing E2E coverage verifies selected failure diagnostics (`world-check-failed` and fresh-world cleanup failure) and several world-initialization rejection boundaries. It does not assert a player-visible failure/recovery state.
 - A minimal failure display with phase, safe error summary and retry/reload guidance could improve recoverability without deleting saves. This is a player-visible startup UI decision; it is recorded in ROADMAP.md and is not implemented pending owner direction.
+
+
+## Broader accuracy audit — SSH help and one-shot key installation (2026-12-29)
+
+- **Status:** **IMPLEMENTED / AUTOMATED-VERIFIED.**
+- Corrected the in-game SSH manual and Player Reference: an unqualified `SSH [IP]` tries a public key for the local account's username first, then uses the separate cached-account fallback; `SSH USER@IP` checks the key only for that exact account. Logs distinguish `publickey`, `password`, and `cached credentials`.
+- Updated `SSH-COPY-ID USER@IP` to behave as a one-shot remote utility: it authenticates with the target account's password, installs the public key, logs the connection/authentication, and automatically disconnects back to the source computer.
+- E2E coverage verifies the in-game manual's SSH description in Actions [run #469](https://github.com/Doomlazer/Hacker2000/actions/runs/52620363073), and verifies the one-shot return-to-source behavior plus the key-install/login workflow in [run #471](https://github.com/Doomlazer/Hacker2000/actions/runs/52620833396).
