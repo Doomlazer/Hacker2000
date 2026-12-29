@@ -86,11 +86,26 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
     page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
 
+    await page.addInitScript(() => {
+        window.__H2K_PROGRESS_LABELS__ = [];
+        const originalFillText = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+            if (typeof text === "string" &&
+                /^(Loading game data|Creating game world|Populating email data):/.test(text)) {
+                window.__H2K_PROGRESS_LABELS__.push(text);
+            }
+            return originalFillText.call(this, text, ...args);
+        };
+    });
+
     progress("Opening game in QA mode");
     const initialNavigationStartedAt = Date.now();
     await page.goto("/?testMode=1");
     progress(`Initial navigation completed in ${((Date.now() - initialNavigationStartedAt) / 1000).toFixed(1)}s`);
     await waitForGameReady("Initial startup");
+    const freshWorldProgressLabels = await page.evaluate(() => window.__H2K_PROGRESS_LABELS__ || []);
+    expect(freshWorldProgressLabels.some(label => label.startsWith("Creating game world:"))).toBe(true);
+    expect(freshWorldProgressLabels.some(label => label.startsWith("Loading game data:"))).toBe(false);
     await reportStartupDiagnostics("initial startup");
 
     progress("Checking generated computer, account, DNS, and email-host invariants");
@@ -989,6 +1004,9 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     await page.reload();
     progress(`First reload navigation completed in ${((Date.now() - firstReloadStartedAt) / 1000).toFixed(1)}s`);
     await waitForGameReady("First reload");
+    const savedWorldProgressLabels = await page.evaluate(() => window.__H2K_PROGRESS_LABELS__ || []);
+    expect(savedWorldProgressLabels.some(label => label.startsWith("Loading game data:"))).toBe(true);
+    expect(savedWorldProgressLabels.some(label => label.startsWith("Creating game world:"))).toBe(false);
     await reportStartupDiagnostics("first reload");
     await assertFilesystemRestorePerformance("First reload");
 
