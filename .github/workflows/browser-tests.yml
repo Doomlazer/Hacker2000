@@ -34,28 +34,6 @@ jobs:
       - name: Install Chromium
         shell: cmd
         run: npx playwright install chromium
-      # These startup-only runs use a fresh Playwright browser context each time.
-      # Continue on diagnostic failures (for example, headed mode unavailable in a
-      # non-interactive runner); the regular regression suite still runs afterward.
-      - name: Diagnose fresh-world startup — bundled Chromium headless
-        shell: cmd
-        continue-on-error: true
-        env:
-          H2K_HEADLESS: "1"
-        run: npx playwright test --grep "startup performance diagnostic"
-      - name: Diagnose fresh-world startup — bundled Chromium headed
-        shell: cmd
-        continue-on-error: true
-        env:
-          H2K_HEADLESS: "0"
-        run: npx playwright test --grep "startup performance diagnostic"
-      - name: Diagnose fresh-world startup — installed Microsoft Edge
-        shell: cmd
-        continue-on-error: true
-        env:
-          H2K_HEADLESS: "1"
-          H2K_BROWSER_CHANNEL: msedge
-        run: npx playwright test --grep "startup performance diagnostic"
       - name: Run browser regression tests
         shell: cmd
         run: npm run test:e2e
