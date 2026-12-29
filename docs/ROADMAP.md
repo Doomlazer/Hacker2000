@@ -96,3 +96,10 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - Preserve synchronous snapshot capture at FileSystem.save() invocation and immediately enqueue on the existing same-realm per-node queue. Perform async hashing/preparation only inside that queue, then atomically commit contents plus the reference snapshot.
 - Keep one production ordering authority; the isolated batch helper's queue remains test-surface-only. DELETEALL must close admission and drain every filesystem queue plus the existing brute-force checkpoint before database deletion.
 - Next gate: isolated injectable coordinator with browser tests for ordering, snapshot immutability, atomic failure/quota rollback, shared-content divergence, delete isolation and DELETEALL races. Production schema/store migration remains a separate later gate.
+
+
+### Content-aware save coordinator primitive
+
+- **IMPLEMENTED — UNVERIFIED (PR #56):** isolated H2KContentSaveCoordinator; synchronous root capture, same-node ordering, async preparation inside the queue, unqueued atomic transaction call, close-and-drain admission semantics.
+- Added browser tests for snapshot isolation/order and reset/drain races. Full regression pending.
+- Still not wired to FileSystem or DELETEALL; no DB_VERSION or schema change.

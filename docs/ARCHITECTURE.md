@@ -437,3 +437,10 @@ No production `contents` store, DB_VERSION change, filesystem serializer, `FileS
 - Existing legacy save/load behavior remains unchanged until the separately reviewed schema/migration step.
 
 **Next implementation boundary:** build the coordinator as an isolated, injectable primitive and test queue capture, preparation ordering, atomic commit and drain/reset behavior in a temporary database. Only after those tests pass should it be wired into production FileSystem methods and paired with a separately gated schema/migration PR.
+
+
+## Isolated content-aware save coordinator — implementation pending verification
+
+**Status: IMPLEMENTED — UNVERIFIED in PR #56.** Added `H2KContentSaveCoordinator` as an isolated primitive. It synchronously clones the root at save invocation, queues by node ID, performs asynchronous snapshot preparation only inside the queue, and calls the unqueued atomic content/filesystem transaction body. `closeAndDrain()` closes admission synchronously, waits for queued/in-flight work, prevents preparation that finishes after closure from committing, and waits for transactions already admitted. The existing `commitPreparedBatch()` wrapper retains its isolated queue; production-style coordinator uses `commitPreparedBatchUnqueued()` so there is one ordering authority.
+
+E2E coverage added for same-node order, mutation-after-invocation snapshot isolation, reset during preparation, and drain waiting for an admitted commit. Full browser regression pending. This is not wired into FileSystem.save/delete or DELETEALL. No production schema/store or filesystem persistence behavior changed.
