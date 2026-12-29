@@ -169,7 +169,7 @@
 
 - **AUTOMATED-VERIFIED:** owner indicated scale 5 is the intended reset value, matching fresh-world startup. `MAP RESET` now restores scale 5 rather than 4; command output and in-game help are updated accordingly. Verified in Actions run #415.
 - Updated the existing map-control E2E expectation from 4 to 5. This is a focused visual-state correction; it does not change map centering, marker visibility, population threshold or persistence.
-- Included in draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45); run #415 passed the updated map-control regression.
+- Included in PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45), squash-merged as `2d1183f73701e8fc060a8800dd38103ae5ba9786`; run #415 passed the updated map-control regression.
 
 
 ## 2026-12-29 — SCAN behavior modernization (owner-authorized)
@@ -178,7 +178,7 @@
 - `SCAN REG` now aggregates all queued registration records into one terminal result rather than repeatedly overwriting the output. Missing location records are reported as unavailable.
 - Updated the in-game manual, Player Reference and Technical Reference. Reworked the existing E2E coverage to isolate two targets and assert service output, multi-record registration, and repeat-scan behavior without stubbing randomness.
 - This is fictional-world simulation only; it does not perform network requests or establish SSH connections.
-- Included in draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45); verified by Actions run #415 and the later full-suite run #462.
+- Included in PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45), squash-merged as `2d1183f73701e8fc060a8800dd38103ae5ba9786`; verified by Actions runs #415 and #462.
 
 
 ## 2026-12-29 — SCAN and MAP RESET verification
@@ -203,3 +203,13 @@
 - This is deliberately a lightweight game simulation: `h2k-sim-rsa` tokens/fingerprints model key identity but do not implement RSA cryptography or a real SSH protocol. Private/public artifacts persist through the existing virtual filesystem/IndexedDB path; no save schema change or external network connection was added.
 - Added E2E coverage for key generation, password-authenticated key installation, subsequent explicit-user public-key login, authentication-method logging, owner-only private-key permissions, legacy-save command migration, and key authentication after reload. The full workflow passed in [Actions run #462](https://github.com/Doomlazer/Hacker2000/actions/runs/52618071717). A follow-up ensures keys only authenticate the requested remote username (without an explicit username, the local account name is used as the SSH default); final full-suite verification passed in [Actions run #466](https://github.com/Doomlazer/Hacker2000/actions/runs/52619294411). Run #465 was a test-harness scoping error, corrected before #466.
 - No save schema change, real cryptography, or external network connection was added.
+
+
+## PR #45 — owner-authorized SCAN, SU and SSH-auth modernization (2026-12-29)
+
+- **Status:** **SQUASH-MERGED / AUTOMATED-VERIFIED.**
+- **PR:** [#45 — Modernize SCAN, SU and simulated SSH authentication](https://github.com/Doomlazer/Hacker2000/pull/45).
+- **Merge commit:** `2d1183f73701e8fc060a8800dd38103ae5ba9786`.
+- **Scope:** MAP RESET now restores zoom 5; SCAN uses deterministic country-scoped discovery batches and aggregated SCAN REG; SU switches the effective session account with Unix-like root/non-root authentication; SSH session identity is tracked per hop; simulated key generation, authorized-key installation, explicit-user public-key authentication and method-specific logs are implemented.
+- **Verification:** MAP RESET/SCAN passed in Actions #415; SU/session and the SSH key workflow passed in #462; final exact-username public-key matching and full browser suite passed in #466. Post-merge main verification is running as Actions #467.
+- **Limitations:** SSH key identities are a lightweight in-game simulation, not RSA or a real SSH protocol. No real networking or save-schema change was introduced.
