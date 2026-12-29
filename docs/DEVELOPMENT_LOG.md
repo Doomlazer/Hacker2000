@@ -164,3 +164,9 @@
 - **Changes:** MAP RESET help/manual and confirmation now say it re-centers the map and sets zoom scale to 4; documentation clarifies it does not reset visibility/population settings. Embedded HELP now directs players to `LS C:\\System\\bin` rather than the nonexistent `BIN` command.
 - **Verification:** PR push Actions [run #407](https://github.com/Doomlazer/Hacker2000/actions/runs/52609453831) passed on source commit `5f65948b813806575ed9af66c87031bed55e347c`. Post-merge main [run #408](https://github.com/Doomlazer/Hacker2000/actions/runs/52609669737) passed on merge commit `ea1aa2ad317cc7de2440e953e8f5a445becd60c6`.
 - **Scope:** help/confirmation wording and documentation only; map scale and visibility behavior were not changed.
+
+## 2026-12-29 — MAP RESET default zoom alignment (owner-approved)
+
+- **IMPLEMENTED — pending browser verification:** owner indicated scale 5 is the intended reset value, matching fresh-world startup. `MAP RESET` now restores scale 5 rather than 4; command output and in-game help are updated accordingly.
+- Updated the existing map-control E2E expectation from 4 to 5. This is a focused visual-state correction; it does not change map centering, marker visibility, population threshold or persistence.
+- Work is on branch `feature/unix-scan-su-ssh-keys` and is not merged yet. Verification is pending.
