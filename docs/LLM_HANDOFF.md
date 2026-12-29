@@ -4,12 +4,12 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Latest main HEAD:** `b552214ea481ac5433b8af56789993c8b4a0b9d7` (PR #26 merge plus audit documentation).
+- **Latest main HEAD:** `64bd311d8de2b5c67fe41a29cc18220c218dc8d7` (architecture audit correction).
 - **Latest verified application revision:** PR #26 head `4dba4c5457097616b767a75dbaf366b2ce2f3520`.
 - **Verification:** **AUTOMATED-VERIFIED.** Full Playwright regression passed in Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687) against the final PR head; the Playwright job and all steps succeeded.
 - **Latest merged code batch:** PR [#26 — Extract brute-force subsystem](https://github.com/Doomlazer/Hacker2000/pull/26). The module owns `brutecCommand()`, `spawnBruteWin()` and `doBrute()`; existing global interfaces and collaborator ownership are retained.
 - **Previous merged code batch:** PR #25 — SSH/HANGUP/DIAL extraction, verified in Actions #321.
-- **Current worktree:** no active PR batch. The current source-audit candidate is `js/computer/computerGeneration.js`; no extraction has begun. Do not change gameplay, visuals, persistence schema or external connectivity without the appropriate design discussion.
+- **Current worktree:** no active PR batch. `js/computer/computerGeneration.js` was already extracted in PR #10 and is AUTOMATED-VERIFIED / MERGED; the previous handoff's suggestion that it awaited extraction was incorrect. Next source-audit candidate: map the actual startup orchestration in `js/world/worldInitialization.js`, including dataset loading, node preparation, filesystem batches/persistence, DNS setup and email population. Preserve sequence, random-call behavior, the 9,986-location / 10,000-node distinction, and existing IndexedDB formats. Do not change gameplay, visuals, persistence schema or external connectivity without the appropriate design discussion.
 
 ## Standing ownership and execution rule — READ FIRST
 
@@ -97,7 +97,7 @@ PR #26 is merged and AUTOMATED-VERIFIED. The final PR head passed the full Playw
 
 ## Next recommended work
 
-PR #26 is verified and merged. A source-only audit of `js/computer/computerGeneration.js` found coupled filesystem, account/identity, DNS, authored special-node and email-server generation responsibilities. Next: map call sites and initialization order, then design deterministic characterization tests before proposing a safe extraction. Preserve random-call order, persisted output and authored content; no gameplay change is intended.
+PR #26 is verified and merged. The computer-generation functions are already grouped in `js/computer/computerGeneration.js` and were verified in PR #10. The earlier note suggesting a further extraction was needed was incorrect. Next: audit `worldInitialization.js` as the orchestration boundary and identify concrete test gaps before considering a behavior-preserving change.
 
 ## Development constraints
 
