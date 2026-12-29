@@ -708,3 +708,16 @@ Historical entries remain chronological, but when a later investigation corrects
 - **RNG compatibility:** the original gibberish generation loop remains intact; output is truncated only after the loop. The number/order of random calls per invocation therefore remains unchanged.
 - **Tests added:** regression checks for job-loop isolation, newline-preserving 100-line log retention, repeat-scan deduplication, discovery-state initialization, and exact generated-text lengths without changing RNG call counts.
 - **Verification:** pending self-hosted Actions/Playwright run. This entry must be superseded with its run URL, tested code SHA and final status after verification.
+
+
+## 2026-12-29 — PR #23 merged: audited runtime bug fixes
+
+- **PR:** [#23 — Fix audited runtime bugs](https://github.com/Doomlazer/Hacker2000/pull/23), merged using squash.
+- **Branch:** `fix/obvious-runtime-bugs`.
+- **Tested application revision:** `396ecfb117d828cacc4dd3bfbd021532d7843862`.
+- **Merge commit / main HEAD at merge:** `8499cbdb52dbfd02dcc8d715a368a1b61eb5ae0b`.
+- **Verification:** Actions [#52498980921](https://github.com/Doomlazer/Hacker2000/actions/runs/52498980921), run #305, completed successfully. The self-hosted browser regression workflow's Playwright job and every reported step passed.
+- **Fixes:** skip nuked brute-force jobs rather than aborting the job loop; repair log cleanup length handling and preserve newline-delimited output; consistently initialize/read the `discovered` property on every node, including nodes without location records; honor requested `generateGiberish(length)` output size.
+- **Compatibility:** gibberish generation retains the existing random-call sequence. No intended gameplay, UI, persistence-schema or world-generation behavior change.
+- **Regression coverage:** brute-job isolation, 150-to-100-line log cleanup, repeated SCAN deduplication, all-node discovery initialization, and generated output lengths/RNG call counts.
+- **Status:** AUTOMATED-VERIFIED and MERGED. This supersedes the preceding IMPLEMENTED — UNVERIFIED entry for this batch.

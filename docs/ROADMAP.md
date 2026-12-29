@@ -264,3 +264,15 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 - **Compatibility detail:** gibberish generation retains the existing loop and random-number consumption, then truncates to the requested length. This avoids shifting subsequent world-generation randomness while fixing oversized generated file contents.
 - **Regression coverage added:** multiple brute jobs with a nuked first target; 150-line log cleanup retaining the final 100 newline-delimited lines; repeat SCAN avoiding rediscovery/requeue; consistent fresh-world discovery state; requested gibberish lengths with unchanged RNG call counts.
 - **Verification:** pending self-hosted Playwright regression. Do not mark these changes verified until the workflow passes.
+
+
+## Latest verified batch — PR #23 runtime bug fixes (2026-12-29)
+
+- **PR:** [#23 — Fix audited runtime bugs](https://github.com/Doomlazer/Hacker2000/pull/23), merged to `main`.
+- **Merge commit / main HEAD at merge:** `8499cbdb52dbfd02dcc8d715a368a1b61eb5ae0b`.
+- **Tested application revision:** `396ecfb117d828cacc4dd3bfbd021532d7843862`.
+- **Verification:** Actions [#52498980921](https://github.com/Doomlazer/Hacker2000/actions/runs/52498980921) completed successfully; the Playwright browser regression job and all steps passed. Workflow run #305.
+- **Fixes:** brute-force processing now skips a nuked target without blocking later jobs; log trimming retains the latest 100 newline-delimited entries; SCAN and fresh-world initialization consistently use `discovered`, including nodes without location records; `generateGiberish(length)` honors requested output length while preserving its random-call sequence.
+- **Regression coverage:** job isolation, 150-to-100-line log cleanup, repeat-scan deduplication, all-node discovery initialization, generated lengths and RNG call counts.
+- **Status:** AUTOMATED-VERIFIED and MERGED. No intended gameplay, UI, persistence-schema or RNG-sequence change.
+- This entry supersedes earlier statements that PR #23 was pending verification.
