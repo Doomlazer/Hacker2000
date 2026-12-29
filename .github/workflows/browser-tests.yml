@@ -36,4 +36,6 @@ jobs:
         run: npx playwright install chromium
       - name: Run browser regression tests
         shell: cmd
+        env:
+          H2K_BROWSER_CHANNEL: msedge
         run: npm run test:e2e
