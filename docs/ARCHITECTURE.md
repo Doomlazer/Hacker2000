@@ -10,7 +10,10 @@ index.html
   ├─ global rendering/context setup
   └─ classic script loading
        ├─ GameTimer / GLRenderer / IndexedDB storage
-       ├─ main.js (global state, init, frame loop, world setup)
+       ├─ main.js (global state, init entry point, frame loop)
+       ├─ persistence/worldPersistence.js (world/player save and restore orchestration)
+       ├─ testing/developmentTestHarness.js (temporary QA accounts and test bridge)
+       ├─ world/worldInitialization.js (data loading, fresh-world generation, map/FS/email setup)
        ├─ util.js / draw.js / control.js / animate.js
        ├─ cards.js / mineSweeper.js / nukes.js
        ├─ users.js / audio.js
@@ -44,7 +47,9 @@ The source relies heavily on shared global variables and functions. Script order
 
 | System | Main files | Responsibility |
 |---|---|---|
-| Bootstrap and world state | `js/main.js` | Global runtime state, initialization, data loading, world generation and animation frame |
+| Runtime entry and frame loop | `js/main.js` | Global runtime state, event-listener setup, saved/fresh-world startup decision, and animation frame |
+| World initialization | `js/world/worldInitialization.js` | Dataset loading, node/world preparation, filesystem generation, map/DNS setup, email population and startup diagnostics |
+| Development QA harness | `js/testing/developmentTestHarness.js` | Temporary QA account setup, credentials display and browser regression bridge; test-only, pending pre-release removal |
 | World persistence orchestration | `js/persistence/worldPersistence.js` | World/player snapshot save and restore, brute-force checkpoint persistence, background-save diagnostics |
 | IndexedDB and filesystem storage | `js/computer/filesystemDB.js` | Shared IndexedDB transaction boundary (`H2KIndexedDB`), array-storage facade and per-node filesystem model/persistence |
 | Rendering | `js/draw.js`, `js/animate.js`, `js/util.js` | Canvas drawing, windows, text, map and visual effects |
@@ -59,6 +64,14 @@ The source relies heavily on shared global variables and functions. Script order
 | Nuclear simulation | `js/nukes.js` | Nuclear data, launch/progress/retaliation and map effects |
 | WebGL experiment | `js/GLRenderer.js` | WebGL renderer; not active in current frame path |
 | Browser experiment | `js/browser/` | Canvas HTML browser prototype; not loaded by current entry point |
+
+## World initialization lifecycle
+
+The fresh-world path is orchestrated by `js/world/worldInitialization.js`, loaded as a classic script after the runtime, computer, persistence and QA helper scripts. It owns the existing global entry functions `loadPasswords()`, `loadCities()`, `loadNodes()`, `loadMap()`, `createAllFS()` and `createAllEmails()`. Their existing sequencing and shared-global contracts are preserved; this is a responsibility extraction, not a new world-generation algorithm.
+
+Temporary development-only account setup and the `window.__H2K_TEST__` bridge live in `js/testing/developmentTestHarness.js`. The QA harness is loaded before world initialization because fresh-world generation invokes its setup hooks. It remains intentionally present until the separately agreed pre-release/player-registration cleanup gate.
+
+The startup sequence remains: `init()` chooses saved-world restore or fresh-world dataset loading; fresh-world generation prepares nodes and accounts; filesystems are generated/persisted in batches; map and DNS setup runs; email servers are populated if absent; then the existing frame loop begins. All modules remain classic scripts and continue to share the legacy global namespace.
 
 ## Rendering model
 
@@ -115,7 +128,7 @@ Files in `js/browser/` implement a DOM parsing/layout/rendering experiment. Thei
 ## Architectural risks
 
 - Shared global namespace and script-order coupling make refactoring risky.
-- The persistence boundary has begun to be centralized, and world persistence orchestration has been separated from `main.js`; broader global-state and script-order coupling remain.
+- The persistence boundary has begun to be centralized; world persistence orchestration and world initialization have been separated from `main.js`. Broader global-state and script-order coupling remain. These extractions preserve the classic-script/global model rather than solving all coupling at once.
 - Large generated datasets and per-node filesystems may affect startup time, memory and IndexedDB quota.
 - Save/load stores serialized mutable state; schema changes need explicit migration planning.
 - Playwright browser regression tooling now exists under `tests/` and is run by `.github/workflows/browser-tests.yml`; it is QA-only and gated by temporary test mode. There is still no production build/bundling pipeline.

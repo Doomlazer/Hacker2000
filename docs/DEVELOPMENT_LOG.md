@@ -605,3 +605,25 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Compatibility:** preserved the existing `ArrayStorage.openDatabase()` and `FileSystem.openDatabase()` injection points for automated failure tests. Database name/version (`VirtualFileSystemDB`, v2), object stores, record keys and stored value formats are unchanged. No gameplay/UI/command changes intended.
 - **Status:** IMPLEMENTED — AWAITING AUTOMATED VERIFICATION. Do not mark this refactor verified until the Playwright regression passes on `win11-arm-h2k`.
 - **Owner direction:** routine human smoke tests are optional periodic QA, not a development gate. Continue future-proofing through incremental, automated-tested restructuring.
+
+
+## 2026-12-29 — Extract world initialization and development QA harness
+
+- **Branch:** `refactor/separate-world-initialization`
+- **Base:** `main` at merged PR #7 commit `cebb2c66cfe20b1b31012a768f22f763516303ec`.
+- **Implementation code HEAD:** `e2d9a9ce6d6d73cb4120309051818056392f7093` (documentation commits follow this code revision).
+- **Scope:** one cohesive startup-boundary refactor. Moved fresh-world dataset loading, node preparation, map/DNS setup, filesystem generation and email population into `js/world/worldInitialization.js`. Moved temporary QA account setup, credentials display and the `window.__H2K_TEST__` browser bridge into `js/testing/developmentTestHarness.js`. `main.js` now retains runtime globals, the saved/fresh-world startup entry point and frame loop; its source shrank from 949 to 178 lines.
+- **Integration:** both files are loaded as classic scripts after their runtime dependencies; QA harness loads before world initialization. Existing global function names, startup sequence, IndexedDB schema/records, game behavior and test bridge API are intended to remain unchanged.
+- **Review performed:** extraction boundaries and resulting script order were source-inspected. The world-initialization and QA functions are present in their new modules and no longer declared in `main.js`.
+- **Status:** IMPLEMENTED and AUTOMATED-VERIFIED. Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) completed successfully on `win11-arm-h2k`; the Playwright browser regression step passed for the PR code revision. Later branch commits changed documentation only.
+- **PR:** [#8 — Separate world initialization and development QA harness](https://github.com/Doomlazer/Hacker2000/pull/8), OPEN pending owner merge approval. Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) completed successfully for the PR code revision; subsequent branch commits changed documentation only.
+- **Deferred:** no ES-module migration, gameplay redesign, persistence schema change, QA harness removal or startup-performance optimization is part of this batch.
+
+
+## 2026-12-29 — Next-batch architecture research
+
+- **Research only; no code changes:** mapped the current `computerUtils.js` function groups and their dependencies against `worldInitialization.js`, `computerCommands.js`, and the existing Playwright suite.
+- **Candidate boundary:** virtual-computer generation currently lives alongside window factories and live gameplay operations. The generation cluster is `generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()`, and `populateEmailServers()`. Startup orchestration calls these through `worldInitialization.js`; email generation uses `EmailGenerator`, while filesystem generation uses the `FileSystem` domain model. Window factories and gameplay operations (mail/brute/audio/proxy windows, brute-force execution, log cleanup, window priority) should remain separate.
+- **Proposed next batch:** move the cohesive virtual-computer generation cluster into `js/computer/computerGeneration.js`, keep existing global function names and classic-script loading, and update script order only as required. Avoid splitting it into multiple micro-modules until a stronger boundary is demonstrated.
+- **Test coverage:** the regular `npm run test:e2e` suite runs the large authentication/persistence scenario; the startup performance diagnostic is explicitly excluded by the package script. The main regression covers first boot, reload restoration, filesystem and email persistence, DNS/world state, authentication, and storage failure/atomicity probes. Add focused assertions for generated computer filesystem/account/email-host invariants within the existing browser test rather than adding another expensive fresh-world boot.
+- **Constraints:** no generation algorithm changes, random-number sequence changes, world data changes, persistence schema changes, or gameplay/UI behavior changes. First finish PR #8 approval/merge, then use this dependency map to scope the next batch.

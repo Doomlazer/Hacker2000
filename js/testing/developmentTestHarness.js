@@ -1,0 +1,518 @@
+// Development-only QA accounts and browser test bridge.
+// This file is loaded as a classic script; it intentionally uses the game's globals.
+
+function configureDevelopmentTestAccounts() {
+    for (const accountConfig of Object.values(H2K_TEST_ACCOUNTS)) {
+        const node = nodes[accountConfig.nodeId];
+        if (!node || !node.accounts || !node.accounts[1]) {
+            throw new Error(`Cannot configure QA account on node ${accountConfig.nodeId}`);
+        }
+        node.accounts[1].user = accountConfig.username;
+        node.accounts[1].pwd = accountConfig.password;
+        node.accounts[1].admin = true;
+    }
+}
+
+function hasDevelopmentTestAccounts() {
+    return Object.values(H2K_TEST_ACCOUNTS).every(accountConfig => {
+        const account = nodes[accountConfig.nodeId]?.accounts?.[1];
+        return account &&
+            account.user === accountConfig.username &&
+            account.pwd === accountConfig.password;
+    });
+}
+
+function showDevelopmentTestCredentials() {
+    if (!H2K_TEST_MODE || !cast[0]) return;
+    if (!hasDevelopmentTestAccounts()) {
+        cast[0].setText("QA TEST MODE NOT INITIALIZED\nStart a fresh world with ?testMode=1 in a clean browser profile.");
+        return;
+    }
+    cast[0].setText(
+        "DEVELOPMENT QA MODE - TEMPORARY TEST ACCOUNTS\n" +
+        "Local: qa-local / H2K-local-2000 @ " + nodes[0].ip_address + "\n" +
+        "Remote: qa-remote / H2K-remote-2000 @ " + nodes[3].ip_address + "\n" +
+        "These accounts are temporary and will be removed before release."
+    );
+}
+
+function installDevelopmentTestBridge() {
+    if (!H2K_TEST_MODE || !hasDevelopmentTestAccounts()) {
+        if (H2K_TEST_MODE) console.warn("[Hacker2000 QA] Test mode requires a world initialized with ?testMode=1.");
+        return;
+    }
+
+    window.__H2K_TEST__ = {
+        credentials: structuredClone(H2K_TEST_ACCOUNTS),
+        isReady: () => H2K_GAME_READY && !!cast[0] && !!nodes[3]?.accounts?.[1],
+        saveWorld: async () => await saveAllArrays(),
+        async createBruteResumeProbe() {
+            const node = nodes[3];
+            const account = node?.accounts?.[1];
+            if (!node || !account) throw new Error("QA brute-resume target is unavailable.");
+            if (player.bruteWindow.some(win => win.qaResumeProbe)) {
+                throw new Error("QA brute-resume probe already exists.");
+            }
+
+            spawnBruteWin(cast[0], ["brute", account.user + "@" + node.ip_address],
+                node.ip_address, account.user, node);
+            const win = player.bruteWindow[player.bruteWindow.length - 1];
+            if (!win) throw new Error("Could not create the QA brute-resume job.");
+
+            win.qaResumeProbe = true;
+            win.qaResumePaused = true;
+            win.tryAuthPwd = Math.min(137, passwords.length - 1);
+            win.loops = 4;
+            win.cracked = false;
+            await persistBruteJobs(true);
+            return {
+                nodeId: node.id,
+                ip: win.ip,
+                username: win.user,
+                accountIndex: win.authAccountIndex,
+                tryAuthPwd: win.tryAuthPwd,
+                loops: win.loops
+            };
+        },
+        async checkpointBruteResumeProbe() {
+            await persistBruteJobs(true);
+            const savedJobs = await ArrayStorage.load("bruteJobs");
+            const savedProbe = Array.isArray(savedJobs)
+                ? savedJobs.find(entry => entry.qaResumeProbe)
+                : null;
+            if (!savedProbe) throw new Error("Could not read the saved QA brute-force checkpoint.");
+            return {
+                tryAuthPwd: savedProbe.tryAuthPwd,
+                loops: savedProbe.loops
+            };
+        },
+        verifyBruteResumeProbe(expected) {
+            const win = player.bruteWindow.find(entry => entry.qaResumeProbe);
+            if (!win) throw new Error("The saved QA brute-force job was not restored.");
+            const restoredAsAniRect = win instanceof aniRect &&
+                typeof win.setText === "function" &&
+                cast.includes(win);
+            if (!restoredAsAniRect) {
+                throw new Error("The QA brute-force window was not rehydrated into the live window list.");
+            }
+
+            const restoredProgress = {
+                tryAuthPwd: win.tryAuthPwd,
+                loops: win.loops
+            };
+            if (!expected ||
+                restoredProgress.tryAuthPwd !== expected.tryAuthPwd ||
+                restoredProgress.loops !== expected.loops) {
+                throw new Error("Brute-force search resumed at the wrong checkpoint: " +
+                    JSON.stringify({ expected, restored: restoredProgress }));
+            }
+
+            // Exercise a prototype method and one real simulation step only
+            // after proving that the saved password index and loop count match.
+            win.setText("QA brute-force window restored", false);
+            win.qaResumePaused = false;
+            const before = { tryAuthPwd: win.tryAuthPwd, loops: win.loops };
+            doBrute();
+            const progressed = win.tryAuthPwd !== before.tryAuthPwd || win.loops !== before.loops;
+            if (!progressed && !win.cracked) {
+                throw new Error("The restored brute-force job did not continue its password search.");
+            }
+            return {
+                restoredAsAniRect,
+                attachedToCast: cast.includes(win),
+                restoredProgress,
+                before,
+                after: { tryAuthPwd: win.tryAuthPwd, loops: win.loops },
+                progressed
+            };
+        },
+        async verifyCommandSaveFailureHandling() {
+            const expectedMessage = "H2K injected command-save failure";
+            const originalOpenDatabase = ArrayStorage.openDatabase;
+            const previousCount = H2K_PERSISTENCE_DIAGNOSTICS.length;
+            ArrayStorage.openDatabase = async () => {
+                throw new Error(expectedMessage);
+            };
+
+            try {
+                // Exercise the real terminal dispatcher and its background save call.
+                const terminal = cast[0];
+                terminal.inputStr = "help";
+                await commandHandler(terminal);
+            } finally {
+                ArrayStorage.openDatabase = originalOpenDatabase;
+            }
+
+            const diagnostic = H2K_PERSISTENCE_DIAGNOSTICS
+                .slice(previousCount)
+                .find(entry => entry.context === "World state command save");
+            if (!diagnostic || diagnostic.message !== expectedMessage) {
+                throw new Error("Command-triggered save failure was not captured by the background handler.");
+            }
+
+            await saveAllArrays();
+            return { reported: true, message: diagnostic.message, recovered: true };
+        },
+        async runTerminalCommand(nodeId, commandText) {
+            const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
+                .find(account => account.nodeId === nodeId);
+            const node = nodes[nodeId];
+            const win = cast[0];
+            if (!accountConfig || !node?.fileSystem || !win) {
+                throw new Error("QA terminal target is not ready for node " + nodeId);
+            }
+
+            // Enter through the real SSH and username/password command path.
+            win.inputStr = "ssh " + node.ip_address;
+            await commandHandler(win);
+            if (player.askedForName) {
+                win.inputStr = accountConfig.username;
+                await commandHandler(win);
+            }
+            if (player.askedForPwd) {
+                win.inputStr = accountConfig.password;
+                await commandHandler(win);
+            }
+
+            if (player.askedForName || player.askedForPwd ||
+                player.nodeStack[player.nodeStack.length - 1] !== nodeId) {
+                throw new Error("QA authentication failed for node " + nodeId);
+            }
+
+            const previousLineCount = win.displayLines.length;
+            win.inputStr = commandText;
+            await commandHandler(win);
+            await node.fileSystem._savePromise;
+            const output = win.displayLines.slice(previousLineCount).join("\n");
+
+            while (player.nodeStack.length > 1) {
+                win.inputStr = "exit";
+                await commandHandler(win);
+            }
+            return { nodeId, commandText, output };
+        },
+        getFilesystemProbePath(nodeId) {
+            const node = nodes[nodeId];
+            const usersFolder = node?.fileSystem?.root?.folders?.Users;
+            const ownedFolder = usersFolder && Object.values(usersFolder.folders)
+                .find(folder => folder.owner === 1);
+            if (!ownedFolder || !ownedFolder.folders.Documents) {
+                throw new Error("Could not locate the QA account Documents directory on node " + nodeId);
+            }
+            return "C:\\Users\\" + ownedFolder.name + "\\Documents\\QA-PERSISTENCE-TEST.txt";
+        },
+        readFilesystemProbe(nodeId, path) {
+            const node = nodes[nodeId];
+            if (!node?.fileSystem) throw new Error("Filesystem for node " + nodeId + " is not ready.");
+            return node.fileSystem.readFile(path, 0);
+        },
+        filesystemProbeExists(nodeId, path) {
+            const fs = nodes[nodeId]?.fileSystem;
+            if (!fs) return false;
+            const parts = fs.parsePath(fs.resolvePath(path));
+            if (!Array.isArray(parts) || !parts.length) return false;
+            const filename = parts.pop();
+            let folder = fs.root;
+            for (const part of parts) {
+                folder = folder?.folders?.[part];
+                if (!folder) return false;
+            }
+            return !!folder.files[filename];
+        },
+        getGameClockProbe() {
+            const [datePart, timePart] = gameTimer.formatted().split(" ");
+            const [year, month, day] = datePart.split("-").map(Number);
+            const [hours, minutes, seconds] = timePart.split(":").map(Number);
+            return {
+                formatted: gameTimer.formatted(),
+                gameTimeMs: new Date(year, month - 1, day, hours, minutes, seconds).getTime(),
+                wallTimeMs: Date.now()
+            };
+        },
+        async verifyArraySaveFailureRecovery() {
+            const expectedMessage = "H2K injected array-storage open failure";
+            const originalOpenDatabase = ArrayStorage.openDatabase;
+            let observedMessage = null;
+            ArrayStorage.openDatabase = async () => {
+                throw new Error(expectedMessage);
+            };
+
+            try {
+                await saveAllArrays();
+            } catch (error) {
+                observedMessage = error.message;
+            } finally {
+                ArrayStorage.openDatabase = originalOpenDatabase;
+            }
+
+            if (observedMessage !== expectedMessage) {
+                throw new Error("Global array save did not report the injected failure.");
+            }
+
+            await saveAllArrays();
+            return {
+                rejected: true,
+                errorMessage: observedMessage,
+                recovered: true
+            };
+        },
+        async verifyArraySaveBatchAtomicity() {
+            const keyA = "H2K_ATOMICITY_PROBE_A";
+            const keyB = "H2K_ATOMICITY_PROBE_B";
+            const beforeA = "before-A";
+            const beforeB = "before-B";
+            await ArrayStorage.saveMany([[keyA, beforeA], [keyB, beforeB]]);
+
+            const originalOpenDatabase = ArrayStorage.openDatabase;
+            let putCount = 0;
+            let rejected = false;
+            let errorMessage = null;
+
+            ArrayStorage.openDatabase = async () => {
+                const db = await originalOpenDatabase();
+                return new Proxy(db, {
+                    get(target, property) {
+                        if (property === "transaction") {
+                            return (...args) => {
+                                const transaction = target.transaction(...args);
+                                return new Proxy(transaction, {
+                                    get(txTarget, txProperty) {
+                                        if (txProperty === "objectStore") {
+                                            return name => {
+                                                const store = txTarget.objectStore(name);
+                                                return new Proxy(store, {
+                                                    get(storeTarget, storeProperty) {
+                                                        if (storeProperty === "put") {
+                                                            return (...putArgs) => {
+                                                                const request = storeTarget.put(...putArgs);
+                                                                putCount++;
+                                                                if (putCount === 2) txTarget.abort();
+                                                                return request;
+                                                            };
+                                                        }
+                                                        const value = Reflect.get(storeTarget, storeProperty, storeTarget);
+                                                        return typeof value === "function" ? value.bind(storeTarget) : value;
+                                                    }
+                                                });
+                                            };
+                                        }
+                                        const value = Reflect.get(txTarget, txProperty, txTarget);
+                                        return typeof value === "function" ? value.bind(txTarget) : value;
+                                    },
+                                    set(txTarget, txProperty, value) {
+                                        txTarget[txProperty] = value;
+                                        return true;
+                                    }
+                                });
+                            };
+                        }
+                        const value = Reflect.get(target, property, target);
+                        return typeof value === "function" ? value.bind(target) : value;
+                    }
+                });
+            };
+
+            try {
+                await ArrayStorage.saveMany([[keyA, "after-A"], [keyB, "after-B"]]);
+            } catch (error) {
+                rejected = true;
+                errorMessage = error.message;
+            } finally {
+                ArrayStorage.openDatabase = originalOpenDatabase;
+            }
+
+            const afterA = await ArrayStorage.load(keyA);
+            const afterB = await ArrayStorage.load(keyB);
+            await Promise.all([ArrayStorage.delete(keyA), ArrayStorage.delete(keyB)]);
+
+            const unchanged = afterA === beforeA && afterB === beforeB;
+            if (!rejected || putCount !== 2 || !unchanged) {
+                throw new Error("Aborted array batch did not preserve the previous complete snapshot.");
+            }
+
+            return { rejected, errorMessage, putCount, unchanged };
+        },
+        setDnsServersForPersistenceProbe(servers) {
+            if (!Array.isArray(servers) || servers.length === 0) {
+                throw new Error("DNS persistence probe requires a non-empty server list.");
+            }
+            DNSServers = [...servers];
+            return [...DNSServers];
+        },
+        getWorldStatePersistenceProbe() {
+            return {
+                player: {
+                    name: player.name,
+                    uName: player.uName,
+                    cash: player.cash,
+                    crypto: player.crypto,
+                    cMoney: player.cMoney,
+                    compromisedComputers: [...(player.compromisedComputers || [])],
+                    selCountry: player.selCountry,
+                    drawCities: player.drawCities,
+                    drawNodes: player.drawNodes,
+                    drawNodeStack: player.drawNodeStack,
+                    connectTo: player.connectTo
+                },
+                map: {
+                    featureCount: Array.isArray(map) ? map.length : null,
+                    firstFeatureId: map[0]?.id ?? null,
+                    firstFeatureGeometryType: map[0]?.geometry?.type ?? null
+                },
+                dnsServers: [...DNSServers],
+                dnsKeys: structuredClone(DNSKeys),
+                nukes: (nukes || []).map(nuke => ({
+                    launchTime: nuke.launchTime,
+                    city0: nuke.city0?.country || nuke.city0?.name || null,
+                    city1: nuke.city1?.country || nuke.city1?.name || null,
+                    gotResponse: nuke.gotResponse,
+                    responseThreshold: nuke.responseThreshold
+                }))
+            };
+        },
+        getMailWindowProbe() {
+            const win = player.mailWindow;
+            return {
+                open: !!win && win !== 0,
+                authMode: win && win !== 0 ? !!win.authMode : null,
+                host: win && win !== 0 ? win.host : null,
+                user: win && win !== 0 ? win.user : null,
+                inboxCount: win && win !== 0 ? win.inbox.length : 0,
+                sentCount: win && win !== 0 ? win.sent.length : 0,
+                filesystemAttached: !!(win && win !== 0 && win.fs)
+            };
+        },
+        getPlayerEmailProbe() {
+            const email = locations[0]?.email;
+            if (!email) throw new Error("Player email address is not initialized.");
+            const [username, domain] = email.split("@");
+            const providerIndex = emailProviders.indexOf(domain);
+            if (providerIndex < 0) throw new Error("Player email provider was not found.");
+            const nodeId = (providerIndex + 1) * 256;
+            const fs = nodes[nodeId]?.fileSystem;
+            if (!fs) throw new Error("Player email provider filesystem is not loaded.");
+
+            const basePath = "C:\\Email\\" + username;
+            const inbox = fs.getFolder(basePath + "\\Inbox");
+            const sent = fs.getFolder(basePath + "\\Sent");
+            if (!inbox || !sent) throw new Error("Player email mailbox folders are missing.");
+
+            const inboxFiles = Object.keys(inbox.files || {}).sort();
+            const sentFiles = Object.keys(sent.files || {}).sort();
+            const firstInboxFile = inboxFiles.find(name => name !== "H2K-PERSISTENCE-TEST.eml");
+            return {
+                email,
+                username,
+                nodeId,
+                basePath,
+                password: fs.readFile(basePath + "\\Acct\\pswd.txt", 0),
+                expectedPassword: nodes[0].accounts[1].pwd,
+                inboxFiles,
+                sentFiles,
+                firstInboxContent: firstInboxFile ? fs.readFile(basePath + "\\Inbox\\" + firstInboxFile, 0) : null,
+                firstSentContent: sentFiles.length ? fs.readFile(basePath + "\\Sent\\" + sentFiles[0], 0) : null
+            };
+        },
+        async createEmailPersistenceProbe(content) {
+            const email = this.getPlayerEmailProbe();
+            const fs = nodes[email.nodeId].fileSystem;
+            const path = email.basePath + "\\Inbox\\H2K-PERSISTENCE-TEST.eml";
+            if (fs.getFolder(email.basePath + "\\Inbox").files["H2K-PERSISTENCE-TEST.eml"]) {
+                throw new Error("Email persistence probe already exists.");
+            }
+            const created = fs.createFile(path, 0, 0, content, 0);
+            if (!created) throw new Error("Could not create email persistence probe.");
+            await fs.save();
+            return { nodeId: email.nodeId, path, created };
+        },
+        readEmailPersistenceProbe(path) {
+            const email = this.getPlayerEmailProbe();
+            return nodes[email.nodeId].fileSystem.readFile(path, 0);
+        },
+        async deleteEmailPersistenceProbe(path) {
+            const email = this.getPlayerEmailProbe();
+            const fs = nodes[email.nodeId].fileSystem;
+            const deleted = fs.deleteFile(path, 0);
+            if (!deleted) throw new Error("Could not delete email persistence probe.");
+            await fs.save();
+            return deleted;
+        },
+        async verifyFilesystemSaveFailureRecovery(nodeId = 0) {
+            const fs = nodes[nodeId]?.fileSystem;
+            if (!fs) throw new Error("Filesystem for save-failure test is not loaded.");
+
+            const expectedMessage = "H2K injected IndexedDB open failure";
+            const originalOpenDatabase = FileSystem.openDatabase;
+            let observedMessage = null;
+            FileSystem.openDatabase = async () => {
+                throw new Error(expectedMessage);
+            };
+
+            try {
+                await fs.save();
+            } catch (error) {
+                observedMessage = error.message;
+            } finally {
+                FileSystem.openDatabase = originalOpenDatabase;
+            }
+
+            if (observedMessage !== expectedMessage) {
+                throw new Error("Filesystem save did not report the injected failure.");
+            }
+
+            const originalConsoleError = console.error;
+            console.error = (...args) => {
+                if (args[0] === "Previous filesystem save failed:") return;
+                originalConsoleError.apply(console, args);
+            };
+
+            let recovered = false;
+            try {
+                await fs.save();
+                recovered = true;
+            } finally {
+                console.error = originalConsoleError;
+            }
+
+            return { rejected: true, errorMessage: observedMessage, recovered };
+        },
+        authenticate(nodeId) {
+            const accountConfig = Object.values(H2K_TEST_ACCOUNTS)
+                .find(account => account.nodeId === nodeId);
+            if (!accountConfig) throw new Error(`No QA account configured for node ${nodeId}`);
+
+            const win = cast[0];
+            const node = nodes[nodeId];
+            if (!win || !node) throw new Error("Game terminal or QA node is not ready.");
+
+            win.inputStr = `ssh ${node.ip_address}`;
+            commandHandler(win);
+            win.inputStr = accountConfig.username;
+            commandHandler(win);
+            win.inputStr = accountConfig.password;
+            commandHandler(win);
+
+            const authenticated =
+                !player.askedForName &&
+                !player.askedForPwd &&
+                node.compromisedAccounts.includes(1);
+            const accountIndex = node.lastAuthAccount;
+            const compromisedAccounts = [...node.compromisedAccounts];
+
+            while (player.nodeStack.length > 1) {
+                win.inputStr = "exit";
+                commandHandler(win);
+            }
+
+            return {
+                authenticated,
+                nodeId,
+                accountIndex,
+                compromisedAccounts
+            };
+        }
+    };
+
+    console.info("[Hacker2000 QA] Test mode enabled. Temporary credentials:", H2K_TEST_ACCOUNTS);
+}
+
