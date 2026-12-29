@@ -4,6 +4,9 @@
  * Coordinates world/player snapshots and resumable brute-force checkpoints.
  * Low-level IndexedDB transaction mechanics live in H2KIndexedDB; per-node
  * filesystem records remain owned by FileSystem.
+ *
+ * Load this as a classic script after main.js and the computer subsystem
+ * scripts. Its functions intentionally share the legacy runtime's globals.
  */
 
 function restoreBruteForceWindows() {
