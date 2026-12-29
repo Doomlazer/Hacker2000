@@ -1,3 +1,16 @@
+# Current pickup — browser startup diagnosis (2026-12-29)
+
+- **Branch:** `maintenance/m1-test-harness`; PR #1 remains open and unmerged; `main` is untouched.
+- **VERIFIED:** Actions [#220](https://github.com/Doomlazer/Hacker2000/actions/runs/52472223779) passed on the self-hosted Windows runner, including bundled Chromium headless/headed, installed Edge headless, and the normal persistence regression.
+- **Fresh-world first-frame timings:** bundled Chromium headless 83.1 s; bundled Chromium headed 77.5 s; installed Edge headless 13.8 s. Browser launch and navigation were all below 3 seconds.
+- **Bundled Chromium headless phase split:** 9,986 filesystem generation 8.7 s; IndexedDB persistence 71.9 s; map/DNS about 0.1 s; email population plus provider persistence about 0.9 s.
+- **Conclusion:** browser/runtime-specific IndexedDB write performance dominates the slow bundled-Chromium run; filesystem object generation itself is not the dominant measured phase. This is a diagnosis of the automation environment, not proof of a universal Edge/Chromium difference. Owner-reported normal Edge startup remains under 10 s.
+- **CI:** one-off benchmark invocations have been removed from routine Actions after the comparison. Normal Playwright persistence regression remains. Diagnostic spec/config can still be invoked deliberately for future profiling.
+- **Do not:** optimize world generation based on bundled-Chromium timing alone, change IndexedDB persistence semantics without an approved design, or merge PR #1 without explicit authorization.
+- **Next M1 priority:** complete the owner-run fresh-world/resume and normal-browser smoke checks; then review the remaining documented M1 gaps and ask before merging. Temporary QA accounts/test mode/test bridge remain under the previously agreed cleanup gate.
+
+---
+
 ## Current performance investigation pickup point — browser comparison pending
 
 - **Branch:** `maintenance/m1-test-harness`; PR #1 remains open. `main` is untouched.
