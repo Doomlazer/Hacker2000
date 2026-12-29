@@ -625,6 +625,15 @@ function spawnProxyWin(win) {
     win.setProxyText();
 }
 
+function attachMailFilesystem(mailWindow, fs) {
+    Object.defineProperty(mailWindow, "fs", {
+        value: fs,
+        writable: true,
+        configurable: true,
+        enumerable: false
+    });
+}
+
 function loadMailFolders(mailWindow) {
     const fs = mailWindow.fs;
     const username = mailWindow.user;
@@ -662,7 +671,7 @@ function loadPlayerMailbox(mailWindow) {
     mailWindow.host = domain;
     mailWindow.user = username;
     mailWindow.password = "";
-    mailWindow.fs = providerNode.fileSystem;
+    attachMailFilesystem(mailWindow, providerNode.fileSystem);
     loadMailFolders(mailWindow);
     return true;
 }
@@ -684,7 +693,6 @@ function spawnMailWin(dns) {
     mw.host = "";
     mw.user = "";
     mw.password = "";
-    mw.fs = null;
     mw.mailSelected = null;
     mw.showSent = false;
     mw.inbox = [];
