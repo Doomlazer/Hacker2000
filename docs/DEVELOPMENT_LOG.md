@@ -680,3 +680,10 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Regression additions:** extended the existing Playwright fresh-world test with PWD/CD/LS navigation and missing-parent/file cases for TOUCH, WRITE, DEL and READ. Existing end-to-end checks continue to cover successful TOUCH/WRITE/DEL, persistence across reload, and filesystem save failure recovery.
 - **Compatibility intent:** source-ownership extraction only; preserve path resolution, permissions, output strings, file operations and persistence calls. No gameplay or filesystem data format change intended.
 - **Verification:** pending the self-hosted `win11-arm-h2k` browser regression. Do not mark verified until Actions passes.
+
+
+## 2026-12-29 — Player mail window extraction verified and merged
+
+- **PR:** [#15 — Extract player mail window runtime](https://github.com/Doomlazer/Hacker2000/pull/15), merged at `27a6d3185b01e6de4e7e28d1d587f2133a86e69a`.
+- **Verification:** Actions [#52494203488](https://github.com/Doomlazer/Hacker2000/actions/runs/52494203488) passed on self-hosted `win11-arm-h2k`.
+- **Result:** mail filesystem attachment, mailbox loading and window construction are separated into `js/computer/mailWindow.js`; existing globals and behavior are preserved. The earlier UNVERIFIED note above records status at implementation time and is superseded by this entry.
