@@ -4,12 +4,12 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Latest maintenance merge:** `7b9bbbfeb5e9f3c6f39556a5034ac133bf28bfd9` (PR #3; docs-only PR filtering fix)
+- **Latest maintenance merge:** `32edd7707248e202af439fc0c61bb13cc38103cb` (PR #4; smoke checklist documentation)
 - **Merged M1 commit:** `7d095c84721e08c79f1fb6ac517fd9cc2f01f7cc`
 - **M1 PR:** [#1 — Complete M1 persistence and regression hardening](https://github.com/Doomlazer/Hacker2000/pull/1) — CLOSED / MERGED.
 - **Latest workflow fix:** PR #3 merged; docs-only path exclusions now apply to both `push` and `pull_request` events.
 - **Latest workflow verification:** Actions #246 passed the full Playwright suite on `win11-arm-h2k`; Actions #245 push run was cancelled by the shared concurrency rule. The docs-only skip itself has not yet had a post-fix docs-only event test.
-- **Current next task:** owner-run ordinary-browser smoke check; see `ORDINARY_BROWSER_SMOKE_TEST.md`.
+- **Current work:** PR #5, shared IndexedDB transaction boundary; automated verification pending. The owner has explicitly redirected work toward foundation restructuring and does not want frequent manual smoke tests. Use the automated browser regression for routine verification; request human testing only when necessary.
 
 ## M1 disposition
 
@@ -36,12 +36,12 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 
 ## Next recommended work
 
-Continue the P0 reliability baseline without adding gameplay features:
+Continue foundation restructuring without changing established gameplay:
 
-1. Run the prepared [ordinary-browser smoke checklist](ORDINARY_BROWSER_SMOKE_TEST.md) in a private/incognito context for clean-world startup and resume.
-2. Do not repeat filesystem create/write/delete persistence retests; those covered paths are automated-VERIFIED and manual repetition is deferred.
-3. Record browser/OS, exact steps, observed result and any defects. Only promote items to VERIFIED after actual execution evidence.
-4. After the smoke check, classify remaining P0 items in `ROADMAP.md` against the agreed milestone scope before selecting further implementation work.
+1. Complete the automated Playwright regression for PR #5 on the self-hosted `win11-arm-h2k` runner.
+2. If green, merge the behavior-preserving shared persistence-boundary refactor.
+3. Select the next incremental coupling reduction from the architecture audit and roadmap; keep the automated suite as the normal verification path.
+4. Use human testing periodically, or when a failure/behavior cannot be adequately assessed through automation. Do not ask the owner to perform routine smoke checks.
 
 ## Development constraints
 

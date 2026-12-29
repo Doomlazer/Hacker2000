@@ -9,7 +9,7 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 ## P0 — Establish a reliable baseline
 
 - [x] **Automated fresh-world and saved-world persistence regression — VERIFIED.** The merged M1 suite passed in Actions [#242](https://github.com/Doomlazer/Hacker2000/actions/runs/52480720193) on self-hosted `win11-arm-h2k`. Coverage includes local/remote filesystem mutations over real reloads, email-provider mailbox data, player/world/DNS state, game-clock continuity, terminal transcript restoration, exact brute-force checkpoint continuation, representative save-failure recovery, atomic array-batch rollback, and complete `DELETEALL` plus clean fresh-world database reconstruction. This is automated verification of covered paths, not human verification or a universal durability guarantee. The owner has deferred manual repetition of filesystem persistence tests.
-- [ ] **Ordinary-browser smoke check.** Follow [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) for fresh-world startup/resume, terminal input, the core SCAN → SCAN REG → SSH → authentication → read-only filesystem-command loop, direct `MAIL` access, brute-window behavior, and basic desktop interactions. Do not repeat the deferred filesystem persistence tests. Record browser/OS and exact results.
+- [ ] **Periodic ordinary-browser QA (optional checkpoint, not a routine development gate).** The checklist in [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) is available for occasional human validation. The owner has explicitly declined frequent manual smoke testing; use automated regression for routine verification and request human testing only when a result genuinely requires human observation or judgment.
 - [ ] Reproduce and document persistence failures; define backup/reset behavior before changing the storage schema.
 - [ ] Verify active nuclear-event persistence; the M1 regression checks nuclear-state snapshots but does not create and resume an active event.
 - [ ] Verify full email UI send/receive behavior. Automated coverage of provider data and synthetic messages does not exercise the complete UI workflow.
@@ -18,6 +18,13 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 - [ ] Verify audio startup and user-provided URL behavior, including browser autoplay restrictions and failure handling.
 
 - [x] Route identified background save call sites through a shared diagnostic handler and verify representative failures/recovery. Individual call sites are not each independently failure-injected.
+
+## Foundation restructuring — active direction
+
+The owner has redirected post-M1 work toward major foundation restructuring and future-proofing. Use incremental, behavior-preserving changes backed by the automated browser regression; do not make owner-run smoke tests a gate for routine work.
+
+- [ ] Reduce persistence/global-state/script-order coupling in measured slices; avoid a broad rewrite.
+- [ ] **Shared IndexedDB transaction boundary — IMPLEMENTED, awaiting automated verification (PR #5).** One low-level helper now owns database opening, existing-store setup, transaction completion/error handling and connection closure for both `ArrayStorage` and `FileSystem`. Preserve the v2 database schema and stored record formats.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -51,25 +58,22 @@ These are candidate design topics, not confirmed commitments:
 - [ ] Audit external asset/audio licensing and document attribution/redistribution requirements.
 - [ ] Establish a release/milestone versioning convention.
 
-## Immediate next work session
+## Immediate next work
 
-1. Clone/open the repository at the audited commit.
-2. Run the game from a local HTTP server (not by double-clicking the HTML file) and record browser/OS.
-3. Test a clean first boot and a reload/resume.
-4. Test the core terminal/network loop.
-5. Record every observed failure with exact steps, expected behavior and actual behavior.
-6. Update this roadmap and [FEATURES.md](FEATURES.md) based on test evidence before beginning broad feature work.
+1. Complete the automated regression for PR #5 on the self-hosted runner.
+2. If it passes, merge the behavior-preserving persistence refactor and use the updated architecture map to choose the next coupling boundary.
+3. Continue incremental foundation work with automated regression coverage; reserve human QA for periodic checkpoints or issues automation cannot meaningfully verify.
 
 ## Priority policy
 
-P0 is reliability and regression baseline. Do not add large new systems until core startup, save/load and primary hacking loop are reproducible. P1 addresses known rough edges and unfinished integration. P2 requires design-owner decisions. P3 is engineering hardening.
+P0 is reliability and regression baseline. The automated browser suite is the routine verification path; periodic human testing is not a prerequisite for every change. Foundation restructuring proceeds incrementally without changing established gameplay. P1 addresses known rough edges and unfinished integration. P2 requires design-owner decisions. P3 is engineering hardening.
 
 
 ## Post-M1 direction — 2026-12-29
 
 M1 is **CLOSED / MERGED** in `main` at `7d095c84721e08c79f1fb6ac517fd9cc2f01f7cc` (PR #1). Actions #242 is the last verified full regression before merge. No post-merge Actions result is claimed.
 
-The next P0 task is a short ordinary-browser smoke check and checklist, not more filesystem persistence testing. The owner deferred manual repetition of those filesystem cases. QA accounts, credentials, `?testMode=1`, `window.__H2K_TEST__` and Playwright scaffolding remain intentionally in place until the agreed cleanup gate: before release or player-registration implementation. Do not remove them in this follow-up.
+The owner has redirected the next phase toward foundation restructuring; routine owner-run smoke testing is not a development gate. The automated browser regression remains the normal verification path. QA accounts, credentials, `?testMode=1`, `window.__H2K_TEST__` and Playwright scaffolding remain intentionally in place until the agreed cleanup gate: before release or player-registration implementation.
 
 ## Temporary development tasks
 

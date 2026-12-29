@@ -1,135 +1,97 @@
 var H2K_PERSISTENCE_DISABLED = false;
 
-class ArrayStorage {
-
+/**
+ * Shared IndexedDB boundary for the game's existing persistence stores.
+ * Database name, version, object stores and stored value formats are unchanged.
+ */
+class H2KIndexedDB {
     static DB_NAME = "VirtualFileSystemDB";
     static DB_VERSION = 2;
-    static STORE_NAME = "arrays";
-
-
-    //=====================================================
-    // IndexedDB
-    //=====================================================
 
     static openDatabase() {
-
         return new Promise((resolve, reject) => {
-
-            const request =
-                indexedDB.open(
-                    ArrayStorage.DB_NAME,
-                    ArrayStorage.DB_VERSION
-                );
-
-
+            const request = indexedDB.open(H2KIndexedDB.DB_NAME, H2KIndexedDB.DB_VERSION);
             request.onupgradeneeded = function (event) {
-
                 const db = event.target.result;
-
-                if (!db.objectStoreNames.contains("filesystems")) {
-                    db.createObjectStore("filesystems");
-                }
-
-                if (!db.objectStoreNames.contains("arrays")) {
-                    db.createObjectStore("arrays");
-                }
+                if (!db.objectStoreNames.contains("filesystems")) db.createObjectStore("filesystems");
+                if (!db.objectStoreNames.contains("arrays")) db.createObjectStore("arrays");
             };
-
-
-            request.onsuccess = function () {
-
-                resolve(request.result);
-
-            };
-
-
-            request.onerror = function () {
-
-                reject(request.error);
-
-            };
-
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
         });
-
     }
 
+    static async withTransaction(storeName, mode, enqueue, openDatabase = () => H2KIndexedDB.openDatabase()) {
+        const db = await openDatabase();
+        try {
+            return await new Promise((resolve, reject) => {
+                let result;
+                let settled = false;
+                const transaction = db.transaction(storeName, mode);
+                const finishWithError = error => {
+                    if (settled) return;
+                    settled = true;
+                    reject(error || new Error("IndexedDB transaction failed."));
+                };
 
-    //=====================================================
-    // Save
-    //=====================================================
+                transaction.oncomplete = () => {
+                    if (!settled) resolve(result);
+                };
+                transaction.onerror = () => finishWithError(
+                    transaction.error || new Error("IndexedDB transaction failed.")
+                );
+                transaction.onabort = () => finishWithError(
+                    transaction.error || new Error("IndexedDB transaction aborted.")
+                );
+
+                const setResult = value => { result = value; };
+                const fail = error => {
+                    if (settled) return;
+                    finishWithError(error);
+                    try { transaction.abort(); } catch (_) {
+                        // The transaction may already have completed or aborted.
+                    }
+                };
+
+                try {
+                    enqueue(transaction.objectStore(storeName), transaction, setResult, fail);
+                } catch (error) {
+                    fail(error);
+                }
+            });
+        } finally {
+            db.close();
+        }
+    }
+}
+
+class ArrayStorage {
+    static DB_NAME = H2KIndexedDB.DB_NAME;
+    static DB_VERSION = H2KIndexedDB.DB_VERSION;
+    static STORE_NAME = "arrays";
+
+    // Preserve this injection point for the existing failure regression.
+    static openDatabase() { return H2KIndexedDB.openDatabase(); }
+
+    static withTransaction(mode, enqueue) {
+        return H2KIndexedDB.withTransaction(
+            ArrayStorage.STORE_NAME, mode, enqueue, () => ArrayStorage.openDatabase()
+        );
+    }
 
     static async save(name, array) {
-
         if (H2K_PERSISTENCE_DISABLED) {
             throw new Error("Persistence is disabled because DELETEALL is in progress.");
         }
-
-        const db =
-            await ArrayStorage.openDatabase();
-
-        if (H2K_PERSISTENCE_DISABLED) {
-            db.close();
-            throw new Error("Persistence is disabled because DELETEALL is in progress.");
-        }
-
-
-        try {
-
-            await new Promise((resolve, reject) => {
-
-                const transaction =
-                    db.transaction(
-                        ArrayStorage.STORE_NAME,
-                        "readwrite"
-                    );
-
-
-                const store =
-                    transaction.objectStore(
-                        ArrayStorage.STORE_NAME
-                    );
-
-
-                store.put(
-                    JSON.stringify(array),
-                    name
-                );
-
-
-                transaction.oncomplete =
-                    resolve;
-
-
-                transaction.onerror =
-                    () =>
-                        reject(
-                            transaction.error
-                        );
-
-
-                transaction.onabort =
-                    () =>
-                        reject(
-                            transaction.error ||
-                            new Error(
-                                "IndexedDB array transaction aborted."
-                            )
-                        );
-
-            });
-
-        } finally {
-
-            db.close();
-
-        }
-
+        await ArrayStorage.withTransaction("readwrite", (store, transaction, setResult, fail) => {
+            if (H2K_PERSISTENCE_DISABLED) {
+                fail(new Error("Persistence is disabled because DELETEALL is in progress."));
+                return;
+            }
+            store.put(JSON.stringify(array), name);
+        });
     }
 
-
-    // Save multiple named records as one atomic IndexedDB transaction.
-    // Values are serialized before opening the transaction so serialization
-    // failures cannot leave a partially updated set of records.
     static async saveMany(entries) {
         if (H2K_PERSISTENCE_DISABLED) {
             throw new Error("Persistence is disabled because DELETEALL is in progress.");
@@ -143,7 +105,6 @@ class ArrayStorage {
                 typeof entry[0] !== "string" || entry[0].length === 0) {
                 throw new TypeError("ArrayStorage.saveMany entries must be [name, value] pairs.");
             }
-
             const serialized = JSON.stringify(entry[1]);
             if (serialized === undefined) {
                 throw new TypeError("ArrayStorage.saveMany could not serialize record: " + entry[0]);
@@ -151,212 +112,46 @@ class ArrayStorage {
             return [entry[0], serialized];
         });
 
-        const db = await ArrayStorage.openDatabase();
-        if (H2K_PERSISTENCE_DISABLED) {
-            db.close();
-            throw new Error("Persistence is disabled because DELETEALL is in progress.");
-        }
-        try {
-            await new Promise((resolve, reject) => {
-                const transaction = db.transaction(
-                    ArrayStorage.STORE_NAME,
-                    "readwrite"
-                );
-                const store = transaction.objectStore(ArrayStorage.STORE_NAME);
-
-                transaction.oncomplete = resolve;
-                transaction.onerror = () => reject(
-                    transaction.error || new Error("IndexedDB array batch transaction failed.")
-                );
-                transaction.onabort = () => reject(
-                    transaction.error || new Error("IndexedDB array batch transaction aborted.")
-                );
-
-                try {
-                    for (const [name, serialized] of serializedEntries) {
-                        store.put(serialized, name);
-                    }
-                } catch (error) {
-                    try {
-                        transaction.abort();
-                    } catch (_) {
-                        // The transaction may already have aborted.
-                    }
-                    reject(error);
-                }
-            });
-        } finally {
-            db.close();
-        }
+        await ArrayStorage.withTransaction("readwrite", (store, transaction, setResult, fail) => {
+            if (H2K_PERSISTENCE_DISABLED) {
+                fail(new Error("Persistence is disabled because DELETEALL is in progress."));
+                return;
+            }
+            for (const [name, serialized] of serializedEntries) store.put(serialized, name);
+        });
     }
-
-
-    //=====================================================
-    // Load
-    //=====================================================
 
     static async load(name) {
-
-        const db =
-            await ArrayStorage.openDatabase();
-
-
-        try {
-
-            return await new Promise(
-                (resolve, reject) => {
-
-                    const transaction =
-                        db.transaction(
-                            ArrayStorage.STORE_NAME,
-                            "readonly"
-                        );
-
-
-                    const store =
-                        transaction.objectStore(
-                            ArrayStorage.STORE_NAME
-                        );
-
-
-                    const request =
-                        store.get(name);
-
-
-                    request.onsuccess =
-                        () => {
-
-                            resolve(
-                                request.result === undefined
-                                    ? null
-                                    : JSON.parse(request.result)
-                            );
-
-                        };
-
-
-                    request.onerror =
-                        () =>
-                            reject(
-                                request.error
-                            );
-
-                }
-            );
-
-        } finally {
-
-            db.close();
-
-        }
-
+        return ArrayStorage.withTransaction("readonly", (store, transaction, setResult, fail) => {
+            const request = store.get(name);
+            request.onsuccess = () => {
+                try {
+                    setResult(request.result === undefined ? null : JSON.parse(request.result));
+                } catch (error) { fail(error); }
+            };
+        });
     }
-
-
-    //=====================================================
-    // Delete
-    //=====================================================
 
     static async delete(name) {
-
         if (H2K_PERSISTENCE_DISABLED) {
             throw new Error("Persistence is disabled because DELETEALL is in progress.");
         }
-
-        const db =
-            await ArrayStorage.openDatabase();
-
-        if (H2K_PERSISTENCE_DISABLED) {
-            db.close();
-            throw new Error("Persistence is disabled because DELETEALL is in progress.");
-        }
-
-
-        try {
-
-            await new Promise((resolve, reject) => {
-
-                const transaction =
-                    db.transaction(
-                        ArrayStorage.STORE_NAME,
-                        "readwrite"
-                    );
-
-
-                const store =
-                    transaction.objectStore(
-                        ArrayStorage.STORE_NAME
-                    );
-
-
-                store.delete(name);
-
-
-                transaction.oncomplete =
-                    resolve;
-
-
-                transaction.onerror =
-                    () =>
-                        reject(
-                            transaction.error
-                        );
-
-
-                transaction.onabort =
-                    () =>
-                        reject(
-                            transaction.error ||
-                            new Error(
-                                "IndexedDB array transaction aborted."
-                            )
-                        );
-
-            });
-
-        } finally {
-
-            db.close();
-
-        }
-
+        await ArrayStorage.withTransaction("readwrite", (store, transaction, setResult, fail) => {
+            if (H2K_PERSISTENCE_DISABLED) {
+                fail(new Error("Persistence is disabled because DELETEALL is in progress."));
+                return;
+            }
+            store.delete(name);
+        });
     }
 
-    // check if array exists 
     static async exists(name) {
-
-        const db = await ArrayStorage.openDatabase();
-
-        try {
-            return await new Promise((resolve, reject) => {
-
-                const transaction =
-                    db.transaction(
-                        ArrayStorage.STORE_NAME,
-                        "readonly"
-                    );
-
-                const request =
-                    transaction.objectStore(
-                        ArrayStorage.STORE_NAME
-                    ).getKey(name);
-
-                request.onsuccess = () =>
-                    resolve(request.result !== undefined);
-
-                request.onerror = () =>
-                    reject(request.error);
-
-            });
-
-        } finally {
-            db.close();
-        }
-    }   
+        return ArrayStorage.withTransaction("readonly", (store, transaction, setResult) => {
+            const request = store.getKey(name);
+            request.onsuccess = () => setResult(request.result !== undefined);
+        });
+    }
 }
-
-
-
 
 
 /**
@@ -417,323 +212,80 @@ class FileSystem {
     // IndexedDB
     //=====================================================
 
-    static DB_NAME =
-        "VirtualFileSystemDB";
+    static DB_NAME = H2KIndexedDB.DB_NAME;
+    static DB_VERSION = H2KIndexedDB.DB_VERSION;
+    static STORE_NAME = "filesystems";
 
-    static DB_VERSION = 2;
+    // Preserve this injection point for the existing failure regression.
+    static openDatabase() { return H2KIndexedDB.openDatabase(); }
 
-    static STORE_NAME =
-        "filesystems";
-
-
-    static openDatabase() {
-
-        return new Promise((resolve, reject) => {
-
-            const request =
-                indexedDB.open(
-                    FileSystem.DB_NAME,
-                    FileSystem.DB_VERSION
-                );
-
-
-            request.onupgradeneeded = function (event) {
-
-                const db = event.target.result;
-
-                if (!db.objectStoreNames.contains("filesystems")) {
-                    db.createObjectStore("filesystems");
-                }
-
-                if (!db.objectStoreNames.contains("arrays")) {
-                    db.createObjectStore("arrays");
-                }
-            };
-
-
-            request.onsuccess =
-                function () {
-
-                    resolve(
-                        request.result
-                    );
-
-                };
-
-
-            request.onerror =
-                function () {
-
-                    reject(
-                        request.error
-                    );
-
-                };
-
-        });
-
+    static withTransaction(mode, enqueue) {
+        return H2KIndexedDB.withTransaction(
+            FileSystem.STORE_NAME, mode, enqueue, () => FileSystem.openDatabase()
+        );
     }
-
 
     static async load(nodeID) {
+        const fs = new FileSystem(nodeID);
+        const data = await FileSystem.withTransaction("readonly", (store, transaction, setResult) => {
+            const request = store.get(nodeID);
+            request.onsuccess = () => setResult(request.result || null);
+        });
 
-        const fs =
-            new FileSystem(nodeID);
-
-        const db =
-            await FileSystem.openDatabase();
-
-
-        const data =
-            await new Promise(
-                (resolve, reject) => {
-
-                    const transaction =
-                        db.transaction(
-                            FileSystem.STORE_NAME,
-                            "readonly"
-                        );
-
-                    const store =
-                        transaction.objectStore(
-                            FileSystem.STORE_NAME
-                        );
-
-                    const request =
-                        store.get(nodeID);
-
-
-                    request.onsuccess =
-                        function () {
-
-                            resolve(
-                                request.result || null
-                            );
-
-                        };
-
-
-                    request.onerror =
-                        function () {
-
-                            reject(
-                                request.error
-                            );
-
-                        };
-
-                }
-            );
-
-
-        db.close();
-
-
-        /*
-        * This is different from checking:
-        *
-        * fs.exists("C:\\")
-        *
-        * because a brand-new FileSystem already has
-        * a C:\ root in memory.
-        */
-        fs.existsOnDisk =
-            !!data;
-
-
-        if (data) {
-
-            fs.root =
-                data.root;
-
-        }
-
-
+        fs.existsOnDisk = !!data;
+        if (data) fs.root = data.root;
         fs.loaded = true;
-
         return fs;
     }
-
 
     //=====================================================
     // Save
     //=====================================================
 
     save() {
-
         if (H2K_PERSISTENCE_DISABLED) {
             return Promise.reject(new Error("Persistence is disabled because DELETEALL is in progress."));
         }
 
-        /*
-         * Take the snapshot immediately.
-         *
-         * This prevents later filesystem changes from
-         * changing the data that this particular save
-         * operation is supposed to write.
-         */
-        const snapshot =
-            structuredClone({
-                root: this.root
-            });
+        // Snapshot immediately so later mutations cannot alter this queued save.
+        const snapshot = structuredClone({ root: this.root });
 
-
-        /*
-         * Keep saves serialized.
-         *
-         * The catch() is important:
-         *
-         * If one save fails, the promise chain must not
-         * become permanently rejected.
-         */
-        this._savePromise =
-            this._savePromise
-                .catch(error => {
-
-                    console.error(
-                        "Previous filesystem save failed:",
-                        error
-                    );
-
-                })
-                .then(async () => {
-
+        // Serialize writes per filesystem instance, recovering the queue after failures.
+        this._savePromise = this._savePromise
+            .catch(error => {
+                console.error("Previous filesystem save failed:", error);
+            })
+            .then(async () => {
+                if (H2K_PERSISTENCE_DISABLED) {
+                    throw new Error("Persistence is disabled because DELETEALL is in progress.");
+                }
+                await FileSystem.withTransaction("readwrite", (store, transaction, setResult, fail) => {
                     if (H2K_PERSISTENCE_DISABLED) {
-                        throw new Error("Persistence is disabled because DELETEALL is in progress.");
+                        fail(new Error("Persistence is disabled because DELETEALL is in progress."));
+                        return;
                     }
-
-                    const db =
-                        await FileSystem.openDatabase();
-
-                    if (H2K_PERSISTENCE_DISABLED) {
-                        db.close();
-                        throw new Error("Persistence is disabled because DELETEALL is in progress.");
-                    }
-
-
-                    try {
-
-                        await new Promise(
-                            (resolve, reject) => {
-
-                                const transaction =
-                                    db.transaction(
-                                        FileSystem.STORE_NAME,
-                                        "readwrite"
-                                    );
-
-                                const store =
-                                    transaction.objectStore(
-                                        FileSystem.STORE_NAME
-                                    );
-
-
-                                store.put(
-                                    snapshot,
-                                    this.nodeID
-                                );
-
-
-                                transaction.oncomplete =
-                                    resolve;
-
-
-                                transaction.onerror =
-                                    () => reject(
-                                        transaction.error
-                                    );
-
-
-                                transaction.onabort =
-                                    () => reject(
-                                        transaction.error ||
-                                        new Error(
-                                            "IndexedDB transaction aborted."
-                                        )
-                                    );
-
-                            }
-                        );
-
-                    } finally {
-
-                        db.close();
-
-                    }
-
+                    store.put(snapshot, this.nodeID);
                 });
-
+            });
 
         return this._savePromise;
     }
-
 
     //=====================================================
     // Delete Saved Filesystem
     //=====================================================
 
     static async delete(nodeID) {
-
         if (H2K_PERSISTENCE_DISABLED) {
             throw new Error("Persistence is disabled because DELETEALL is in progress.");
         }
-
-        const db =
-            await FileSystem.openDatabase();
-
-        if (H2K_PERSISTENCE_DISABLED) {
-            db.close();
-            throw new Error("Persistence is disabled because DELETEALL is in progress.");
-        }
-
-
-        try {
-
-            await new Promise(
-                (resolve, reject) => {
-
-                    const transaction =
-                        db.transaction(
-                            FileSystem.STORE_NAME,
-                            "readwrite"
-                        );
-
-                    const store =
-                        transaction.objectStore(
-                            FileSystem.STORE_NAME
-                        );
-
-
-                    store.delete(nodeID);
-
-
-                    transaction.oncomplete =
-                        resolve;
-
-
-                    transaction.onerror =
-                        () => reject(
-                            transaction.error
-                        );
-
-
-                    transaction.onabort =
-                        () => reject(
-                            transaction.error ||
-                            new Error(
-                                "IndexedDB transaction aborted."
-                            )
-                        );
-
-                }
-            );
-
-        } finally {
-
-            db.close();
-
-        }
-
+        await FileSystem.withTransaction("readwrite", (store, transaction, setResult, fail) => {
+            if (H2K_PERSISTENCE_DISABLED) {
+                fail(new Error("Persistence is disabled because DELETEALL is in progress."));
+                return;
+            }
+            store.delete(nodeID);
+        });
     }
 
 
