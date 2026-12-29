@@ -751,3 +751,11 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Observed responsibilities:** filler-text generation, filesystem construction, DNS filesystem setup, authored special-node content, account/identity generation and email-server population.
 - **Key risks:** shared mutable world globals, initialization ordering, random-number consumption, persistence-sensitive filesystem creation and authored narrative content.
 - **Outcome:** source audit only. No implementation or behavior change. Recommended next step is call-site/initialization-order mapping and deterministic characterization coverage before proposing a safe extraction boundary.
+
+
+## 2026-12-29 — Corrected computer-generation audit status
+
+- **Correction:** `js/computer/computerGeneration.js` is not an unrefactored candidate. Its six generation functions were moved from `computerUtils.js` in PR #10 and the extraction is AUTOMATED-VERIFIED / MERGED (Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515); merge `02c8a4e999a33659a85fc13055170516733382ed`).
+- The previous source-audit note incorrectly proposed extracting this same responsibility a second time. That proposal is superseded.
+- **Next audit target:** actual orchestration in `js/world/worldInitialization.js`: dataset load chain, node preparation, 50-item filesystem generation/save batches, DNS setup, email population and startup transition. The current test already covers generated computer/account/filesystem/provider/DNS/mailbox/special-node invariants.
+- **Constraints:** preserve current startup order and random-call behavior; retain the 9,986-location versus 10,000-node distinction and all IndexedDB/file-system formats. No implementation or behavior change in this correction.
