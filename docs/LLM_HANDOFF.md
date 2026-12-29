@@ -183,3 +183,16 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - Terminal Enter ignores whitespace-only input, preventing a blank command from reaching `commandHandler()` and producing `SYNTAX ERROR: No command`. Non-empty commands are unchanged.
 - Playwright now includes a focused regression assertion for both behaviors in addition to the existing authentication, filesystem, email, world-state, and reload checks.
 - Await the owner's report of the Actions result; do not poll. Manual title-screen confirmation in the user's normal browser remains useful.
+
+
+## M1 current status — 2026-12-29
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Latest tested HEAD:** `71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b`
+- **Latest regression:** [Actions #102](https://github.com/Doomlazer/Hacker2000/actions/runs/52459570523) passed on self-hosted runner `win11-arm-h2k`; 1 Playwright test passed in 2.1 minutes. This run includes the full background-persistence save-call audit.
+- **Automated coverage:** local/remote authentication; terminal TOUCH/WRITE/DEL; filesystem content/deletion across two real reloads; email-provider filesystem and synthetic inbox message persistence; DNS server/key persistence; player/map/nuclear-state snapshot persistence; game-clock continuity; injected FileSystem, ArrayStorage and command-dispatch save-failure reporting/recovery.
+- **Limitations:** no active nuclear event is generated; not every background save call site is independently failure-injected; partial multi-record commit recovery is not tested; synthetic email coverage does not replace testing normal email UI interactions. The intro keyboard fix exists in `js/control.js`, but the current Playwright intro assertion tests mouse dismissal, not a real keyboard event.
+- **Startup timing:** headless Playwright measured about 92.5 seconds fresh-world initialization and 9.1–9.6 seconds for resume. The owner reports about 7 seconds locally and under 10 seconds in Edge on the runner. Treat the headless measurement as environment-specific; do not optimize without an Edge-versus-Playwright comparison.
+- **Remaining human checks:** fresh-world startup, saved-world resume, ordinary email UI interactions, and title-screen dismissal using Enter and an ordinary key. The owner intends to do these against the GitHub Pages build after merge.
+- **Before release/player registration:** remove temporary QA accounts and credentials, `?testMode=1`, `window.__H2K_TEST__`, and the temporary Playwright/test scaffolding. Do not remove them before the agreed human validation.
+- **Workflow:** keep work on the maintenance branch until the owner authorizes merging to `main`; the owner has agreed to finish M1, then merge, then perform human testing on the published version.
