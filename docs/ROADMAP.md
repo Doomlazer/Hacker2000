@@ -132,3 +132,8 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 ## Browser startup comparison — VERIFIED diagnostic evidence
 
 Actions #220 compared fresh-world startup in bundled Chromium headless/headed and installed Edge headless. First-frame times were 83.1 s, 77.5 s and 13.8 s respectively. In bundled Chromium headless, filesystem generation took 8.7 s while IndexedDB persistence took 71.9 s for 9,986 filesystems. This points to browser/runtime-specific IndexedDB write performance in the test environment; it does not prove an inherent world-generation algorithm problem. Do not optimize generation from Chromium-only timings. The one-off benchmark steps have been removed from routine CI; the normal persistence regression remains.
+
+
+### CI browser selection — VERIFIED (Actions #222)
+
+The regular Playwright regression suite now runs in installed Microsoft Edge via `H2K_BROWSER_CHANNEL: msedge`. **VERIFIED:** Actions #222 ran on `win11-arm-h2k`; logs confirm the Edge channel and the full suite passed (1 test, 35.0 s). This changes only the CI test browser, not the browser used by players. Chromium remains available for deliberate comparison. Note: the workflow still installs Playwright Chromium; removing that install is a separate cleanup and has not been done.
