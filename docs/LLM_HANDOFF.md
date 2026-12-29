@@ -119,3 +119,15 @@ PR #26 is verified and merged. The computer-generation functions are already gro
 - Removed four inert `tex.javascript` JSON script tags; actual dataset loading remains on the existing `h2kFetchJson()` path. Corrected workflow labels to `[self-hosted, Windows, X64]`.
 - No gameplay, visual, persistence-schema or external-connectivity changes.
 - **Next recommended work:** source-audit `js/world/worldInitialization.js` orchestration (dataset loading, node preparation, batched filesystem generation/persistence, DNS and email setup). Preserve startup sequence, random-call order, 9,986-location/10,000-node distinction and existing persistence formats; identify concrete coverage gaps before proposing a refactor.
+
+
+## Latest source audit — world initialization (2026-12-29)
+
+- **Status:** OBSERVED / SOURCE-AUDITED only; no code changes or new runtime verification.
+- **Audited main revision:** `e223216652477f9c06d10e62cd718067ce283df6`.
+- `js/world/worldInitialization.js` coordinates dataset fetch/shuffle, location-aligned node preparation and account generation, 50-item filesystem generation/save batches, map/DNS setup, email population/provider saves, and first-frame scheduling. The generation functions already live in `js/computer/computerGeneration.js`; do not repeat that extraction.
+- **Source-level risk:** async loader transitions and the calls from `loadNodes()` to `createAllFS()`, `createAllFS()` to `loadMap()`, and `loadMap()` to `createAllEmails()` are not consistently awaited/returned. Startup filesystem/email errors may escape the intended local catches. This has not been confirmed as a runtime failure.
+- **Must preserve:** 9,986 locations versus 10,000 nodes; location-index alignment; startup phase order; random-number consumption; 50-item batch/concurrency behavior; generated filesystem/email content; existing IndexedDB records and serialized formats; classic-script global entry points.
+- **Existing test reuse:** `tests/e2e/authentication.spec.js` already performs the expensive fresh-world boot and validates account metadata, representative filesystems, all provider mappings, DNS filesystems, mailbox samples, special-node content, and fresh filesystem record keys/counts after DELETEALL.
+- **Specific test gaps:** assert both location and node counts plus their asymmetry explicitly; assert phase ordering; exercise startup error propagation for filesystem generation/save, DNS save and email population/provider save. Extend the existing scenario/QA instrumentation rather than launching another fresh-world boot.
+- **Next recommended step:** implement only the focused QA instrumentation/assertions first, run the existing Playwright suite on `win11-arm-h2k`, then decide whether the async orchestration needs a minimal behavior-preserving correction. No gameplay, visual, schema or generation-algorithm change is in scope.
