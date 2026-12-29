@@ -98,3 +98,16 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Reload policy:** Both reloads remain in the test and are essential to the persistence proof.
 - **Scope:** This establishes the covered local/remote file create, content-write, delete and reload-persistence paths. It does not by itself complete every M1 acceptance criterion: email mutation persistence and detectable failed/incomplete-save behavior still need separate verification.
 - **Next:** Extend M1 coverage to the remaining agreed persistence criteria, without changing the DB schema or removing the reload checks. Keep the temporary QA-account/test-harness removal gate in force before release or player-registration work.
+
+
+## 2026-12-28/29 — M1 persistence regression run #48
+
+- **Tested commit:** `57d26e7f0e2584e60599ec659cc528d86305a0a8` on `maintenance/m1-test-harness`.
+- **Result:** [GitHub Actions run #48](https://github.com/Doomlazer/Hacker2000/actions/runs/52450385569) passed: 1 Playwright test, 1.8 minutes, on the `win11-arm-h2k` self-hosted Windows runner.
+- **Startup timing:** initial game readiness at 75.6 seconds; first reload ready at 92.5 seconds elapsed; second reload ready at 103.6 seconds elapsed. Keep the full reload cycles.
+- **Email provider filesystem:** verified the player's email account password matches the player account; inbox and sent folders contain messages; a synthetic test message created in the provider Inbox survives a full reload with its content intact; deleting that message persists across the following reload. This tests provider filesystem persistence directly, not the email UI's send/receive workflow.
+- **Filesystem mutations:** local node 0 and remote node 3 accepted terminal `TOUCH`, `WRITE`, and `DEL`; file contents survived reload and deletions remained absent after the second reload. Remote authentication also remained functional after reload.
+- **Save failure handling:** injected a controlled IndexedDB open failure into `FileSystem.save()`; the save promise rejected with the expected error, and a subsequent save succeeded, demonstrating recovery of the per-filesystem save queue.
+- **Diagnostics:** no unexpected page or console errors. The exact known `WebGL unavailable` headless-Chromium error remains the only filtered page error. Node emitted a `punycode` deprecation warning; it did not fail the test.
+- **M1 status:** the agreed automated acceptance paths for filesystem creation/write/deletion persistence, email-provider filesystem persistence, authentication persistence, and detectable filesystem save failure/recovery now pass in this regression. This does not prove all possible world-state save paths or every email UI operation. Continue a manual fresh-world/resume smoke check before declaring the whole persistence milestone closed.
+- **Next:** review the persistence implementation for any remaining untested failure paths, then perform the agreed manual fresh-world/resume smoke check. Keep test credentials and QA bridge behind the documented removal gate before release/player registration.

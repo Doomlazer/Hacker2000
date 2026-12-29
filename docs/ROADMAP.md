@@ -10,7 +10,7 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 
 - [ ] Run the current game in supported browsers and record a reproducible smoke-test checklist.
 - [ ] Verify fresh-world initialization from a clean IndexedDB database.
-- [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map and nuclear state.
+- [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map and nuclear state. Automated M1 coverage now verifies local/remote filesystem mutations, player email-provider mailbox filesystem persistence, and filesystem save-failure reporting/recovery; manual fresh-world/resume coverage remains.
 - [ ] Reproduce and document persistence failures; define backup/reset behavior before changing the storage schema.
 - [ ] Verify the main interaction loop: terminal input, focus, dragging, scrolling, map interaction and window closing.
 - [ ] Verify core network loop: SCAN → SCAN REG → SSH → authentication → filesystem commands → EXIT. A Playwright QA-authentication test has been scaffolded; it still needs a real browser run.
