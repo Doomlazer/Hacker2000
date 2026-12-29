@@ -4,7 +4,7 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `02c8a4e999a33659a85fc13055170516733382ed` (PR #10 merge commit).
+- **Current main HEAD:** `38077409b48bf7cb954c3ab5910370f7e87a7cae` (PR #11 documentation update after PR #10).
 - **Latest verified full regression:** Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515), successful on self-hosted `win11-arm-h2k`; Playwright passed for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Later PR-branch commits were documentation-only.
 - **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation extraction.
 - **Current work branch:** none; PR #10 is merged. Continue from `main`.
