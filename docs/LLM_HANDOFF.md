@@ -30,11 +30,16 @@
 
 **Interpretation limit:** the original 9.2-second measurement and current headed-Edge measurements used different machines/browser configurations. The owner's abrupt local slowdown was not reproduced as a same-device before/after regression. The serial IndexedDB bottleneck was independently isolated and the batched implementation verified to reduce current headed-Edge restore time to about 0.8 seconds.
 
-### Next actions
-1. Correct the fresh-world progress display in `js/util.js`. The owner reports it showed a maximum of **10,009 items to load**, which is inaccurate. Change “Loading game data” to “Creating game world” and audit the denominator/completed count against the actual generation workload. Do not treat this as a copy-only change until the count is verified.
-2. Plan a broader project accuracy review soonish: compare player-facing status/progress, diagnostics, tests and documentation with actual runtime/source behavior. Begin with evidence-backed discrepancies; do not expand into gameplay redesign or broad architecture changes without discussion.
+### Current status — startup progress accounting
 
-Both are open/planned work; neither has been implemented or verified.
+- **SOURCE-AUDITED / CLOSED:** the reported 10,009 progress maximum is the saved-world resume total: `arrayTotal = 9` coarse saved-array progress increments plus 10,000 node filesystem restores. It is not a literal count of individual IndexedDB operations; DNS server/key reads share one increment, and `bruteJobs` is not separately counted.
+- Fresh-world filesystem generation uses `locations.length`, which is 9,986 in checked-in `data/locations.json`. `data/nodes.json` has 10,000 records; 14 nodes have no location-backed generated filesystem. Existing persistence tests verify 10,000 attached filesystem objects, 9,986 persisted records and 14 empty nodes.
+- The display label is shared (“Loading game data”) across fresh-world generation and saved-world resume. The owner confirmed the 10,009 calculation is acceptable; no code change is requested.
+- The owner reports saved-world reload is now “almost instant” in local use after PR #37. This is qualitative owner confirmation, not a measured local benchmark. Controlled headed-Edge CI evidence remains recorded above.
+
+### Next actions
+1. **Planned:** conduct the broader project accuracy review soonish. Compare player-facing status/progress, diagnostics, tests, feature documentation and technical descriptions with source/runtime behavior. Start by recording evidence-backed discrepancies and recommendations; do not expand into gameplay redesign or broad architecture changes without discussion.
+
 
 ### Relevant project invariants
 - Preserve established gameplay, visuals, save formats and player-visible behavior during foundation cleanup.
