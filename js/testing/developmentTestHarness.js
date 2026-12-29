@@ -794,10 +794,14 @@ function installDevelopmentTestBridge() {
 
             win.inputStr = `ssh ${node.ip_address}`;
             commandHandler(win);
-            win.inputStr = accountConfig.username;
-            commandHandler(win);
-            win.inputStr = accountConfig.password;
-            commandHandler(win);
+            if (player.askedForName) {
+                win.inputStr = accountConfig.username;
+                commandHandler(win);
+            }
+            if (player.askedForPwd) {
+                win.inputStr = accountConfig.password;
+                commandHandler(win);
+            }
 
             const authenticated =
                 !player.askedForName &&
