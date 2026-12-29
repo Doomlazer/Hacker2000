@@ -4,12 +4,12 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Latest main HEAD:** `64bd311d8de2b5c67fe41a29cc18220c218dc8d7` (architecture audit correction).
-- **Latest verified application revision:** PR #26 head `4dba4c5457097616b767a75dbaf366b2ce2f3520`.
+- **Latest main HEAD:** `71085702157a3a33f1e8e1d64b50027665cfd813` (PR #28 world-initialization contract coverage).
+- **Latest verified application revision:** PR #28 head `34d8d016f9b41f3c6fee51989c4fb895064d6e61` (full Playwright regression passed in Actions #336).
 - **Verification:** **AUTOMATED-VERIFIED.** Full Playwright regression passed in Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687) against the final PR head; the Playwright job and all steps succeeded.
-- **Latest merged code batch:** PR [#26 — Extract brute-force subsystem](https://github.com/Doomlazer/Hacker2000/pull/26). The module owns `brutecCommand()`, `spawnBruteWin()` and `doBrute()`; existing global interfaces and collaborator ownership are retained.
+- **Latest merged code batch:** PR [#28 — Lock world initialization contracts](https://github.com/Doomlazer/Hacker2000/pull/28), test-only assertions for dataset counts/asymmetry and ordered startup phases. The latest production code batch remains PR #27; PR #28 changes only QA instrumentation/tests.
 - **Previous merged code batch:** PR #25 — SSH/HANGUP/DIAL extraction, verified in Actions #321.
-- **Current worktree:** no active PR batch. `js/computer/computerGeneration.js` was already extracted in PR #10 and is AUTOMATED-VERIFIED / MERGED; the previous handoff's suggestion that it awaited extraction was incorrect. Next source-audit candidate: map the actual startup orchestration in `js/world/worldInitialization.js`, including dataset loading, node preparation, filesystem batches/persistence, DNS setup and email population. Preserve sequence, random-call behavior, the 9,986-location / 10,000-node distinction, and existing IndexedDB formats. Do not change gameplay, visuals, persistence schema or external connectivity without the appropriate design discussion.
+- **Current worktree:** PR #28 is merged; no active PR batch. World-initialization count/index asymmetry and ordered startup phase contracts are now AUTOMATED-VERIFIED by extending the existing fresh-world scenario. Next: focused failure-boundary coverage for filesystem generation/persistence, DNS save and email population/provider persistence; only then decide whether detached async orchestration needs a minimal correction.
 
 ## Standing ownership and execution rule — READ FIRST
 
@@ -131,3 +131,14 @@ PR #26 is verified and merged. The computer-generation functions are already gro
 - **Existing test reuse:** `tests/e2e/authentication.spec.js` already performs the expensive fresh-world boot and validates account metadata, representative filesystems, all provider mappings, DNS filesystems, mailbox samples, special-node content, and fresh filesystem record keys/counts after DELETEALL.
 - **Specific test gaps:** assert both location and node counts plus their asymmetry explicitly; assert phase ordering; exercise startup error propagation for filesystem generation/save, DNS save and email population/provider save. Extend the existing scenario/QA instrumentation rather than launching another fresh-world boot.
 - **Next recommended step:** implement only the focused QA instrumentation/assertions first, run the existing Playwright suite on `win11-arm-h2k`, then decide whether the async orchestration needs a minimal behavior-preserving correction. No gameplay, visual, schema or generation-algorithm change is in scope.
+
+
+## Current pickup update — PR #28 merged (2026-12-29)
+
+- **Current main HEAD:** `71085702157a3a33f1e8e1d64b50027665cfd813` (PR #28 squash merge).
+- **Latest verified application/test revision:** PR #28 head `34d8d016f9b41f3c6fee51989c4fb895064d6e61`.
+- **Verification:** **AUTOMATED-VERIFIED.** Full Playwright regression passed in [Actions run #336](https://github.com/Doomlazer/Hacker2000/actions/runs/52579472483) on self-hosted `win11-arm-h2k` (labels `self-hosted`, `Windows`, `X64`); Playwright job and all steps succeeded.
+- **Merged work:** PR [#28 — Lock world initialization contracts](https://github.com/Doomlazer/Hacker2000/pull/28). The existing fresh-world scenario now asserts the 10,000-node / 9,986-location / 14 difference invariant and ordered startup phase markers through the first game frame. QA probe exposes `nodeCount`. Existing costly boot reused; no additional boot.
+- **Scope:** test-only; no production runtime/gameplay/visual/persistence-schema/generated-content changes.
+- **Still open:** source-audited detached async phase transitions may leave filesystem/email startup failures outside one common error boundary. This remains a source-level risk, not a confirmed runtime defect. PR #28 does not test failure propagation.
+- **Next recommended work:** add focused startup failure-boundary coverage for filesystem generation/persistence, DNS filesystem save, email population and provider persistence. Then use the evidence to determine whether a minimal behavior-preserving async orchestration correction is warranted. Preserve phase order, random-call consumption, batch size/concurrency, 9,986/10,000 asymmetry, filesystem formats, persistence records and classic-script globals. Do not add another full fresh-world boot if the existing scenario can host the probes.
