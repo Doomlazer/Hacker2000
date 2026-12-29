@@ -28,7 +28,7 @@ The owner has redirected post-M1 work toward major foundation restructuring and 
 - [x] **World persistence orchestration extraction — VERIFIED and merged (PR #7).** Save/load snapshots, brute-force checkpoints and background-save diagnostics moved from `main.js` to `js/persistence/worldPersistence.js`; classic-script integration and public function names are preserved. Actions [#256](https://github.com/Doomlazer/Hacker2000/actions/runs/52486223570) passed on `win11-arm-h2k`.
 - [x] **Shared IndexedDB transaction boundary — VERIFIED and merged (PR #5).** `H2KIndexedDB` owns database opening, existing-store setup, transaction completion/error/abort handling and connection closure for both `ArrayStorage` and `FileSystem`. Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) passed on `win11-arm-h2k`. The v2 database schema and stored record formats are unchanged.
 
-**Current batch — IMPLEMENTED and AUTOMATED-VERIFIED (PR #8, open):** startup/world initialization and development QA harness have been extracted from `main.js` on branch `refactor/separate-world-initialization`. Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) passed on `win11-arm-h2k`. Merge awaits owner approval.
+**Current batch — VERIFIED and MERGED (PR #8):** startup/world initialization and development QA harness have been extracted from `main.js`. Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578) passed on `win11-arm-h2k`; PR #8 merged at `${mergeSha}`.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -64,9 +64,10 @@ These are candidate design topics, not confirmed commitments:
 
 ## Immediate next work
 
-1. Review and merge PR #8 when approved; its full Playwright regression passed in Actions #262.
-2. Next planned architectural batch: separate virtual-computer content generation from UI/window and gameplay orchestration currently combined in `js/computer/computerUtils.js`. Confirm the complete dependency map and add focused generation invariants to the existing Playwright regression before moving functions.
-3. Preserve the classic-script/global integration for this phase; do not introduce ES modules or change generated world data, randomness, persistence formats, or gameplay.
+1. Begin the next cohesive architecture batch: separate virtual-computer content generation from UI/window and gameplay orchestration currently combined in `js/computer/computerUtils.js`.
+2. Move `generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()`, and `populateEmailServers()` together into `js/computer/computerGeneration.js`, after verifying dependencies and script order.
+3. Add structural generation-invariant checks to the existing Playwright scenario. Preserve generation order, random-number consumption, global names, filesystem formats, IndexedDB schema and gameplay.
+4. Run the full regression once at the coherent batch boundary on `win11-arm-h2k`; do not spend Actions runs on minor intermediate edits.
 
 ## Priority policy
 
