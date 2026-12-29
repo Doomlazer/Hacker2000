@@ -141,6 +141,7 @@ async function commandHandler(win, mal = false) {
                 case 'deleteall':
                     // Stop the frame loop from recreating standalone brute-job
                     // checkpoints while the whole database is being deleted.
+                    H2K_PERSISTENCE_DISABLED = true;
                     H2K_BRUTE_SAVE_DISABLED = true;
                     if (player && Array.isArray(player.bruteWindow)) {
                         player.bruteWindow = [];
