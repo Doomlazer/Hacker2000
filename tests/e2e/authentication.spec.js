@@ -37,7 +37,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                 } : null,
                 startupEvents: startup?.events || [],
                 resources: resources
-                    .filter(entry => /\\.js(?:$|\\?)|\\/data\\//i.test(entry.name))
+                    .filter(entry => /\.js(?:$|\?)|\/data\//i.test(entry.name))
                     .map(entry => ({
                         resource: entry.name.split("/").slice(-2).join("/"),
                         type: entry.initiatorType,

@@ -34,10 +34,7 @@ if (H2K_STARTUP_DIAGNOSTICS) {
 
 function h2kFetchJson(path, label) {
     h2kStartupMark(label + "-fetch-start");
-    return fetch(path).then(response => {
-        if (!response.ok) throw new Error("HTTP " + response.status + " loading " + path);
-        return response.json();
-    }).then(data => {
+    return fetch(path).then(response => response.json()).then(data => {
         h2kStartupMark(label + "-fetch-complete", {
             itemCount: Array.isArray(data) ? data.length : undefined,
             featureCount: Array.isArray(data?.features) ? data.features.length : undefined
