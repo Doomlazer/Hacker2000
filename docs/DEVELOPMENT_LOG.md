@@ -248,3 +248,12 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **M1 status:** Automated regression and the post-audit code verification are green. Remaining owner-run manual checks are fresh-world startup, saved-world resume, ordinary email interactions, and title-screen dismissal using both Enter and an ordinary key. The owner plans to perform these checks against the GitHub Pages build after the maintenance branch is merged.
 - **Release cleanup gate:** Keep temporary QA accounts/credentials, `?testMode=1`, `window.__H2K_TEST__`, and Playwright scaffolding until validation is complete; remove them before release or before implementing player registration, as previously agreed.
 - **Next step:** Prepare the maintenance branch for the agreed merge after final review; do not change `main` until the owner explicitly authorizes the merge.
+
+
+## 2026-12-29 — Remove unrelated empty-prompt workaround; test actual intro key routing
+
+- **Finding:** The earlier response to the Enter symptom added a whitespace-only prompt guard in `aniRect.keyHandler()`. That changed ordinary empty-command behavior but did not fix the reported intro-dismissal bug. The actual root cause is the missing early return in `doKeyDown()` on the published `main` branch.
+- **Correction:** Removed the unrelated empty-prompt guard. Kept the actual intro keyboard early return in `doKeyDown()` and the separate mouse-dismissal early return in `doMouseDown()`. No command-parser behavior is changed by this correction.
+- **Regression improvement:** Replaced the misleading direct `terminal.keyHandler()` empty-prompt check with real `window.dispatchEvent(new KeyboardEvent("keydown", ...))` coverage for Enter and an ordinary character while the intro is active. The test asserts the intro closes and neither key changes terminal input or output. The mouse-dismissal assertion remains.
+- **Commits:** `3f09d198f23158d69971658c7099253b70f37d60` (remove workaround); `8a4b55da15c7904a4732e49740a2108249367109` (keyboard-event regression).
+- **Verification:** A new Actions run is triggered by the updated test. Await the owner's completion signal; do not poll.
