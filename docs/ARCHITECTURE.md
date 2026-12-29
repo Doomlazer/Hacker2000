@@ -227,3 +227,13 @@ PR [#28](https://github.com/Doomlazer/Hacker2000/pull/28) adds regression assert
 - QA failure-injection coverage verifies rejection propagation for filesystem generation, filesystem persistence, DNS filesystem save, email population and email-provider filesystem save. The probes restore patched globals and use synthetic in-memory fixtures within the existing fresh-world test boot.
 - Compatibility constraints retained: phase order, batch size/concurrency, random-call behavior, generated data, filesystem formats, persistence records and classic-script globals. No gameplay, visual, schema or external-connectivity changes.
 - **Behavioral boundary:** the central startup handler records/logs the failure; this change does not introduce a new recovery UI or retry path. Existing startup behavior after a fatal fresh-world initialization failure remains otherwise unchanged.
+
+
+## Remaining startup persistence boundaries — PR #31 — VERIFIED / MERGED
+
+- **PR:** [#31 — Cover remaining startup persistence failure boundaries](https://github.com/Doomlazer/Hacker2000/pull/31), squash-merged as `0e7a7746376c0f9066c57ccf6fb5bbf8b44d1f81` on 2026-12-29.
+- **Tested PR head:** `afdb8a969ffc859664ecc20d78be3501a829d29a`.
+- **Verification:** **AUTOMATED-VERIFIED.** Full Playwright browser regression passed on self-hosted `win11-arm-h2k`, Actions [run #354](https://github.com/Doomlazer/Hacker2000/actions/runs/52584596632); the Playwright job and all steps succeeded.
+- `init()` now catches and diagnoses failures from the saved-world existence check (`world-check-failed`) and stale brute-force checkpoint cleanup before fresh-world startup (`fresh-world-startup-failed`). These complete the startup persistence boundaries alongside PR #29's fresh-world generation/map/email catch and PR #30's saved-world restore catch.
+- QA coverage injects both failures through the real `init()` path, asserts the exact diagnostic messages, and restores the patched storage methods. The probes reuse the existing initialized test world; no additional 10,000-node generation is performed.
+- **Behavioral boundary:** failures are logged and recorded but do not add retry or recovery UI. Successful startup sequencing, persistence schema, gameplay, visuals and network behavior remain unchanged.
