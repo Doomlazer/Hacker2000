@@ -37,7 +37,7 @@
 - The owner reports saved-world reload is now “almost instant” in local use after PR #37. This is qualitative owner confirmation, not a measured local benchmark. Controlled headed-Edge CI evidence remains recorded above.
 
 ### Next actions
-1. Finish and merge draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45) after final Actions run #465 passes. This PR includes the owner-approved MAP RESET zoom-5 alignment, deterministic country-scoped SCAN and aggregated SCAN REG, Unix-like SU with per-hop effective account identity, and simulated SSH key-pair authentication/logging. The source/test commit for the final explicit-username refinement is `8717a4a99b3557690794e1f16045b3ad5efd8dac`; later commits are documentation reconciliation.
+1. Mark PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45) ready for review and squash-merge after confirming the final check is green. The PR includes owner-approved MAP RESET zoom-5 alignment, deterministic country-scoped SCAN and aggregated SCAN REG, Unix-like SU with per-hop effective account identity, and simulated SSH key-pair authentication/logging. Full E2E passed in run #466 on code/test commit `92e275bedb37075539417f51821279bfc9b976f8`; later commits are documentation reconciliation.
 2. Continue the broader source/help accuracy audit after PR #45; focus on startup diagnostics, remaining player-facing status/help, and test-coverage claims. Do not broaden into unrelated gameplay redesign.
 3. Keep on-demand filesystem generation as a separate accepted future architecture goal. Current generation and persistence behavior is documented in ROADMAP.md; do not implement it as part of this audit.
 
