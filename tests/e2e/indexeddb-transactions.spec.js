@@ -164,14 +164,13 @@ test("database version 3 adds contents while preserving version 2 records", asyn
             const records = await new Promise((resolve, reject) => {
                 const transaction = upgradedDb.transaction(["filesystems", "arrays"], "readonly");
                 const values = {};
-                let completed = 0;
-                const finish = () => { if (++completed === 2) resolve(values); };
                 const fsRequest = transaction.objectStore("filesystems").get(key);
                 const arrayRequest = transaction.objectStore("arrays").get(key);
-                fsRequest.onsuccess = () => { values.filesystem = fsRequest.result; finish(); };
-                arrayRequest.onsuccess = () => { values.array = arrayRequest.result; finish(); };
-                fsRequest.onerror = () => reject(fsRequest.error);
-                arrayRequest.onerror = () => reject(arrayRequest.error);
+                fsRequest.onsuccess = () => { values.filesystem = fsRequest.result; };
+                arrayRequest.onsuccess = () => { values.array = arrayRequest.result; };
+                transaction.oncomplete = () => resolve(values);
+                transaction.onerror = () => reject(transaction.error);
+                transaction.onabort = () => reject(transaction.error);
             });
             const version = upgradedDb.version;
             upgradedDb.close();
