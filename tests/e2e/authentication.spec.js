@@ -472,6 +472,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const keygenOutput = await run("SSH-KEYGEN");
         const privateContent = nodes[0].fileSystem.readFile(localPrivatePath, 0);
         const publicContent = nodes[0].fileSystem.readFile(localPublicPath, 0);
+        if (privateContent === "File not found") return { keygenOutput, privateContent, publicContent };
         const pair = JSON.parse(privateContent);
         const copyPrompt = await run("SSH-COPY-ID " + targetUsername + "@" + remote.ip_address);
         const copyPrompted = player.askedForPwd;
