@@ -461,6 +461,9 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const localPublicPath = "C:\\Users\\root\\.ssh\\id_rsa.pub";
         const targetUsername = remote.accounts[1].user;
         const targetPassword = remote.accounts[1].pwd;
+        const commandFS = nodes[0].fileSystem;
+        const removedLegacyKeygenBinary = commandFS.deleteFile("C:\\System\\bin\\ssh-keygen", 0);
+        const removedLegacyCopyIdBinary = commandFS.deleteFile("C:\\System\\bin\\ssh-copy-id", 0);
         const run = async commandText => {
             const previousLineCount = win.displayLines.length;
             win.inputStr = commandText;
@@ -470,6 +473,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             return win.displayLines.slice(previousLineCount).join("\\n");
         };
         const keygenOutput = await run("SSH-KEYGEN");
+        const keygenBinaryMigrated = commandFS.exists("C:\\System\\bin\\ssh-keygen");
         const privateContent = nodes[0].fileSystem.readFile(localPrivatePath, 0);
         const publicContent = nodes[0].fileSystem.readFile(localPublicPath, 0);
         const privateFileExists = nodes[0].fileSystem.exists(localPrivatePath);
@@ -483,6 +487,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         if (privateContent === "File not found") return { keygenOutput, privateContent, publicContent, privateFileExists, publicFileExists, directoryExists: nodes[0].fileSystem.exists("C:\\Users\\root\\.ssh"), binaryExists: nodes[0].fileSystem.exists("C:\\System\\bin\\ssh-keygen"), accountIndex: player.authAccountIndex, currentUser: nodes[0].accounts[player.authAccountIndex]?.user };
         const pair = JSON.parse(privateContent);
         const copyPrompt = await run("SSH-COPY-ID " + targetUsername + "@" + remote.ip_address);
+        const copyIdBinaryMigrated = commandFS.exists("C:\\System\\bin\\ssh-copy-id");
         const copyPrompted = player.askedForPwd;
         const copyOutput = await run(targetPassword);
         const authorizedPath = "C:\\Users\\" + targetUsername + "\\.ssh\\authorized_keys";
@@ -499,6 +504,10 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         await run("EXIT");
         return {
             keygenOutput,
+            removedLegacyKeygenBinary,
+            removedLegacyCopyIdBinary,
+            keygenBinaryMigrated,
+            copyIdBinaryMigrated,
             privateFileCreated: privateContent !== "File not found",
             privateFileExists,
             publicFileExists,
@@ -517,6 +526,10 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             finalStack: player.nodeStack.slice()
         };
     });
+    expect(sshKeyProbe.removedLegacyKeygenBinary).toBe(true);
+    expect(sshKeyProbe.removedLegacyCopyIdBinary).toBe(true);
+    expect(sshKeyProbe.keygenBinaryMigrated).toBe(true);
+    expect(sshKeyProbe.copyIdBinaryMigrated).toBe(true);
     expect(sshKeyProbe.keygenOutput).toContain("Your identification has been saved");
     expect(sshKeyProbe.privateFileCreated).toBe(true);
     expect(sshKeyProbe.privateFileExists).toBe(true);
