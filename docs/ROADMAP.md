@@ -1,6 +1,6 @@
 # Roadmap and Outstanding Work
 
-This roadmap separates repository-confirmed limitations from proposed work inferred during the audit. The project owner should approve priorities and intended design before candidate items become commitments.
+This roadmap separates repository-confirmed limitations from proposed work. The owner controls gameplay, visual direction and roadmap priorities; the assistant owns routine engineering execution within the agreed direction.
 
 ## Current release posture
 
@@ -21,14 +21,14 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 
 ## Foundation restructuring — active direction
 
-The owner has redirected post-M1 work toward major foundation restructuring and future-proofing. Use incremental, behavior-preserving changes backed by the automated browser regression; do not make owner-run smoke tests a gate for routine work.
+The owner has redirected post-M1 work toward major foundation restructuring and future-proofing. Use incremental, behavior-preserving changes backed by the automated browser regression; do not make owner-run smoke tests a gate for routine work. The assistant owns routine engineering delivery, including merging completed and validated refactors within agreed scope.
 
 - [ ] Reduce persistence/global-state/script-order coupling in measured slices; avoid a broad rewrite.
 - [ ] Continue extracting cohesive runtime responsibilities from `main.js` while preserving classic-script compatibility.
 - [x] **World persistence orchestration extraction — VERIFIED and merged (PR #7).** Save/load snapshots, brute-force checkpoints and background-save diagnostics moved from `main.js` to `js/persistence/worldPersistence.js`; classic-script integration and public function names are preserved. Actions [#256](https://github.com/Doomlazer/Hacker2000/actions/runs/52486223570) passed on `win11-arm-h2k`.
 - [x] **Shared IndexedDB transaction boundary — VERIFIED and merged (PR #5).** `H2KIndexedDB` owns database opening, existing-store setup, transaction completion/error/abort handling and connection closure for both `ArrayStorage` and `FileSystem`. Actions [#250](https://github.com/Doomlazer/Hacker2000/actions/runs/52484744563) passed on `win11-arm-h2k`. The v2 database schema and stored record formats are unchanged.
 
-**Current batch — AUTOMATED-VERIFIED, PR OPEN:** the virtual-computer generation boundary is being extracted from `js/computer/computerUtils.js` into `js/computer/computerGeneration.js` on branch `refactor/extract-computer-generation`. The six generation functions retain their global names and current algorithms. The existing Playwright scenario now checks generated account/node metadata, standard filesystem layout and commands, provider/DNS host mapping, DNS filesystems, mailbox folder/password consistency and the special Mal90 computer. No additional fresh-world boot was added. Full Actions verification passed in [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) on self-hosted `win11-arm-h2k`; the Playwright job and browser regression step succeeded for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. PR #10 remains open and must not be merged without owner approval.
+**Latest batch — AUTOMATED-VERIFIED and MERGED (PR #10):** the virtual-computer generation boundary moved from `js/computer/computerUtils.js` into `js/computer/computerGeneration.js`. The six generation functions retain their global names and current algorithms. The existing Playwright scenario checks generated account/node metadata, standard filesystem layout and commands, provider/DNS host mapping, DNS filesystems, mailbox folder/password consistency and the special Mal90 computer. No additional fresh-world boot was added. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) passed on self-hosted `win11-arm-h2k` for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. PR #10 merged to `main` at `02c8a4e999a33659a85fc13055170516733382ed`.
 
 ## P1 — Resolve known integration and usability debt
 
@@ -64,9 +64,8 @@ These are candidate design topics, not confirmed commitments:
 
 ## Immediate next work
 
-1. PR #10's computer-generation extraction is AUTOMATED-VERIFIED by Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) on `win11-arm-h2k`; the tested application-code revision is `5cf667d9824fe7a037171da00a32f7adda020c98`.
-2. PR #10 remains open. Await explicit owner approval before merging.
-3. After the PR disposition, inspect remaining responsibility boundaries in the computer/runtime subsystem and choose one cohesive, behavior-preserving extraction based on the resulting source. Do not pre-commit to a design before reviewing the boundaries.
+1. PR #10 is merged at `02c8a4e999a33659a85fc13055170516733382ed`; its tested application-code revision passed Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515).
+2. Re-audit remaining responsibility boundaries in the computer/runtime subsystem and choose one cohesive, behavior-preserving extraction based on the current source. Do not pre-commit to a design before reviewing the boundaries.
 
 ## Priority policy
 
