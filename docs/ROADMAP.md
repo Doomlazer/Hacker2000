@@ -164,3 +164,18 @@ The regular Playwright regression suite now runs in installed Microsoft Edge via
 - **Filesystem verification boundary:** covered filesystem persistence is automated-VERIFIED. Owner deferred human repetition; do not describe it as human-verified or universally durable.
 - **OBSERVED / USER-REPORTED:** clicking inside the email body unexpectedly changes the selected email. Deferred for follow-up; do not expand M1 into a mail UI overhaul unless this blocks acceptance of direct mailbox access.
 - **Still outstanding / classify before closure:** normal-browser fresh-world/resume smoke test; full email UI send/receive; active nuclear-event persistence; per-callsite background-save failure injection; reader/card/audio/Minesweeper child-window reload lifecycle. These are not all automatically M1 blockers; compare each against the agreed M1 acceptance criteria before deciding. QA accounts and test hooks remain a pre-release/player-registration cleanup gate.
+
+
+## M1 acceptance review — 2026-12-28
+
+**Disposition: the agreed M1 persistence acceptance criteria are covered by passing automated regression.** Actions [#233](https://github.com/Doomlazer/Hacker2000/actions/runs/52476375786) passed on self-hosted `win11-arm-h2k` against `bd2bbf20bf66f373a2150bf6a9d35153f8e917ae`. Verified paths include player/remote filesystem mutation and reload persistence, email-provider mailbox data, player/world/DNS state, game-clock continuity, exact brute-force checkpoint restoration, terminal transcript ordering, direct mailbox access, representative save-failure reporting/recovery, and atomic world-array rollback.
+
+The owner explicitly deferred human repetition of filesystem persistence tests; automated verification is the accepted evidence for those covered paths. Do not describe them as human-verified or universally durable.
+
+**Not M1 blockers by themselves:** full email UI send/receive coverage, active nuclear-event persistence, independent failure injection at every background-save callsite, reader/card/audio/Minesweeper child-window lifecycle, audio autoplay/URL behavior, and general focus/drag/scroll/map interaction coverage. These remain broader P0 baseline or follow-up items and should be handled as separately scoped work, not silently added to M1.
+
+**Remaining practical closeout check:** a short ordinary-browser smoke test of fresh startup/resume and the primary terminal/mail/brute interactions is useful to catch browser/UI integration issues not represented by Playwright. It must not repeat filesystem persistence test cases. If the owner elects to defer this smoke check, document that limitation rather than claiming manual validation.
+
+**Known deferred issue:** clicking inside the email body unexpectedly changes the selected email (OBSERVED / USER-REPORTED). Keep out of M1 unless it blocks the newly verified direct-mailbox access path. Do not start a mail-app overhaul.
+
+**Temporary QA cleanup:** test accounts, credentials, `?testMode=1`, `window.__H2K_TEST__`, and Playwright scaffolding remain intentionally in place for validation. Remove them before release or player-registration implementation, as previously agreed.
