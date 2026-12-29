@@ -63,6 +63,8 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `MAP RESET` | Re-center map, set `mapScale` to 5, and reset map-render progress counters; does not reset city/node visibility or the population threshold |
 | `DNSLOOKUP [domain]` | Resolve a domain using simulated DNS |
 | `SSH [IP]` / `SSH [USER@IP]` | Connect to simulated remote computer |
+| `SSH-KEYGEN` | Generate a virtual filesystem-backed simulated key pair for the active account |
+| `SSH-COPY-ID [USER@IP]` | Password-authenticate to the target account and install the public key in its `authorized_keys` file |
 | `MAL [COMMAND]` | Run a command locally while connected remotely |
 | `DIAL [number]` | Place a simulated phone call |
 | `HANGUP` | End simulated phone call |
@@ -81,7 +83,7 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 
 The in-game manual is the player-facing command guide. This table is a source-level index, not a guarantee that every command works identically on every simulated node.
 
-SSH connections can be chained through intermediate computers. The player's node stack represents the route; each `EXIT` unwinds one hop and restores the preceding hop's effective account. Authentication state is tracked per hop in `player.authAccountStack`; legacy saves without this field are reconstructed from node session state. Successful SSH log entries identify `password` or `cached credentials` authentication. The cached-account mechanism is not public-key authentication. Chained SSH / hop-by-hop EXIT behavior is covered by `tests/e2e/authentication.spec.js`.
+SSH connections can be chained through intermediate computers. The player's node stack represents the route; each `EXIT` unwinds one hop and restores the preceding hop's effective account. Authentication state is tracked per hop in `player.authAccountStack`; legacy saves without this field are reconstructed from node session state. Successful SSH log entries identify `password`, `cached credentials`, or `publickey` authentication. The simulated key workflow stores the private identity under the source account's `C:\\Users\\<user>\\.ssh` directory and the public identity in the target account's `authorized_keys`. `h2k-sim-rsa` is a game-level key identity/fingerprint format, not production cryptography; no real network connections or cryptographic SSH handshake are performed. Chained SSH / hop-by-hop EXIT behavior is covered by `tests/e2e/authentication.spec.js`.
 
 ## Startup progress semantics
 
