@@ -180,18 +180,31 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 
 - `doKeyDown()` returns immediately after clearing `player.intro`, so the dismissal key is consumed rather than delivered to the active window. `doMouseDown()` retains its original behavior; mouse dismissal was already working and is not part of this fix.
 - The unrelated empty-terminal Enter guard was removed. Empty commands retain their original terminal behavior; the intro dismissal fix prevents the dismissal key from generating one in the first place.
-- Playwright now dispatches real `keydown` events for Enter and an ordinary character while the intro is active, asserting that the intro closes but terminal input/output remains unchanged. It also retains the mouse-dismissal assertion.
+- Playwright now dispatches real `keydown` events for Enter and an ordinary character while the intro is active, asserting that the intro closes but terminal input/output remains unchanged. Mouse dismissal is unchanged and intentionally not part of this regression.
 - Manual title-screen confirmation in the user's normal browser remains useful.
 
 
-## M1 current status — 2026-12-29
+## M1 current status — 2026-12-29 (updated after keyboard-only correction)
 
-- **Branch:** `maintenance/m1-test-harness`
-- **Latest tested HEAD:** `71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b`
-- **Latest regression:** [Actions #102](https://github.com/Doomlazer/Hacker2000/actions/runs/52459570523) passed on self-hosted runner `win11-arm-h2k`; 1 Playwright test passed in 2.1 minutes. This run includes the full background-persistence save-call audit.
-- **Automated coverage:** local/remote authentication; terminal TOUCH/WRITE/DEL; filesystem content/deletion across two real reloads; email-provider filesystem and synthetic inbox message persistence; DNS server/key persistence; player/map/nuclear-state snapshot persistence; game-clock continuity; injected FileSystem, ArrayStorage and command-dispatch save-failure reporting/recovery.
-- **Limitations:** no active nuclear event is generated; not every background save call site is independently failure-injected; partial multi-record commit recovery is not tested; synthetic email coverage does not replace testing normal email UI interactions. The intro keyboard fix exists in `js/control.js`; the latest Playwright revision now exercises actual Enter and ordinary-key events while leaving mouse handling unchanged.
-- **Startup timing:** headless Playwright measured about 92.5 seconds fresh-world initialization and 9.1–9.6 seconds for resume. The owner reports about 7 seconds locally and under 10 seconds in Edge on the runner. Treat the headless measurement as environment-specific; do not optimize without an Edge-versus-Playwright comparison.
-- **Remaining human checks:** fresh-world startup, saved-world resume, ordinary email UI interactions, and title-screen dismissal using Enter and an ordinary key. The owner intends to do these against the GitHub Pages build after merge.
-- **Before release/player registration:** remove temporary QA accounts and credentials, `?testMode=1`, `window.__H2K_TEST__`, and the temporary Playwright/test scaffolding. Do not remove them before the agreed human validation.
-- **Workflow:** keep work on the maintenance branch until the owner authorizes merging to `main`; the owner has agreed to finish M1, then merge, then perform human testing on the published version.
+### Status vocabulary
+
+- **VERIFIED:** supported by a successful named automated run or an explicitly reported manual test. State the exact evidence and tested commit/scope.
+- **IMPLEMENTED — UNVERIFIED:** source/test changes are committed, but the relevant automated run or manual check has not passed or been reported.
+- **OBSERVED / SOURCE-AUDITED:** directly observed in source or a reproducible report, but not runtime-verified.
+- **PROPOSED / SPECULATIVE:** an idea or inferred risk, not an implemented change or confirmed defect.
+- **DEFERRED:** intentionally out of current scope; do not implement without a new design/approval step.
+- Historical log entries are chronological. Later correction entries supersede earlier mistaken findings; do not treat superseded statements as current status.
+
+### Current branch pickup point
+
+- **Branch:** maintenance/m1-test-harness
+- **Latest documented branch HEAD:** dac21d9d0da7bd58858f3b97e83d1a5c92a6fdac (latest documentation commit recorded after the keyboard-only correction; verify remote HEAD before further edits).
+- **Base:** main remains unchanged; PR #1 is open and must not be merged without owner authorization.
+- **Last VERIFIED full M1 regression:** Actions #102 passed on self-hosted runner win11-arm-h2k, 1 Playwright test in 2.1 minutes, against commit 71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b. This proves the persistence suite at that commit, not later intro-test revisions.
+- **IMPLEMENTED — UNVERIFIED:** keyboard-only intro correction and revised Playwright test. doKeyDown() consumes the dismissal key. The test dispatches actual Enter and ordinary-key events and asserts terminal input/output are unchanged. The latest mouse-path correction restores original doMouseDown() behavior; mouse was already working and is not a changed/fixed behavior. A passing Actions run for this final revision has not yet been confirmed.
+- **VERIFIED at #102:** local/remote authentication; terminal TOUCH/WRITE/DEL; filesystem content/deletion across two real reloads; email-provider filesystem and synthetic inbox message persistence; DNS server/key persistence; player/map/nuclear-state snapshot persistence; game-clock continuity; representative FileSystem, ArrayStorage and command-dispatch save-failure reporting/recovery.
+- **Known test limitations:** no active nuclear event is generated; not every background save call site is independently failure-injected; partial multi-record commit recovery is not tested; synthetic email coverage does not replace normal email UI send/receive testing.
+- **Manual checks NOT YET REPORTED:** fresh-world startup, saved-world resume, ordinary email UI interactions, and title-screen dismissal using Enter and an ordinary key on the published GitHub Pages build.
+- **Performance evidence:** headless Playwright measured about 92.5 seconds fresh-world initialization and 9.1–9.6 seconds for resume. Owner-reported measurements are about 7 seconds locally and under 10 seconds in Edge on the runner. These are differing environments; do not infer a game performance defect or optimize from headless timing alone.
+- **Release cleanup gate — DEFERRED:** remove temporary QA accounts/credentials, ?testMode=1, window.__H2K_TEST__, and temporary test scaffolding before release or before player registration implementation, but not before the agreed human validation.
+- **Next action:** wait for the owner to report the latest Actions run complete; then inspect its result. If it passes, summarize M1 verification gaps and obtain explicit merge authorization. Do not poll Actions or merge autonomously.
