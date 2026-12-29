@@ -14,13 +14,15 @@ index.html
        ├─ util.js / draw.js / control.js / animate.js
        ├─ cards.js / mineSweeper.js / nukes.js
        ├─ users.js / audio.js
-       └─ computer/
-            ├─ computerCommands.js
-            ├─ computerUtils.js
-            ├─ filesystemDB.js
-            ├─ phoneGenerator.js
-            ├─ emailGenerator.js
-            └─ logging.js
+       ├─ computer/
+       │    ├─ computerCommands.js
+       │    ├─ computerUtils.js
+       │    ├─ filesystemDB.js
+       │    ├─ phoneGenerator.js
+       │    ├─ emailGenerator.js
+       │    └─ logging.js
+       └─ persistence/
+            └─ worldPersistence.js
 ```
 
 The source relies heavily on shared global variables and functions. Script order matters: later scripts expect globals/classes created by earlier scripts and the inline setup.
