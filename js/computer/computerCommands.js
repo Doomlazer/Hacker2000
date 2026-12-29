@@ -579,7 +579,7 @@ function touchCommand(win, command) {
         return;
     }
 
-    fs.save().catch(error => console.error("Filesystem save failed after TOUCH:", error));
+    handleBackgroundPersistence(fs.save(), "TOUCH filesystem save");
     win.setText("Created file " + target.resolvedPath);
 }
 
@@ -621,7 +621,7 @@ function writeCommand(win, rawInput) {
         return;
     }
 
-    fs.save().catch(error => console.error("Filesystem save failed after WRITE:", error));
+    handleBackgroundPersistence(fs.save(), "WRITE filesystem save");
     win.setText("File updated: " + target.resolvedPath);
 }
 
@@ -656,7 +656,7 @@ function deleteFileCommand(win, command) {
         return;
     }
 
-    fs.save().catch(error => console.error("Filesystem save failed after DEL:", error));
+    handleBackgroundPersistence(fs.save(), "DEL filesystem save");
     win.setText("Deleted file " + target.resolvedPath);
 }
 
