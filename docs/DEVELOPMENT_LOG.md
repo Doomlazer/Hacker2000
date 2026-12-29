@@ -311,3 +311,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Implemented — unverified:** keyboard-only intro input regression; atomic global array batch save and its mid-transaction abort/rollback regression.
 - **Last verified full M1 regression:** Actions #102 at commit `71c0e25c64e3ef2a11c8ccf1f33f49d85c28de7b`; it predates both latest test revisions.
 - **Next source/design priority:** clarify saved-world behavior for player activities whose state contains live window objects. The audit found different semantics for reader/card/audio UI, active brute-force work, and Minesweeper board state. Do not blanket-reset or claim a defect without defining and testing intended reload behavior.
+
+
+## 2026-12-29 — Deeper player activity/window reload source trace
+
+- **Evidence type:** OBSERVED / SOURCE-AUDITED only; no runtime reproduction yet.
+- The saved `gUsers[0]` player object contains nested `aniRect` instances. JSON parsing reconstructs plain objects, not their prototype methods.
+- The resume path rebuilds the main terminal but does not re-add child windows to `cast`. It explicitly resets only proxy and mail references.
+- Reader/card/audio references are UI-oriented; the card piles themselves are stored in separate player arrays. Brute-force windows are also active simulation jobs: `doBrute()` runs every frame and calls `setText()` when a job cracks. A deserialized active brute object has no such method, creating a plausible crash path if it completes after reload. Minesweeper stores its board state on its window object and is not reattached to `cast`.
+- **Not established:** whether the intended behavior is to resume active brute jobs/windows or cancel them on reload; whether Minesweeper should preserve an in-progress board; whether child UI windows should reopen.
+- **No implementation change made.** Clearing all references could silently cancel work and discard game state; rehydrating all windows is a wider feature. This needs a design decision and focused runtime regression.
