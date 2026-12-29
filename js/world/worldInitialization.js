@@ -189,7 +189,7 @@ async function createAllFS() {
             });
         }
 
-        drawFSProgress(end, locations.length);
+        drawFSProgress(end, locations.length, 0, "Creating game world");
         drawFSProgress(0, locations.length, 1);
     }
     h2kStartupMark("filesystem-generation-complete", {
