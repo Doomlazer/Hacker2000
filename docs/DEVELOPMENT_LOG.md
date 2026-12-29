@@ -321,3 +321,16 @@ Historical entries remain chronological, but when a later investigation corrects
 - Reader/card/audio references are UI-oriented; the card piles themselves are stored in separate player arrays. Brute-force windows are also active simulation jobs: `doBrute()` runs every frame and calls `setText()` when a job cracks. A deserialized active brute object has no such method, creating a plausible crash path if it completes after reload. Minesweeper stores its board state on its window object and is not reattached to `cast`.
 - **Not established:** whether the intended behavior is to resume active brute jobs/windows or cancel them on reload; whether Minesweeper should preserve an in-progress board; whether child UI windows should reopen.
 - **No implementation change made.** Clearing all references could silently cancel work and discard game state; rehydrating all windows is a wider feature. This needs a design decision and focused runtime regression.
+
+
+## 2026-12-29 — Restore active brute-force jobs and terminal session on reload
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Code commit:** `7cc9043d44587678eb978dfe41a294a0aac5afcb`
+- **Regression commit:** `e0e6d3eccffbe5d5118b802d20f29369fcc07deb`
+- **Owner-approved behavior:** Reload resumes active brute-force jobs with their windows restored. The previous terminal output remains visible, and `Welcome back...` is appended after that transcript.
+- **Implementation:** `restoreBruteForceWindows()` restores each valid saved brute window's `aniRect` prototype and adds it back to `cast`, while preserving the saved job fields and `player.bruteWindow` membership. The existing terminal transcript string format is retained; saved display lines are restored before the welcome-back message is appended.
+- **Automation:** Playwright creates a QA brute-force job and a unique terminal output marker before a full reload. After reload it asserts that the marker precedes the welcome-back line, the brute window is a live `aniRect` attached to `cast`, and another brute-search step executes.
+- **Scope:** Does not restore or clear reader/card/audio/Minesweeper windows. Their reload behavior remains a separate lifecycle question. No IndexedDB schema, object-store, key or record-format change.
+- **Verification:** IMPLEMENTED — UNVERIFIED. The new code/test revision has been committed and triggers the browser workflow. Await the owner's completion signal; do not poll or claim a passing result before it is reported.
+- **Next:** Inspect the Actions result when the owner reports completion; fix any regression within this approved scope, then update this status. Keep the branch unmerged until M1 review and explicit merge approval.
