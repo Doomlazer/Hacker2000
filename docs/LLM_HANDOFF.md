@@ -7,7 +7,7 @@
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000)
 - Default branch: main.
-- Main HEAD immediately before this handoff refresh: 3dc195b355f2a4890c590c8b8c27d50b9f877937. This handoff commit will advance main; on the next session, resolve the live main HEAD before relying on any SHA.
+- Main HEAD immediately before this handoff refresh: f0aa32eacdfb936b2a0f2bf9efe2648359c5bf6b. This handoff commit will advance main; on the next session, resolve the live main HEAD before relying on any SHA.
 - Latest merged application change: PR #36, merge commit 18451660d51bc922c6b7b2af150dc686575473e8.
 - Latest verified application/test revision: PR #36 head 56d76129166b3532c183f363de9d22ebd8736e13. Full Playwright browser regression passed on self-hosted win11-arm-h2k in [Actions run #380](https://github.com/Doomlazer/Hacker2000/actions/runs/52595208893).
 - Documentation-only commits after PR #36 do not change the tested application revision. GitHub Pages is enabled and the repository homepage is https://doomlazer.github.io/Hacker2000/; live deployment status was not independently verified.
