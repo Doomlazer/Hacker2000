@@ -1055,7 +1055,12 @@ async function loadAllArrays() {
     restoreBruteForceWindows();
 
     // The welcome line is intentionally last: setText() also speaks it when
-    // text-to-speech is enabled, so it must not run during filesystem loading.
+    // text-to-speech is enabled, so it must not run until all filesystem loads
+    // and compatibility migrations have completed.
+    h2kStartupMark("resume-welcome-back", {
+        loadedFilesystemCount: nodes.filter(node => !!node.fileSystem).length,
+        totalFilesystemCount: nodes.length
+    });
     cast[0].setText("Welcome back...");
     showDevelopmentTestCredentials();
 
