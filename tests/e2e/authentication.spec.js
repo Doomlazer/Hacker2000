@@ -114,6 +114,16 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     );
     // The source datasets intentionally differ: only location-aligned nodes
     // receive generated filesystems in a fresh world. Preserve this boundary.
+    const fileContentProfile = await page.evaluate(
+        () => window.__H2K_TEST__.profileFileContentDeduplication()
+    );
+    console.log("[H2K FILE CONTENT PROFILE]", JSON.stringify(fileContentProfile));
+    expect(fileContentProfile.fileSystemCount).toBe(9986);
+    expect(fileContentProfile.fileCount).toBeGreaterThan(0);
+    expect(fileContentProfile.uniqueContentCount).toBeGreaterThan(0);
+    expect(fileContentProfile.totalUtf8Bytes).toBeGreaterThanOrEqual(fileContentProfile.uniqueUtf8Bytes);
+    expect(fileContentProfile.theoreticalDuplicateUtf8Bytes).toBeGreaterThanOrEqual(0);
+
     expect(computerGeneration.nodeCount).toBe(10000);
     expect(computerGeneration.locationCount).toBe(9986);
     expect(computerGeneration.nodeCount - computerGeneration.locationCount).toBe(14);
