@@ -400,6 +400,50 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(localLogin.authenticated).toBe(true);
     expect(localLogin.accountIndex).toBe(1);
 
+    progress("Checking Unix-like SU account switching and filesystem identity");
+    const suProbe = await page.evaluate(async () => {
+        if (player.nodeStack.length !== 1) throw new Error("SU test requires the local computer session.");
+        const terminal = cast[0];
+        setCurrentAuthAccount(0);
+        const targetUsername = nodes[0].accounts[1].user;
+        const userSwitch = await window.__H2K_TEST__.runTerminalCommand(0, "SU " + targetUsername);
+        const userIndex = player.authAccountIndex;
+        const configFile = nodes[0].fileSystem.getItem("C:\\config.cfg");
+        const userCannotWriteRootFile = !nodes[0].fileSystem.hasPermission(configFile, userIndex, "write");
+
+        const rootPrompt = await window.__H2K_TEST__.runTerminalCommand(0, "SU root");
+        await window.__H2K_TEST__.runTerminalCommand(0, "incorrect-password");
+        await window.__H2K_TEST__.runTerminalCommand(0, "incorrect-password");
+        const failedSwitch = await window.__H2K_TEST__.runTerminalCommand(0, "incorrect-password");
+        const remainedUnprivileged = player.authAccountIndex === 1 && player.nodeStack.length === 1;
+
+        await window.__H2K_TEST__.runTerminalCommand(0, "SU root");
+        const rootPassword = nodes[0].accounts[0].pwd;
+        const rootSwitch = await window.__H2K_TEST__.runTerminalCommand(0, rootPassword);
+        return {
+            userSwitch: userSwitch.output,
+            userIndex,
+            userCannotWriteRootFile,
+            rootPrompt: rootPrompt.output,
+            failedSwitch: failedSwitch.output,
+            remainedUnprivileged,
+            rootSwitch: rootSwitch.output,
+            finalAccountIndex: player.authAccountIndex,
+            rootCanWriteRootFile: nodes[0].fileSystem.hasPermission(configFile, player.authAccountIndex, "write"),
+            nodeStack: player.nodeStack.slice()
+        };
+    });
+    expect(suProbe.userSwitch).toContain("Switched to " + (await page.evaluate(() => nodes[0].accounts[1].user)));
+    expect(suProbe.userIndex).toBe(1);
+    expect(suProbe.userCannotWriteRootFile).toBe(true);
+    expect(suProbe.rootPrompt).toContain("Password for root");
+    expect(suProbe.failedSwitch).toContain("su: Authentication failure");
+    expect(suProbe.remainedUnprivileged).toBe(true);
+    expect(suProbe.rootSwitch).toContain("Switched to root");
+    expect(suProbe.finalAccountIndex).toBe(0);
+    expect(suProbe.rootCanWriteRootFile).toBe(true);
+    expect(suProbe.nodeStack).toEqual([0]);
+
     progress("Authenticating to remote computer");
     const remoteLogin = await page.evaluate(() => window.__H2K_TEST__.authenticate(3));
     expect(remoteLogin.authenticated).toBe(true);
@@ -532,6 +576,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             tryAuthName: player.tryAuthName,
             uName: player.uName,
             authAccountIndex: player.authAccountIndex,
+            authAccountStack: player.authAccountStack,
+            pendingAuth: player.pendingAuth,
             askedForName: player.askedForName,
             askedForPwd: player.askedForPwd,
             phoneMessage: player.phoneMessage,
@@ -541,12 +587,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             node: terminal.node,
             spawnProxyWin,
             logSSH,
+            logSSHAuthentication,
             attachNode,
             setAudioSource,
             playDTMF,
             getRandInt
         };
-        const calls = { proxy: 0, log: 0, attach: 0, audio: null, dtmf: null, console: [] };
+        const calls = { proxy: 0, log: 0, authLog: [], attach: 0, audio: null, dtmf: null, console: [] };
         try {
             const target = {
                 id: 1,
@@ -562,6 +609,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             console.log = (...args) => { calls.console.push(args); };
             spawnProxyWin = () => { calls.proxy++; player.proxyWindow.push({}); };
             logSSH = () => { calls.log++; };
+            logSSHAuthentication = (...args) => { calls.authLog.push(args[3]); };
             attachNode = (win, node) => { calls.attach++; win.node = node; };
             terminal.setText = value => { terminal.text = value; };
             terminal.setProxyText = () => {};
@@ -580,6 +628,9 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             // generated credentials to the browser console.
             target.compromisedAccounts = [];
             player.nodeStack = [0];
+            player.authAccountStack = [0];
+            player.authAccountIndex = 0;
+            player.pendingAuth = null;
             player.askedForName = false;
             player.askedForPwd = false;
             sshCommand(terminal, ["ssh", "cached-user@" + target.ip_address]);
@@ -611,6 +662,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.tryAuthName = originals.tryAuthName;
             player.uName = originals.uName;
             player.authAccountIndex = originals.authAccountIndex;
+            player.authAccountStack = originals.authAccountStack;
+            player.pendingAuth = originals.pendingAuth;
             player.askedForName = originals.askedForName;
             player.askedForPwd = originals.askedForPwd;
             player.phoneMessage = originals.phoneMessage;
@@ -620,6 +673,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             terminal.node = originals.node;
             spawnProxyWin = originals.spawnProxyWin;
             logSSH = originals.logSSH;
+            logSSHAuthentication = originals.logSSHAuthentication;
             attachNode = originals.attachNode;
             setAudioSource = originals.setAudioSource;
             playDTMF = originals.playDTMF;
@@ -659,9 +713,12 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             tryAuthName: player.tryAuthName,
             uName: player.uName,
             authAccountIndex: player.authAccountIndex,
+            authAccountStack: player.authAccountStack,
+            pendingAuth: player.pendingAuth,
             attachNode,
             spawnProxyWin,
             logSSH,
+            logSSHAuthentication,
             logSSHDisconnect,
             setText: terminal.setText,
             setProxyText: terminal.setProxyText,
@@ -682,11 +739,14 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.uName = "qa-user";
             player.tryAuthName = "";
             player.authAccountIndex = 1;
+            player.authAccountStack = [1];
+            player.pendingAuth = null;
             terminal.node = nodes[0];
             terminal.setText = value => { terminal.text = value; };
             terminal.setProxyText = () => {};
             spawnProxyWin = () => { player.proxyWindow.push({}); };
             logSSH = () => {};
+            logSSHAuthentication = () => {};
             attachNode = (win, node) => {
                 attached.push(node.id);
                 win.node = node;
@@ -732,9 +792,12 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.tryAuthName = originals.tryAuthName;
             player.uName = originals.uName;
             player.authAccountIndex = originals.authAccountIndex;
+            player.authAccountStack = originals.authAccountStack;
+            player.pendingAuth = originals.pendingAuth;
             attachNode = originals.attachNode;
             spawnProxyWin = originals.spawnProxyWin;
             logSSH = originals.logSSH;
+            logSSHAuthentication = originals.logSSHAuthentication;
             logSSHDisconnect = originals.logSSHDisconnect;
             terminal.setText = originals.setText;
             terminal.setProxyText = originals.setProxyText;
