@@ -355,6 +355,7 @@ function installDevelopmentTestBridge() {
             if (!win) throw new Error("Could not create the QA brute-resume job.");
 
             win.qaResumeProbe = true;
+            win.qaResumePaused = true;
             win.tryAuthPwd = Math.min(137, passwords.length - 1);
             win.loops = 4;
             win.cracked = false;
@@ -404,6 +405,7 @@ function installDevelopmentTestBridge() {
             // Exercise a prototype method and one real simulation step only
             // after proving that the saved password index and loop count match.
             win.setText("QA brute-force window restored", false);
+            win.qaResumePaused = false;
             const before = { tryAuthPwd: win.tryAuthPwd, loops: win.loops };
             doBrute();
             const progressed = win.tryAuthPwd !== before.tryAuthPwd || win.loops !== before.loops;
