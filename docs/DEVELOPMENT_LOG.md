@@ -195,3 +195,12 @@
 - SSH success logs now identify `password` versus `cached credentials`; SU switches are logged. Removed full-node `console.log` calls from SSH connection logging.
 - Added E2E coverage for root-to-user switching, non-root password challenge/failure/success, filesystem permission identity, per-hop account restoration, and auth-method log output. Verification is pending.
 - Public-key authentication is not yet implemented. The lightweight simulated keypair + authorized-keys design is recommended and tracked in ROADMAP.md; current cached-account auto-authentication must not be described as SSH key authentication.
+
+
+## 2026-12-29 — SSH public-key simulation (owner-requested evaluation)
+
+- **IMPLEMENTED — pending browser verification:** added `SSH-KEYGEN` and `SSH-COPY-ID USER@IP`. Key generation writes a private identity and public identity into the current account's virtual `.ssh` directory; copy-id prompts for the target account password and installs the public identity in its virtual `authorized_keys` file.
+- Subsequent `SSH [IP]` or `SSH USER@IP` checks the source account's key against the target account's authorized keys before falling back to cached credentials or password authentication. Successful logs distinguish `publickey`, `password` and `cached credentials`.
+- This is deliberately a lightweight game simulation: `h2k-sim-rsa` tokens/fingerprints model key identity but do not implement RSA cryptography or a real SSH protocol. Private/public artifacts persist through the existing virtual filesystem/IndexedDB path; no save schema change or external network connection was added.
+- Added E2E coverage for key generation, password-authenticated key installation, subsequent public-key login, and authentication-method logging. Verification is pending.
+- **SU verification:** browser regression suite passed in [Actions run #433](https://github.com/Doomlazer/Hacker2000/actions/runs/52615098904), including account switching, failed password handling, filesystem permissions and session identity restoration.
