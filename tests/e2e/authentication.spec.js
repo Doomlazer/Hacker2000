@@ -472,7 +472,9 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const keygenOutput = await run("SSH-KEYGEN");
         const privateContent = nodes[0].fileSystem.readFile(localPrivatePath, 0);
         const publicContent = nodes[0].fileSystem.readFile(localPublicPath, 0);
-        if (privateContent === "File not found") return { keygenOutput, privateContent, publicContent, directoryExists: nodes[0].fileSystem.exists("C:\\Users\\root\\.ssh"), binaryExists: nodes[0].fileSystem.exists("C:\\System\\bin\\ssh-keygen"), accountIndex: player.authAccountIndex, currentUser: nodes[0].accounts[player.authAccountIndex]?.user };
+        const privateFileExists = nodes[0].fileSystem.exists(localPrivatePath);
+        const publicFileExists = nodes[0].fileSystem.exists(localPublicPath);
+        if (privateContent === "File not found") return { keygenOutput, privateContent, publicContent, privateFileExists, publicFileExists, directoryExists: nodes[0].fileSystem.exists("C:\\Users\\root\\.ssh"), binaryExists: nodes[0].fileSystem.exists("C:\\System\\bin\\ssh-keygen"), accountIndex: player.authAccountIndex, currentUser: nodes[0].accounts[player.authAccountIndex]?.user };
         const pair = JSON.parse(privateContent);
         const copyPrompt = await run("SSH-COPY-ID " + targetUsername + "@" + remote.ip_address);
         const copyPrompted = player.askedForPwd;
@@ -490,6 +492,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         return {
             keygenOutput,
             privateFileCreated: privateContent !== "File not found",
+            privateFileExists,
+            publicFileExists,
             publicFileMatchesPrivate: publicContent.trim() === pair.publicLine,
             copyPrompt,
             copyPrompted,
@@ -503,6 +507,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     });
     expect(sshKeyProbe.keygenOutput).toContain("Your identification has been saved");
     expect(sshKeyProbe.privateFileCreated).toBe(true);
+    expect(sshKeyProbe.privateFileExists).toBe(true);
+    expect(sshKeyProbe.publicFileExists).toBe(true);
     expect(sshKeyProbe.publicFileMatchesPrivate).toBe(true);
     expect(sshKeyProbe.copyPrompt).toContain("Enter password to install the SSH public key");
     expect(sshKeyProbe.copyPrompted).toBe(true);
