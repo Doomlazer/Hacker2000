@@ -1,4 +1,9 @@
-# Current pickup — browser startup diagnosis (2026-12-29)
+# Current pickup — Edge-based CI regression verified (2026-12-29)
+
+- **Branch:** `maintenance/m1-test-harness`; latest change: `81e85ffb5b7a8eaf463637165ab6aadfd062cb0b` (run Edge in normal CI). Documentation update follows this change.
+- **VERIFIED:** Actions #222 ([run](https://github.com/Doomlazer/Hacker2000/actions/runs/52474256598)) passed on self-hosted `win11-arm-h2k`. Job log confirms `H2K_BROWSER_CHANNEL: msedge`; full Playwright regression: 1 test passed in 35.0 seconds.
+- **Important distinction:** only automated CI now uses installed Edge. The game does not force the player's browser. Playwright Chromium is still installed by the workflow; the install step has not been removed.
+- **Next M1 priority:** owner-run manual fresh-world/resume test and normal-browser smoke check. Then address remaining coverage gaps in the DEVELOPMENT_LOG. Keep PR #1 open; do not merge without explicit authorization. # Current pickup — browser startup diagnosis (2026-12-29)
 
 - **Branch:** `maintenance/m1-test-harness`; PR #1 remains open and unmerged; `main` is untouched.
 - **VERIFIED:** Actions [#220](https://github.com/Doomlazer/Hacker2000/actions/runs/52472223779) passed on the self-hosted Windows runner, including bundled Chromium headless/headed, installed Edge headless, and the normal persistence regression.
