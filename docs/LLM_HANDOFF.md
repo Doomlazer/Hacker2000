@@ -4,16 +4,14 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Current main HEAD:** `35252caf099ca9cfa34c162c366647817fc7da59` (PR #9 documentation update after PR #8; PR #10 remains unmerged).
-- **Latest verified full regression:** Actions [#262](https://github.com/Doomlazer/Hacker2000/actions/runs/52488330578), successful on self-hosted `win11-arm-h2k`; the Playwright browser regression passed for PR #8's application-code revision.
-- **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary (Actions #250 passed); PR #7 world persistence orchestration extraction (Actions #256 passed); PR #8 world initialization and development QA harness extraction (Actions #262 passed).
-- **Current work branch:** `refactor/extract-computer-generation`.
-- **Current implementation revision:** `5cf667d9824fe7a037171da00a32f7adda020c98` (application code; subsequent commits are documentation-only).
-- **Current work:** extract six procedural computer-generation functions into `js/computer/computerGeneration.js`; keep `computerUtils.js` focused on interactive/runtime behavior. Extend the existing Playwright scenario with generated-world invariants.
-- **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), OPEN.
-- **Branch tip:** `14844b6267e465e6d020edbb72f38a17081ee469` before this verification-status documentation update.
-- **Verification status:** AUTOMATED-VERIFIED for the application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on `win11-arm-h2k`; the Playwright job and browser regression step passed. Later commits in the PR branch were documentation-only. PR #10 remains OPEN and unmerged pending owner approval.
-
+- **Current main HEAD:** `02c8a4e999a33659a85fc13055170516733382ed` (PR #10 merge commit).
+- **Latest verified full regression:** Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515), successful on self-hosted `win11-arm-h2k`; Playwright passed for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Later PR-branch commits were documentation-only.
+- **Merged architecture steps:** PR #5 shared IndexedDB transaction boundary; PR #7 world persistence orchestration; PR #8 world initialization and development QA harness; PR #10 virtual-computer generation extraction.
+- **Current work branch:** none; PR #10 is merged. Continue from `main`.
+- **Latest completed batch:** six procedural computer-generation functions now live in `js/computer/computerGeneration.js`; `computerUtils.js` remains focused on interactive/runtime behavior.
+- **Pull request:** [#10 — Separate virtual computer generation](https://github.com/Doomlazer/Hacker2000/pull/10), MERGED.
+- **Merge commit:** `02c8a4e999a33659a85fc13055170516733382ed`.
+- **Verification status:** AUTOMATED-VERIFIED for application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98`. Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) completed successfully on `win11-arm-h2k`; the Playwright job and browser regression step passed. No application-code changes followed the tested revision in PR #10.
 
 ## M1 disposition
 
@@ -40,15 +38,15 @@ Keep the development-only QA accounts/credentials, `?testMode=1`, `window.__H2K_
 
 ## Next recommended work
 
-1. PR #10's computer-generation extraction is AUTOMATED-VERIFIED by Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) on `win11-arm-h2k`; the tested application-code revision is `5cf667d9824fe7a037171da00a32f7adda020c98`.
-2. The batch moves `generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()`, and `populateEmailServers()` into `js/computer/computerGeneration.js`; `computerUtils.js` retains window factories and interactive computer behavior.
-3. The existing browser scenario checks generated location/account metadata plus representative filesystem, command, DNS, provider-host, mailbox and special Mal90 invariants without another fresh-world boot.
-4. PR #10 remains OPEN and unmerged; await explicit owner approval before merging.
-5. After the owner decides on PR #10, re-audit the remaining computer/runtime boundary before choosing the next cohesive extraction.
+1. PR #10 is MERGED at `02c8a4e999a33659a85fc13055170516733382ed`; its application-code revision `5cf667d9824fe7a037171da00a32f7adda020c98` passed Actions [#52490630515](https://github.com/Doomlazer/Hacker2000/actions/runs/52490630515) on `win11-arm-h2k`.
+2. The six generation functions now live in `js/computer/computerGeneration.js`; `computerUtils.js` retains interactive/runtime behavior.
+3. The existing Playwright scenario verifies generated account/node metadata, filesystem roots and commands, provider/DNS mappings, mailbox consistency and special Mal90 content.
+4. **Next:** re-audit the remaining computer/runtime responsibility boundaries on the merged `main` and select the next cohesive, behavior-preserving extraction. Do not change gameplay or visuals without first discussing the impact.
 
 ## Development constraints
 
 - Work on a feature or maintenance branch; never commit directly to `main`.
+- The assistant owns routine engineering delivery within agreed scope, including validation, documentation, PR management and merging completed, verified behavior-preserving work. Involve the owner before significant gameplay/visual/project-direction changes or material scope changes; do not ask for separate approval for routine merges.
 - Preserve the design-first sequence: Design → Agree → Implement → Test → Document.
 - Once a work item is approved, carry it through implementation, testing and documentation without requesting approval for every small corrective iteration. Ask again only for a material scope/design change or meaningful side effect.
 - Use the self-hosted GitHub Actions runner `win11-arm-h2k` for Hacker2000 automation.
