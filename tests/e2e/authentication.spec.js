@@ -426,6 +426,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(sshHelpText).toContain("first tries public-key authentication for the local account's username");
     expect(sshHelpText).toContain("logs record whether authentication used publickey, a password, or cached credentials");
     expect(sshHelpText).toContain("Cached credentials are separate from SSH public-key authentication.");
+    expect(sshHelpText).toContain("If no remote SSH hop is active, EXIT closes the terminal window.");
 
     progress("Checking Unix-like SU account switching and filesystem identity");
     const suProbe = await page.evaluate(async () => {
