@@ -105,7 +105,7 @@ function handleAuthenticationInput(win, command) {
                 win.setText("Incorrect. Enter password");
             }
         }
-    else {
+    } else {
         return false;
     }
     return true;
