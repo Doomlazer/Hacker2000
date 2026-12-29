@@ -759,3 +759,12 @@ Historical entries remain chronological, but when a later investigation corrects
 - The previous source-audit note incorrectly proposed extracting this same responsibility a second time. That proposal is superseded.
 - **Next audit target:** actual orchestration in `js/world/worldInitialization.js`: dataset load chain, node preparation, 50-item filesystem generation/save batches, DNS setup, email population and startup transition. The current test already covers generated computer/account/filesystem/provider/DNS/mailbox/special-node invariants.
 - **Constraints:** preserve current startup order and random-call behavior; retain the 9,986-location versus 10,000-node distinction and all IndexedDB/file-system formats. No implementation or behavior change in this correction.
+
+
+## 2026-12-29 — PR #27 inert JSON script cleanup — VERIFIED / MERGED
+
+- Removed four obsolete inert `<script type="tex.javascript">` tags from `index.html`; fresh-world JSON loading continues through the existing `h2kFetchJson()` fetch path.
+- Corrected `.github/workflows/browser-tests.yml` runner labels to `[self-hosted, Windows, X64]`, matching `win11-arm-h2k`.
+- Full Playwright browser regression passed on the self-hosted runner: [Actions run #332](https://github.com/Doomlazer/Hacker2000/actions/runs/52577369096), tested PR head `cf7adfbf1f5f71a0f892522ef37d884be161b117`.
+- PR [#27](https://github.com/Doomlazer/Hacker2000/pull/27) squash-merged as `32cc968b2b582c1ed28426e2ac41a182afb7a0cb`.
+- No gameplay, visual, persistence-schema or external-connectivity changes. The runner correction is CI-only; dataset runtime behavior is unchanged.
