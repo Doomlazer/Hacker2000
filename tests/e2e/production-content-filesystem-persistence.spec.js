@@ -1,0 +1,306 @@
+const { test, expect } = require("@playwright/test");
+
+async function installTemporaryFilesystemDatabase(page, dbName) {
+    await page.goto("/");
+    await page.waitForFunction(() => typeof FileSystem !== "undefined" &&
+        typeof H2KContentRepository !== "undefined");
+    return page.evaluate(async name => {
+        const originalOpenDatabase = FileSystem.openDatabase;
+        const originalGate = H2K_PERSISTENCE_DISABLED;
+        const openTestDatabase = () => new Promise((resolve, reject) => {
+            const request = indexedDB.open(name, 1);
+            request.onupgradeneeded = () => {
+                request.result.createObjectStore("filesystems");
+                request.result.createObjectStore("contents");
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        FileSystem.openDatabase = openTestDatabase;
+        H2K_PERSISTENCE_DISABLED = false;
+        return { originalOpenDatabase: String(originalOpenDatabase), originalGate };
+    }, dbName);
+}
+
+async function cleanupTemporaryFilesystemDatabase(page, dbName) {
+    await page.evaluate(async name => {
+        H2K_PERSISTENCE_DISABLED = false;
+        FileSystem.openDatabase = H2KIndexedDB.openDatabase;
+        await FileSystem.drainPersistence();
+        await new Promise((resolve, reject) => {
+            const request = indexedDB.deleteDatabase(name);
+            request.onsuccess = resolve;
+            request.onerror = () => reject(request.error);
+            request.onblocked = () => reject(new Error("Temporary filesystem database deletion was blocked."));
+        });
+    }, dbName);
+}
+
+test("production FileSystem save and load use content references while retaining legacy reads", async ({ page }) => {
+    const dbName = "__h2k_production_content_save_load__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const makeFile = (content, owner = 0) => ({
+            type: "file", name: "note.txt", owner, extension: "txt",
+            size: content.length, attributes: {}, permissions: {}, content
+        });
+        const fs = new FileSystem("content-node");
+        fs.root.files["note.txt"] = makeFile("new content");
+        await fs.save();
+
+        const stored = await H2KIndexedDB.withTransactionStores(
+            ["filesystems", "contents"], "readonly",
+            (stores, transaction, setResult, fail) => {
+                const fsRequest = stores.filesystems.get("content-node");
+                const contentRequest = stores.contents.getAll();
+                const values = {};
+                let count = 0;
+                const finish = () => { if (++count === 2) setResult(values); };
+                fsRequest.onsuccess = () => { values.snapshot = fsRequest.result; finish(); };
+                contentRequest.onsuccess = () => { values.contents = contentRequest.result; finish(); };
+                fsRequest.onerror = () => fail(fsRequest.error);
+                contentRequest.onerror = () => fail(contentRequest.error);
+            },
+            () => FileSystem.openDatabase()
+        );
+
+        const loaded = await FileSystem.load("content-node");
+        await FileSystem.withTransaction("readwrite", (store, transaction) => {
+            store.put({
+                root: {
+                    type: "folder", name: "C:", owner: 0, files: {
+                        "legacy.txt": makeFile("legacy content")
+                    }, folders: {}
+                }
+            }, "legacy-node");
+        });
+        const legacy = await FileSystem.load("legacy-node");
+
+        return {
+            formatVersion: stored.snapshot.contentFormatVersion,
+            hasInlineContent: Object.prototype.hasOwnProperty.call(
+                stored.snapshot.root.files["note.txt"], "content"
+            ),
+            contentId: stored.snapshot.root.files["note.txt"].contentId,
+            contentCount: stored.contents.length,
+            loadedContent: loaded.root.files["note.txt"].content,
+            legacyContent: legacy.root.files["legacy.txt"].content
+        };
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.formatVersion).toBe(1);
+    expect(result.hasInlineContent).toBe(false);
+    expect(result.contentId).toMatch(/^sha256:/);
+    expect(result.contentCount).toBe(1);
+    expect(result.loadedContent).toBe("new content");
+    expect(result.legacyContent).toBe("legacy content");
+});
+
+test("production saves preserve copy-on-write divergence across computers and same-computer entries", async ({ page }) => {
+    const dbName = "__h2k_production_content_divergence__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const file = (name, content, owner) => ({
+            type: "file", name, owner, extension: "txt", size: content.length,
+            attributes: {}, permissions: {}, content
+        });
+        const a = new FileSystem("computer-a");
+        a.root.files["original.txt"] = file("original.txt", "shared bytes", 10);
+        a.root.files["copy.txt"] = file("copy.txt", "shared bytes", 20);
+        const b = new FileSystem("computer-b");
+        b.root.files["original.txt"] = file("original.txt", "shared bytes", 30);
+        await Promise.all([a.save(), b.save()]);
+
+        const before = await H2KIndexedDB.withTransactionStores(
+            ["filesystems"], "readonly",
+            (stores, transaction, setResult) => {
+                const reqA = stores.filesystems.get("computer-a");
+                const reqB = stores.filesystems.get("computer-b");
+                const values = {};
+                let count = 0;
+                const finish = () => { if (++count === 2) setResult(values); };
+                reqA.onsuccess = () => { values.a = reqA.result; finish(); };
+                reqB.onsuccess = () => { values.b = reqB.result; finish(); };
+            },
+            () => FileSystem.openDatabase()
+        );
+        const oldAId = before.a.root.files["original.txt"].contentId;
+        const oldCopyId = before.a.root.files["copy.txt"].contentId;
+        const oldBId = before.b.root.files["original.txt"].contentId;
+
+        a.root.files["original.txt"].content = "computer A changed it";
+        await a.save();
+        const loadedA = await FileSystem.load("computer-a");
+        const loadedB = await FileSystem.load("computer-b");
+
+        const after = await H2KIndexedDB.withTransactionStores(
+            ["filesystems"], "readonly",
+            (stores, transaction, setResult) => {
+                const req = stores.filesystems.get("computer-a");
+                req.onsuccess = () => setResult(req.result);
+            },
+            () => FileSystem.openDatabase()
+        );
+        return {
+            initiallyShared: oldAId === oldCopyId && oldAId === oldBId,
+            divergedA: after.root.files["original.txt"].contentId !== oldAId,
+            copyRetainedOriginal: after.root.files["copy.txt"].contentId === oldCopyId,
+            computerBRetainedOriginal: oldBId === oldAId,
+            aOriginal: loadedA.root.files["original.txt"].content,
+            aCopy: loadedA.root.files["copy.txt"].content,
+            bOriginal: loadedB.root.files["original.txt"].content
+        };
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.initiallyShared).toBe(true);
+    expect(result.divergedA).toBe(true);
+    expect(result.copyRetainedOriginal).toBe(true);
+    expect(result.computerBRetainedOriginal).toBe(true);
+    expect(result.aOriginal).toBe("computer A changed it");
+    expect(result.aCopy).toBe("shared bytes");
+    expect(result.bOriginal).toBe("shared bytes");
+});
+
+test("loadMany hydrates referenced and legacy filesystems in requested sparse order", async ({ page }) => {
+    const dbName = "__h2k_production_content_load_many__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const make = (id, content) => {
+            const fs = new FileSystem(id);
+            fs.root.files["value.txt"] = {
+                type: "file", name: "value.txt", owner: 0, extension: "txt",
+                size: content.length, attributes: {}, permissions: {}, content
+            };
+            return fs;
+        };
+        await make(8, "eight").save();
+        await make(2, "two").save();
+        await FileSystem.withTransaction("readwrite", store => {
+            store.put({
+                root: {
+                    type: "folder", name: "C:", owner: 0,
+                    files: {
+                        "value.txt": {
+                            type: "file", name: "value.txt", owner: 0, extension: "txt",
+                            size: 6, attributes: {}, permissions: {}, content: "legacy"
+                        }
+                    },
+                    folders: {}
+                }
+            }, 99);
+        });
+
+        const loaded = await FileSystem.loadMany([99, 8, 404, 2]);
+        return loaded.map(fs => ({
+            nodeID: fs.nodeID,
+            existsOnDisk: fs.existsOnDisk,
+            content: fs.root.files["value.txt"]?.content ?? null
+        }));
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result).toEqual([
+        { nodeID: 99, existsOnDisk: true, content: "legacy" },
+        { nodeID: 8, existsOnDisk: true, content: "eight" },
+        { nodeID: 404, existsOnDisk: false, content: null },
+        { nodeID: 2, existsOnDisk: true, content: "two" }
+    ]);
+});
+
+test("same-node saves remain ordered across asynchronous content preparation", async ({ page }) => {
+    const dbName = "__h2k_production_content_save_order__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.prepareFilesystemSnapshot;
+        let releaseFirst;
+        let firstStarted;
+        const firstStartedPromise = new Promise(resolve => { firstStarted = resolve; });
+        const firstGate = new Promise(resolve => { releaseFirst = resolve; });
+        H2KContentRepository.prepareFilesystemSnapshot = async root => {
+            if (root.files["value.txt"].content === "first") {
+                firstStarted();
+                await firstGate;
+            }
+            return originalPrepare.call(H2KContentRepository, root);
+        };
+        try {
+            const make = content => {
+                const fs = new FileSystem("ordered-node");
+                fs.root.files["value.txt"] = {
+                    type: "file", name: "value.txt", owner: 0, extension: "txt",
+                    size: content.length, attributes: {}, permissions: {}, content
+                };
+                return fs;
+            };
+            const first = make("first");
+            const second = make("second");
+            const firstSave = first.save();
+            await firstStartedPromise;
+            const secondSave = second.save();
+            releaseFirst();
+            await Promise.all([firstSave, secondSave]);
+            const loaded = await FileSystem.load("ordered-node");
+            return loaded.root.files["value.txt"].content;
+        } finally {
+            releaseFirst();
+            H2KContentRepository.prepareFilesystemSnapshot = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result).toBe("second");
+});
+
+test("DELETEALL persistence drain waits for content preparation and prevents its commit", async ({ page }) => {
+    const dbName = "__h2k_production_content_deleteall_drain__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.prepareFilesystemSnapshot;
+        let release;
+        let started;
+        const startedPromise = new Promise(resolve => { started = resolve; });
+        const gate = new Promise(resolve => { release = resolve; });
+        H2KContentRepository.prepareFilesystemSnapshot = async root => {
+            started();
+            await gate;
+            return originalPrepare.call(H2KContentRepository, root);
+        };
+        try {
+            const fs = new FileSystem("reset-node");
+            fs.root.files["value.txt"] = {
+                type: "file", name: "value.txt", owner: 0, extension: "txt",
+                size: 4, attributes: {}, permissions: {}, content: "data"
+            };
+            const save = fs.save();
+            await startedPromise;
+            H2K_PERSISTENCE_DISABLED = true;
+            let drained = false;
+            const drain = FileSystem.drainPersistence().then(() => { drained = true; });
+            await Promise.resolve();
+            const waitedForPreparation = !drained;
+            release();
+            const saveRejected = await save.then(() => false, () => true);
+            await drain;
+            const record = await FileSystem.withTransaction(
+                "readonly",
+                (store, transaction, setResult) => {
+                    const request = store.get("reset-node");
+                    request.onsuccess = () => setResult(request.result ?? null);
+                }
+            );
+            return { waitedForPreparation, saveRejected, drained, recordExists: !!record };
+        } finally {
+            release();
+            H2K_PERSISTENCE_DISABLED = false;
+            H2KContentRepository.prepareFilesystemSnapshot = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.waitedForPreparation).toBe(true);
+    expect(result.saveRejected).toBe(true);
+    expect(result.drained).toBe(true);
+    expect(result.recordExists).toBe(false);
+});

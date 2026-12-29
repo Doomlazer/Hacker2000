@@ -1,8 +1,8 @@
 var H2K_PERSISTENCE_DISABLED = false;
 
 /**
- * Shared IndexedDB boundary for the game's existing persistence stores.
- * Database name, version, object stores and stored value formats are unchanged.
+ * Shared IndexedDB boundary for the game's persistence stores.
+ * Schema v3 retains legacy filesystem records and adds immutable file contents.
  */
 class H2KIndexedDB {
     static DB_NAME = "VirtualFileSystemDB";
@@ -154,10 +154,9 @@ class H2KIndexedDB {
 /**
  * Isolated immutable-content repository primitives.
  *
- * These helpers deliberately do not create an object store, change the
- * database version, or participate in FileSystem save/load yet. Callers must
- * prepare payloads before opening a transaction, then call putPrepared()
- * from an active contents-store request callback chain.
+ * The repository supports both isolated test primitives and the production
+ * FileSystem save/load path. Payloads are prepared before opening a transaction;
+ * putPrepared() is called only from an active contents-store request callback chain.
  */
 class H2KContentRepository {
     static RECORD_VERSION = 1;
@@ -427,46 +426,54 @@ class H2KContentRepository {
      * tree. Legacy inline-content snapshots are cloned and returned unchanged.
      * Every file receives its own payload object, even when references dedupe.
      */
-    static async hydrateFilesystemSnapshot(
-        snapshot,
+    static async hydrateFilesystemSnapshots(
+        snapshots,
         openDatabase = () => H2KIndexedDB.openDatabase()
     ) {
-        if (!snapshot || typeof snapshot !== "object") {
-            throw new TypeError("A filesystem snapshot object is required.");
+        if (!Array.isArray(snapshots)) {
+            throw new TypeError("Filesystem snapshots must be provided as an array.");
         }
-        if (snapshot.contentFormatVersion === undefined) {
+
+        const hydratedSnapshots = snapshots.map(snapshot => {
+            if (!snapshot || typeof snapshot !== "object") {
+                throw new TypeError("A filesystem snapshot object is required.");
+            }
+            if (snapshot.contentFormatVersion === undefined) return structuredClone(snapshot);
+            if (snapshot.contentFormatVersion !== 1 || !snapshot.root ||
+                typeof snapshot.root !== "object" || snapshot.root.type !== "folder") {
+                throw new Error("Unsupported or malformed content filesystem snapshot.");
+            }
             return structuredClone(snapshot);
-        }
-        if (snapshot.contentFormatVersion !== 1 || !snapshot.root ||
-            typeof snapshot.root !== "object" || snapshot.root.type !== "folder") {
-            throw new Error("Unsupported or malformed content filesystem snapshot.");
-        }
+        });
 
-        const hydratedSnapshot = structuredClone(snapshot);
         const files = [];
-        const visited = new WeakSet();
-        const visit = folder => {
-            if (!folder || typeof folder !== "object" || folder.type !== "folder" ||
-                !folder.folders || typeof folder.folders !== "object" ||
-                !folder.files || typeof folder.files !== "object" || visited.has(folder)) {
-                throw new Error("Content filesystem snapshot contains a malformed folder tree.");
-            }
-            visited.add(folder);
-            for (const name of Object.keys(folder.files)) {
-                const file = folder.files[name];
-                if (!file || typeof file !== "object" ||
-                    typeof file.contentId !== "string" || file.contentId.length === 0 ||
-                    (file.contentEncoding !== "utf8" && file.contentEncoding !== "bytes") ||
-                    Object.prototype.hasOwnProperty.call(file, "content")) {
-                    throw new Error("Content filesystem snapshot contains a malformed file reference: " + name);
+        for (const snapshot of hydratedSnapshots) {
+            if (snapshot.contentFormatVersion === undefined) continue;
+            const visited = new WeakSet();
+            const visit = folder => {
+                if (!folder || typeof folder !== "object" || folder.type !== "folder" ||
+                    !folder.folders || typeof folder.folders !== "object" ||
+                    !folder.files || typeof folder.files !== "object" || visited.has(folder)) {
+                    throw new Error("Content filesystem snapshot contains a malformed folder tree.");
                 }
-                files.push(file);
-            }
-            for (const name of Object.keys(folder.folders)) visit(folder.folders[name]);
-        };
-        visit(hydratedSnapshot.root);
+                visited.add(folder);
+                for (const name of Object.keys(folder.files)) {
+                    const file = folder.files[name];
+                    if (!file || typeof file !== "object" ||
+                        typeof file.contentId !== "string" || file.contentId.length === 0 ||
+                        (file.contentEncoding !== "utf8" && file.contentEncoding !== "bytes") ||
+                        Object.prototype.hasOwnProperty.call(file, "content")) {
+                        throw new Error("Content filesystem snapshot contains a malformed file reference: " + name);
+                    }
+                    files.push(file);
+                }
+                for (const name of Object.keys(folder.folders)) visit(folder.folders[name]);
+            };
+            visit(snapshot.root);
+        }
 
-        if (files.length === 0) return { root: hydratedSnapshot.root };
+        const contentIds = Array.from(new Set(files.map(file => file.contentId)));
+        if (contentIds.length === 0) return hydratedSnapshots;
 
         return H2KIndexedDB.withTransactionStores(
             ["contents"], "readonly",
@@ -474,7 +481,7 @@ class H2KContentRepository {
                 const records = new Map();
                 let index = 0;
                 const readNext = () => {
-                    if (index >= files.length) {
+                    if (index >= contentIds.length) {
                         try {
                             for (const file of files) {
                                 const record = records.get(file.contentId);
@@ -488,22 +495,18 @@ class H2KContentRepository {
                                 delete file.contentId;
                                 delete file.contentEncoding;
                             }
-                            setResult({ root: hydratedSnapshot.root });
+                            setResult(hydratedSnapshots);
                         } catch (error) {
                             fail(error);
                         }
                         return;
                     }
-                    const file = files[index++];
-                    if (records.has(file.contentId)) {
-                        readNext();
-                        return;
-                    }
+                    const contentId = contentIds[index++];
                     H2KContentRepository.readPrepared(
                         stores.contents,
-                        file.contentId,
+                        contentId,
                         record => {
-                            records.set(file.contentId, record);
+                            records.set(contentId, record);
                             readNext();
                         },
                         fail
@@ -513,6 +516,15 @@ class H2KContentRepository {
             },
             openDatabase
         );
+    }
+
+    static async hydrateFilesystemSnapshot(
+        snapshot,
+        openDatabase = () => H2KIndexedDB.openDatabase()
+    ) {
+        return (await H2KContentRepository.hydrateFilesystemSnapshots(
+            [snapshot], openDatabase
+        ))[0];
     }
 
     /**
@@ -955,7 +967,12 @@ class FileSystem {
         });
 
         fs.existsOnDisk = !!data;
-        if (data) fs.root = data.root;
+        if (data) {
+            const hydrated = await H2KContentRepository.hydrateFilesystemSnapshot(
+                data, () => FileSystem.openDatabase()
+            );
+            fs.root = hydrated.root;
+        }
         fs.loaded = true;
         return fs;
     }
@@ -1002,11 +1019,18 @@ class FileSystem {
             savedRecords.keys.map((nodeID, index) => [nodeID, savedRecords.values[index]])
         );
 
-        return nodeIDs.map(nodeID => {
+        const selectedRecords = nodeIDs.map(nodeID => recordsByNode.get(nodeID) || null);
+        const snapshots = await H2KContentRepository.hydrateFilesystemSnapshots(
+            selectedRecords.filter(Boolean),
+            () => FileSystem.openDatabase()
+        );
+        let snapshotIndex = 0;
+
+        return nodeIDs.map((nodeID, index) => {
             const fs = new FileSystem(nodeID);
-            const data = recordsByNode.get(nodeID) || null;
+            const data = selectedRecords[index];
             fs.existsOnDisk = !!data;
-            if (data) fs.root = data.root;
+            if (data) fs.root = snapshots[snapshotIndex++].root;
             fs.loaded = true;
             return fs;
         });
@@ -1024,24 +1048,35 @@ class FileSystem {
         // Snapshot immediately so later mutations cannot alter this queued save.
         const snapshot = structuredClone({ root: this.root });
 
-        // Queue by node ID so distinct FileSystem instances cannot overwrite
-        // one another out of invocation order within this JavaScript realm.
+        // Queue immediately after the synchronous snapshot so async content
+        // preparation cannot reorder saves from separate FileSystem instances.
         const nodeID = this.nodeID;
         const operation = FileSystem._enqueueNodePersistence(nodeID, async () => {
             if (H2K_PERSISTENCE_DISABLED) {
                 throw new Error("Persistence is disabled because DELETEALL is in progress.");
             }
-            await FileSystem.withTransaction("readwrite", (store, transaction, setResult, fail) => {
-                if (H2K_PERSISTENCE_DISABLED) {
-                    fail(new Error("Persistence is disabled because DELETEALL is in progress."));
-                    return;
-                }
-                store.put(snapshot, nodeID);
-            });
+            const plan = await H2KContentRepository.prepareFilesystemSnapshot(snapshot.root);
+            if (H2K_PERSISTENCE_DISABLED) {
+                throw new Error("Persistence is disabled because DELETEALL is in progress.");
+            }
+            await H2KContentRepository.commitPreparedBatchUnqueued(
+                nodeID,
+                plan.preparedEntries,
+                plan.buildSnapshot,
+                () => FileSystem.openDatabase()
+            );
         });
 
         this._savePromise = operation;
         return operation;
+    }
+
+    // Close the persistence gate before calling this method. Since save/delete
+    // admission checks that gate synchronously, this snapshot covers all work
+    // that could have been admitted before shutdown.
+    static async drainPersistence() {
+        const pending = Array.from(FileSystem._nodePersistenceQueues.values());
+        await Promise.allSettled(pending);
     }
 
     //=====================================================
