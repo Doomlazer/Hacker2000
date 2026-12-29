@@ -431,3 +431,17 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Adjustment:** Keep `paths-ignore` on `push`, where it evaluates newly pushed changes. Restrict the pull-request trigger to `opened` and `reopened` for the initial validation; later same-repository branch updates are handled by the push trigger. Thus a docs-only push skips the test, while any mixed/code push starts it.
 - **Verification:** Workflow configuration committed; the workflow-file update itself is expected to trigger CI. Result remains pending owner report; do not poll Actions.
 - **Limitation:** This relies on the maintenance workflow being updated by pushes to this repository branch, as in the current PR workflow. Fork-based PR update behavior is not covered by this setup.
+
+
+## 2026-12-28 — Controlled Chromium / Edge startup comparison added
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Baseline:** PR #1 branch head before this diagnostic work was `eb3e985d1dd769dc22481159e88f05d640eaebf1`.
+- **Reason:** Existing QA timing attributed approximately 69.1 seconds of fresh-world startup to generating and persisting 9,986 filesystems; JSON loading was under one second and email population/persistence about 0.9 seconds. The owner reports normal local startup around 7 seconds and Edge startup under 10 seconds on the self-hosted runner. The headless Playwright result therefore needs a controlled browser comparison before any optimization.
+- **Instrumentation:** Expanded QA startup events to report total filesystem-generation time separately from total IndexedDB persistence time across all batches, plus world-record preparation and map/DNS setup durations. These diagnostics remain gated by `?testMode=1`; no gameplay or persistence behavior was intentionally changed.
+- **Browser comparisons:** Added a startup-only Playwright diagnostic that measures browser launch, navigation, fresh-world readiness, browser version/user agent, machine-reported concurrency, JSON fetches, world-record preparation, filesystem generation, filesystem persistence, email population/persistence, map/DNS setup, and first-frame timing. Each invocation uses a new Playwright browser context, so it starts with an isolated IndexedDB profile.
+- **CI matrix:** The self-hosted workflow now runs three diagnostic variants before the normal regression suite: bundled Chromium headless, bundled Chromium headed, and installed Microsoft Edge headless. Diagnostic steps use `continue-on-error` so a headed-browser or Edge-launch limitation is recorded without preventing the existing persistence regression from running.
+- **Code/config commits:** `2bc59e9` (browser launch configuration), `3a7f86a` and `24824e8` (fresh-world diagnostic test), `33f8e65` (startup phase totals), and `5d0671d` (CI comparison steps).
+- **Verification status:** IMPLEMENTED — UNVERIFIED. The workflow has been updated and should run on the self-hosted `win11-arm-h2k` runner. No diagnostic result is claimed yet. Per owner instruction, do not poll Actions; the owner will report when the run is complete.
+- **Scope:** Diagnostic instrumentation and test orchestration only. No filesystem-generation algorithm, IndexedDB schema, batch size, concurrency, gameplay, or normal-browser startup behavior was intentionally changed.
+- **Next:** When the owner reports completion, compare launch/navigation overhead and the measured fresh-world phases across the three browser modes. If the comparison isolates a browser-specific cost, investigate that cause before considering any optimization.
