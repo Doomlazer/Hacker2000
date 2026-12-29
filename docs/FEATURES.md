@@ -31,7 +31,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | HELP / scrollable reader | Implemented (source) | `helpCommand()`, `spawnReadWin()` |
 | PWD, LS, CD, READ, CLEAR, DATE, CLOCK | Implemented (source) | Command dispatch and helper functions |
 | FULLSCREEN, EXIT, ULIST, REG, SPEAK | Implemented (source) | Command dispatch |
-| Local MAL command execution | Implemented (source) | `MAL [COMMAND]` dispatch path |
+| Local MAL command execution | Partial / known limitation | `MAL [COMMAND]` checks the local command list, but many handlers still use the terminal's attached remote node/account; full local execution needs owner direction |
 | Text-to-speech output and voice selection | Implemented (source) | `speak()`, player voice/toggle fields |
 | Tab completion | Partial / uncertain | In-game manual says it is "nearly adequate" and lists it as a known bug |
 | Window priority/focus | Partial / uncertain | In-game manual says window priority is still broken sometimes |
