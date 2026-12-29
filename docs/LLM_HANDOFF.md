@@ -1,3 +1,11 @@
+
+## Owner-confirmed network compatibility invariant — 2026-12-29
+
+- SSH connections can be chained through intermediate computers. This is existing gameplay behavior, not a proposed feature.
+- Preserve the full connection stack and active terminal context through multi-hop SSH. Disconnecting the newest hop must restore the preceding session.
+- The regression suite must explicitly cover player → intermediate → third computer, verify stack/context at each hop, then verify one-hop disconnect restoration. Do not claim this coverage exists until a test is implemented and passes.
+- This documentation update records the requirement only; it does not change runtime code or claim new test verification.
+
 ## Repository state
 
 - **Repository:** `Doomlazer/Hacker2000`
