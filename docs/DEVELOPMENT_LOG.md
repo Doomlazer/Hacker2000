@@ -423,3 +423,11 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Mixed changes:** GitHub still starts the workflow if a commit also changes any non-ignored file. Changes to game source, tests, package/configuration files, workflow files, and other non-Markdown paths continue to trigger the browser regression suite.
 - **Verification status:** Workflow configuration is committed; a workflow-file change itself is not ignored, so this commit should trigger a run and exercise the updated workflow. The result is not yet verified. Per owner instruction, do not poll Actions; wait for the owner to report completion.
 - **Scope:** CI scheduling only. No game code or test behavior changed. Documentation-only updates after this commit should not consume the self-hosted Playwright runner.
+
+
+## 2026-12-29 — Refine documentation-only CI filtering for open PRs
+
+- **Finding:** A pull-request `paths-ignore` filter evaluates the PR's accumulated diff from its base branch. Since the workflow file itself is a non-ignored PR change, later documentation-only PR updates could still start Playwright.
+- **Adjustment:** Keep `paths-ignore` on `push`, where it evaluates newly pushed changes. Restrict the pull-request trigger to `opened` and `reopened` for the initial validation; later same-repository branch updates are handled by the push trigger. Thus a docs-only push skips the test, while any mixed/code push starts it.
+- **Verification:** Workflow configuration committed; the workflow-file update itself is expected to trigger CI. Result remains pending owner report; do not poll Actions.
+- **Limitation:** This relies on the maintenance workflow being updated by pushes to this repository branch, as in the current PR workflow. Fork-based PR update behavior is not covered by this setup.
