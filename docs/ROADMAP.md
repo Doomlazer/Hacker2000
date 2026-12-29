@@ -88,3 +88,11 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 
 - **2026-12-29 integration checkpoint:** PR #55 and the isolated filesystem compatibility adapter are AUTOMATED-VERIFIED. The repeated mutation/save audit identified the full current call-site categories and confirmed that `saveAllArrays()` excludes filesystem trees, `deleteFolder()` has no production caller, and DELETEALL's barrier currently covers existing persistence plus brute-force checkpoints only. Next gate is a tested production save coordinator design; do not jump directly to DB migration or wire the isolated batch API into production.
+
+
+### Shared content — production save coordinator
+
+- **Status: DESIGN DEFINED; implementation pending.**
+- Preserve synchronous snapshot capture at FileSystem.save() invocation and immediately enqueue on the existing same-realm per-node queue. Perform async hashing/preparation only inside that queue, then atomically commit contents plus the reference snapshot.
+- Keep one production ordering authority; the isolated batch helper's queue remains test-surface-only. DELETEALL must close admission and drain every filesystem queue plus the existing brute-force checkpoint before database deletion.
+- Next gate: isolated injectable coordinator with browser tests for ordering, snapshot immutability, atomic failure/quota rollback, shared-content divergence, delete isolation and DELETEALL races. Production schema/store migration remains a separate later gate.
