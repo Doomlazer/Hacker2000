@@ -71,3 +71,6 @@ P0 is reliability and regression baseline. Do not add large new systems until co
 
 
 - [x] Fix intro-dismissal keypress leaking into terminal and producing an empty-command syntax error; manual fresh-start confirmation remains pending.
+
+
+- [x] Add QA-only startup timing instrumentation to distinguish browser navigation/assets, fresh-world filesystem generation and writes, email population, and saved-world filesystem restoration. Analyze the next reported Actions run before considering performance changes.

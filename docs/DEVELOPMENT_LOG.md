@@ -181,3 +181,13 @@ The repository's most recent commit at the audit baseline is titled `readmail in
 - **Change:** `doKeyDown()` now clears `player.intro` and immediately returns when the intro is active. The dismissal key is consumed and is not forwarded to the terminal.
 - **Scope:** One-line input-routing correction; no command parser, startup sequence, persistence behavior, or gameplay systems changed.
 - **Verification:** Code and documentation committed on the M1 maintenance branch. Browser regression workflow is triggered; owner will report its result. Manual confirmation should include dismissing the intro and checking that the initial `mal-90` text remains visible.
+
+
+## 2026-12-29 — Add startup timing diagnostics to M1 browser regression
+
+- **Branch:** `maintenance/m1-test-harness`.
+- **Goal:** Explain why the self-hosted runner takes roughly 60–75 seconds to reach game readiness when the owner's local browser takes around 10–20 seconds.
+- **Instrumentation:** In QA mode only, the game records elapsed startup marks for script evaluation, IndexedDB world detection, fresh-world JSON fetches, world-record preparation, filesystem generation versus filesystem persistence (sampled batches plus totals), map/DNS setup, email population versus provider-filesystem persistence, saved-world array restore versus filesystem restore, and the first game frame.
+- **Playwright diagnostics:** Logs navigation response/DOMContentLoaded/load timings, relevant JavaScript and JSON/map resource durations and transfer sizes, and the game's startup timeline after initial startup and each of the two reloads. Existing readiness waits, heartbeats, and persistence assertions remain unchanged.
+- **Scope:** Diagnostics only; no startup ordering, generation strategy, readiness condition, persistence behavior, or gameplay behavior changed. Instrumentation is gated by `?testMode=1`.
+- **Verification:** Commit triggers the existing browser regression. Await the owner's report of the Actions result; do not poll. Compare fresh-world startup with reload timings to determine whether the dominant cost is asset loading, filesystem generation/writes, email population, or saved-filesystem restoration.

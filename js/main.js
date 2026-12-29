@@ -13,6 +13,38 @@ let cast = [];
 let gUsers = [];
 let player;
 let H2K_GAME_READY = false;
+const H2K_STARTUP_DIAGNOSTICS = H2K_TEST_MODE ? {
+    startedAt: performance.now(),
+    events: []
+} : null;
+
+function h2kStartupMark(name, details = {}) {
+    if (!H2K_STARTUP_DIAGNOSTICS) return;
+    H2K_STARTUP_DIAGNOSTICS.events.push({
+        name,
+        elapsedMs: Math.round((performance.now() - H2K_STARTUP_DIAGNOSTICS.startedAt) * 10) / 10,
+        details
+    });
+}
+
+if (H2K_STARTUP_DIAGNOSTICS) {
+    window.__H2K_STARTUP_DIAGNOSTICS__ = H2K_STARTUP_DIAGNOSTICS;
+    h2kStartupMark("main-script-evaluated");
+}
+
+function h2kFetchJson(path, label) {
+    h2kStartupMark(label + "-fetch-start");
+    return fetch(path).then(response => {
+        if (!response.ok) throw new Error("HTTP " + response.status + " loading " + path);
+        return response.json();
+    }).then(data => {
+        h2kStartupMark(label + "-fetch-complete", {
+            itemCount: Array.isArray(data) ? data.length : undefined,
+            featureCount: Array.isArray(data?.features) ? data.features.length : undefined
+        });
+        return data;
+    });
+}
 let locations = [];
 let map = [];
 let mapScale = 5;
@@ -61,6 +93,7 @@ const deck = [
     ];
 
 async function init() {
+    h2kStartupMark("init-start");
     window.addEventListener('click', doClick);
     window.addEventListener('keydown', doKeyDown);  
     window.addEventListener('mousemove', doMouseMove);
@@ -87,9 +120,14 @@ async function init() {
     ctx.fillStyle = '#f4eded';
 
     // has the world been initialized?
-    if (await ArrayStorage.exists("cities")) {
+    const hasSavedWorld = await ArrayStorage.exists("cities");
+    h2kStartupMark("indexeddb-world-check-complete", { hasSavedWorld });
+    if (hasSavedWorld) {
+        h2kStartupMark("resume-load-start");
         await loadAllArrays();
+        h2kStartupMark("resume-load-complete");
     } else {
+        h2kStartupMark("fresh-world-start");
         // this leads to the mal90 author supposedly :)
         locpnum = getRandInt(999) + 1;
 
@@ -99,8 +137,8 @@ async function init() {
         //indexedDB.deleteDatabase("VirtualFileSystemDB");
         shuffle(emailProviders);
 
-        fetch('data/locations.json')
-            .then(response => response.json())
+        h2kFetchJson('data/locations.json', 'locations')
+            .then(data => data)
             .then(data => locations = data)
             .then(result => {
                 shuffle(locations);
@@ -111,8 +149,8 @@ async function init() {
 }
 
 function loadPasswords() {
-    fetch('data/passwords.json')
-        .then(response => response.json())
+    h2kFetchJson('data/passwords.json', 'passwords')
+        .then(data => data)
         .then(data => passwords = data)
         .then(result => {
             shuffle(passwords);
@@ -125,8 +163,8 @@ function loadPasswords() {
 }
 
 function loadCities() {
-    fetch('data/cities.json')
-        .then(response => response.json())
+    h2kFetchJson('data/cities.json', 'cities')
+        .then(data => data)
         .then(data => cities = data)
         .then(result => {
             //console.log(cities);
@@ -138,8 +176,8 @@ function loadCities() {
 }
 
 function loadNodes() {
-    fetch('data/nodes.json')
-        .then(response => response.json())
+    h2kFetchJson('data/nodes.json', 'nodes')
+        .then(data => data)
         .then(data => nodes = data)
         .then(result => {
             shuffle(nodes);
@@ -182,6 +220,7 @@ function loadNodes() {
 
             if (H2K_TEST_MODE) configureDevelopmentTestAccounts();
 
+            h2kStartupMark("world-records-prepared", { nodeCount: nodes.length, locationCount: locations.length });
             createAllFS();
             
         })
@@ -509,8 +548,9 @@ function installDevelopmentTestBridge() {
 }
 
 async function loadMap() {
-    fetch('data/map.json')
-        .then(response => response.json())
+    h2kStartupMark("map-setup-start");
+    h2kFetchJson('data/map.json', 'map')
+        .then(data => data)
         .then(data => map = data)
         .then(async result => {
             // sluff unused map stuff
@@ -527,14 +567,16 @@ async function loadMap() {
             await nodes[1].fileSystem.save();
             fsDNS(nodes[2].fileSystem, DNSServers[1], 2);
             await nodes[2].fileSystem.save();
-
+            h2kStartupMark("map-and-dns-setup-complete");
 
             if (!nodes[256].fileSystem.getFolder(`C:\\Email`)) {
                 console.log("creating all emails")
+                h2kStartupMark("email-population-start");
                 createAllEmails();
                 await saveAllArrays();
             } else {
                 console.log("skipping email creation")
+                h2kStartupMark("email-population-skipped-existing");
                 requestAnimationFrame(frame);
             }
 
@@ -553,6 +595,7 @@ async function loadMap() {
 }
 
 function frame(timestamp) {
+    if (!H2K_GAME_READY) h2kStartupMark("first-game-frame", { timestamp });
     H2K_GAME_READY = true;
     //renderer.beginFrame();
     doBrute();
@@ -576,8 +619,12 @@ function frame(timestamp) {
 
 async function createAllFS() {
     const concurrency = 50;
+    const filesystemGenerationStartedAt = performance.now();
+    let batchIndex = 0;
+    h2kStartupMark("filesystem-generation-start", { computerCount: locations.length, batchSize: concurrency });
 
     for (let i = 0; i < locations.length; i += concurrency) {
+        const batchGenerationStartedAt = performance.now();
 
         const end = Math.min(
             i + concurrency,
@@ -594,18 +641,36 @@ async function createAllFS() {
         );
         // Persist each newly generated filesystem in this batch.
         // Existing filesystems loaded from IndexedDB do not need to be rewritten.
+        const batchGenerationMs = performance.now() - batchGenerationStartedAt;
         const filesystemsToSave = nodes
             .slice(i, end)
             .map(node => node.fileSystem)
             .filter(fs => fs && !fs.existsOnDisk);
+        const batchSaveStartedAt = performance.now();
 
         await Promise.all(
             filesystemsToSave.map(fs => fs.save())
         );
+        const batchSaveMs = performance.now() - batchSaveStartedAt;
+        batchIndex++;
+        if (batchIndex === 1 || end === locations.length || batchIndex % 10 === 0) {
+            h2kStartupMark("filesystem-generation-batch", {
+                completed: end,
+                total: locations.length,
+                generationMs: Math.round(batchGenerationMs),
+                persistenceMs: Math.round(batchSaveMs),
+                newlySavedFilesystems: filesystemsToSave.length
+            });
+        }
 
         drawFSProgress(end, locations.length);
         drawFSProgress(0, locations.length, 1);
     }
+    h2kStartupMark("filesystem-generation-complete", {
+        computerCount: locations.length,
+        batchCount: batchIndex,
+        elapsedMs: Math.round(performance.now() - filesystemGenerationStartedAt)
+    });
     console.log("ALL FILESYSTEMS CREATED");
     installDevelopmentTestBridge();
     const quota = await navigator.storage.estimate();
@@ -618,6 +683,7 @@ async function createAllFS() {
 
 async function createAllEmails() {
     // email population
+    const emailPopulationStartedAt = performance.now();
     const concurrency = 50;
     console.log("Running createAllEmails()")
     for (let i = 0; i < locations.length; i += concurrency) {
@@ -636,6 +702,8 @@ async function createAllEmails() {
     }
     // Persist each email-provider filesystem after all accounts and
     // messages have been populated. Each provider has one server node.
+    const emailPopulationMs = performance.now() - emailPopulationStartedAt;
+    const emailSaveStartedAt = performance.now();
     const emailServerFileSystems = emailProviders
         .map((_, index) => nodes[(index + 1) * 256]?.fileSystem)
         .filter(Boolean);
@@ -643,12 +711,19 @@ async function createAllEmails() {
     await Promise.all(
         emailServerFileSystems.map(fs => fs.save())
     );
+    h2kStartupMark("email-population-complete", {
+        providerFilesystemCount: emailServerFileSystems.length,
+        populationMs: Math.round(emailPopulationMs),
+        persistenceMs: Math.round(performance.now() - emailSaveStartedAt),
+        totalMs: Math.round(performance.now() - emailPopulationStartedAt)
+    });
 
     const quota = await navigator.storage.estimate();
     console.log('Approx total allocated space:', formatBytes(quota.quota));
     console.log('Approx used space:', formatBytes(quota.usage));
     
     speak(introText0, 0, 20);
+    h2kStartupMark("intro-and-first-frame-scheduled");
     requestAnimationFrame(frame);
 }
 
@@ -682,6 +757,8 @@ async function saveAllArrays() {
 }
 
 async function loadAllArrays() {
+    const resumeStartedAt = performance.now();
+    h2kStartupMark("resume-array-load-start");
     nodes = await ArrayStorage.load("nodes");
     //console.log("nodes loaded", nodes)
 
@@ -728,6 +805,12 @@ async function loadAllArrays() {
     //console.log("gUsers loaded", gUsers)
     drawFSProgress(++done, total);
     player = gUsers[0];
+    h2kStartupMark("resume-array-load-complete", {
+        elapsedMs: Math.round(performance.now() - resumeStartedAt),
+        nodeCount: nodes.length
+    });
+    const filesystemRestoreStartedAt = performance.now();
+    h2kStartupMark("resume-filesystem-restore-start", { filesystemCount: nodes.length });
     // Proxy windows are live aniRect instances and cannot be restored from
     // JSON. Clear the serialized copies so the next SSH command recreates one.
     player.proxyWindow = [];
@@ -751,6 +834,11 @@ async function loadAllArrays() {
         done++;
         drawFSProgress(done, total);
     }
+
+    h2kStartupMark("resume-filesystem-restore-complete", {
+        elapsedMs: Math.round(performance.now() - filesystemRestoreStartedAt),
+        filesystemCount: nodes.length
+    });
 
     // Add basic file-management utilities to worlds saved before these commands existed.
     for (const node of nodes) {

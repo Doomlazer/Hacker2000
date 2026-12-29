@@ -145,3 +145,13 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - Narrow input-routing fix only; no parser or startup changes.
 - Manual confirmation still needed: launch fresh, dismiss intro, verify the `mal-90` startup text remains visible and the terminal does not show the empty-command syntax error.
 - Browser regression workflow was triggered by the change. Per owner instruction, do not poll; wait for the owner to report its result.
+
+
+## Startup timing diagnostics — 2026-12-29
+
+- Added QA-mode-only startup timing marks and Playwright reporting on `maintenance/m1-test-harness`.
+- Fresh-world marks separate script/init and IndexedDB detection, JSON asset loading, node preparation, filesystem generation from IndexedDB writes, map/DNS setup, email population from provider-FS writes, and first game frame.
+- Resume marks separate array-record loading from per-computer filesystem restoration.
+- Playwright additionally reports browser navigation milestones and JS/data resource durations/sizes for initial startup and both reloads.
+- Existing readiness signal, 10-second heartbeat, two full reloads and all persistence assertions are unchanged. No gameplay or startup sequence changes were made.
+- The first diagnostic run should identify which phase accounts for the runner's startup delay; wait for the owner to report its Actions result rather than polling.
