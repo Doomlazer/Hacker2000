@@ -167,18 +167,18 @@
 
 ## 2026-12-29 — MAP RESET default zoom alignment (owner-approved)
 
-- **IMPLEMENTED — pending browser verification:** owner indicated scale 5 is the intended reset value, matching fresh-world startup. `MAP RESET` now restores scale 5 rather than 4; command output and in-game help are updated accordingly.
+- **AUTOMATED-VERIFIED:** owner indicated scale 5 is the intended reset value, matching fresh-world startup. `MAP RESET` now restores scale 5 rather than 4; command output and in-game help are updated accordingly. Verified in Actions run #415.
 - Updated the existing map-control E2E expectation from 4 to 5. This is a focused visual-state correction; it does not change map centering, marker visibility, population threshold or persistence.
-- Work is on branch `feature/unix-scan-su-ssh-keys` and is not merged yet. Verification is pending.
+- Included in draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45); run #415 passed the updated map-control regression.
 
 
 ## 2026-12-29 — SCAN behavior modernization (owner-authorized)
 
-- **IMPLEMENTED — pending browser verification:** replaced the random 100-node sample across the entire world with deterministic batches of up to 100 undiscovered, non-nuked hosts in the selected country. Each result reports simulated SSH and, where existing node metadata supports it, DNS/mail services. Hosts are marked discovered and queued; repeated scans continue with remaining hosts.
+- **AUTOMATED-VERIFIED:** replaced the random 100-node sample across the entire world with deterministic batches of up to 100 undiscovered, non-nuked hosts in the selected country. Each result reports simulated SSH and, where existing node metadata supports it, DNS/mail services. Hosts are marked discovered and queued; repeated scans continue with remaining hosts.
 - `SCAN REG` now aggregates all queued registration records into one terminal result rather than repeatedly overwriting the output. Missing location records are reported as unavailable.
 - Updated the in-game manual, Player Reference and Technical Reference. Reworked the existing E2E coverage to isolate two targets and assert service output, multi-record registration, and repeat-scan behavior without stubbing randomness.
 - This is fictional-world simulation only; it does not perform network requests or establish SSH connections.
-- Work is on `feature/unix-scan-su-ssh-keys` / draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45); E2E verification is pending.
+- Included in draft PR [#45](https://github.com/Doomlazer/Hacker2000/pull/45); verified by Actions run #415 and the later full-suite run #462.
 
 
 ## 2026-12-29 — SCAN and MAP RESET verification
@@ -190,17 +190,16 @@
 
 ## 2026-12-29 — Unix-like SU and per-hop SSH session identity (owner-authorized)
 
-- **IMPLEMENTED — pending browser verification:** replaced `SU`'s terminal-window `admins` list mutation with `SU [username]` (default `root`). Root may switch without a password; non-root users must authenticate against the target account. Failed SU password challenges do not disconnect the SSH session or change the active identity.
+- **AUTOMATED-VERIFIED:** replaced `SU`'s terminal-window `admins` list mutation with `SU [username]` (default `root`). Root may switch without a password; non-root users must authenticate against the target account. Failed SU password challenges do not disconnect the SSH session or change the active identity. The active account index is the existing filesystem permission identity.
 - Added `player.authAccountStack` and helpers to keep effective account identity aligned with the SSH hop stack. Successful SSH authentication sets the active account; `EXIT` and failed-login disconnects restore the preceding hop's identity. Legacy saves without the new stack are reconstructed from current node/account state.
 - SSH success logs now identify `password` versus `cached credentials`; SU switches are logged. Removed full-node `console.log` calls from SSH connection logging.
-- Added E2E coverage for root-to-user switching, non-root password challenge/failure/success, filesystem permission identity, per-hop account restoration, and auth-method log output. Verification is pending.
-- Public-key authentication is not yet implemented. The lightweight simulated keypair + authorized-keys design is recommended and tracked in ROADMAP.md; current cached-account auto-authentication must not be described as SSH key authentication.
+- Added E2E coverage for root-to-user switching, non-root password challenge/failure/success, filesystem permission identity, per-hop account restoration, and auth-method log output. Verified in Actions runs #433 and #462.
 
 
 ## 2026-12-29 — SSH public-key simulation (owner-requested evaluation)
 
-- **IMPLEMENTED — pending browser verification:** added `SSH-KEYGEN` and `SSH-COPY-ID USER@IP`. Key generation writes a private identity and public identity into the current account's virtual `.ssh` directory; copy-id prompts for the target account password and installs the public identity in its virtual `authorized_keys` file.
-- Subsequent `SSH [IP]` or `SSH USER@IP` checks the source account's key against the target account's authorized keys before falling back to cached credentials or password authentication. Successful logs distinguish `publickey`, `password` and `cached credentials`.
+- **IMPLEMENTED; full workflow AUTOMATED-VERIFIED in run #462; exact-username refinement is pending run #465:** added `SSH-KEYGEN` and `SSH-COPY-ID USER@IP`. Key generation writes a private identity and public identity into the current account's virtual `.ssh` directory; copy-id prompts for the target account password and installs the public identity in its virtual `authorized_keys` file.
+- Subsequent `SSH USER@IP` checks the source account's key against that exact target account's authorized keys before falling back to password authentication. Without an explicit username, SSH uses the local account name as its default remote username; the separate cached-credential behavior for unqualified SSH remains intact. Successful logs distinguish `publickey`, `password` and `cached credentials`.
 - This is deliberately a lightweight game simulation: `h2k-sim-rsa` tokens/fingerprints model key identity but do not implement RSA cryptography or a real SSH protocol. Private/public artifacts persist through the existing virtual filesystem/IndexedDB path; no save schema change or external network connection was added.
-- Added E2E coverage for key generation, password-authenticated key installation, subsequent public-key login, and authentication-method logging. Verification is pending.
-- **SU verification:** browser regression suite passed in [Actions run #433](https://github.com/Doomlazer/Hacker2000/actions/runs/52615098904), including account switching, failed password handling, filesystem permissions and session identity restoration.
+- Added E2E coverage for key generation, password-authenticated key installation, subsequent explicit-user public-key login, authentication-method logging, owner-only private-key permissions, legacy-save command migration, and key authentication after reload. The full workflow passed in [Actions run #462](https://github.com/Doomlazer/Hacker2000/actions/runs/52618071717). A follow-up now ensures keys only authenticate the requested remote username; its final full-suite result is pending [run #465](https://github.com/Doomlazer/Hacker2000/actions/runs/52618927317).
+- No save schema change, real cryptography, or external network connection was added.
