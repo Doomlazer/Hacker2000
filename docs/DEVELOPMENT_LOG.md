@@ -383,3 +383,14 @@ Historical entries remain chronological, but when a later investigation corrects
 - **Supersedes:** the prior IMPLEMENTED — UNVERIFIED status for the command-driven transcript and filesystem-before-welcome corrections. The older manually inserted transcript marker plus explicit `saveWorld()` test did not establish these behaviors; this run does.
 - **Still not claimed:** owner-run manual fresh-world/resume and normal-browser smoke checks; complete email UI send/receive; active nuclear-event persistence; independent failure injection at every background save call site; reader/card/audio/Minesweeper child-window lifecycle.
 - **Merge/cleanup:** PR #1 remains open; `main` is untouched. No merge without explicit authorization. Keep temporary QA accounts and test harness for the planned manual validation, then remove them before release or player-registration implementation.
+
+
+## 2026-12-29 — Discard keyboard input during startup
+
+- **Branch:** maintenance/m1-test-harness
+- **User-reported issue:** Pressing Enter during new-world generation caused the intro to be dismissed before the game became ready, so the intro was skipped when startup completed.
+- **Source finding:** player.intro is set when the player object is created, before filesystem generation and email population complete. The global keydown handler previously checked the intro flag without checking startup readiness.
+- **Implemented:** doKeyDown() now immediately discards keyboard events while H2K_GAME_READY is false. Input is not queued or replayed. Paste input is also discarded during this period. The ready flag becomes true on the first game frame.
+- **Regression added:** Playwright simulates Enter and ordinary character input while startup is gated, verifies neither changes the intro or terminal state, then verifies post-startup intro dismissal still works.
+- **Status:** IMPLEMENTED — UNVERIFIED. The code and test are committed; awaiting the next self-hosted Actions result. No claim of a verified fix yet.
+- **Scope:** No mouse behavior, post-startup keyboard behavior, gameplay, or persistence format changed.
