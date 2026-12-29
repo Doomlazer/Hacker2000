@@ -89,7 +89,7 @@ The in-game manual is the player-facing command guide. This table is a source-le
 - Array values are stored as JSON strings under named keys. Global world snapshots are written through `ArrayStorage.saveMany()` as one readwrite transaction on the `arrays` store; individual `ArrayStorage.save()` calls remain available for one-record writes.
 - Filesystems are saved/loaded by node ID through `FileSystem`.
 - Main save keys include `map`, `locations`, `passwords`, `cities`, `nodes`, `emailProviders`, DNS state, `gUsers` and `nukes`.
-- Player data is stored within `gUsers` alongside game timer and selected window text/voice data. Several serialized player fields reference live UI windows; the saved-world loader only recreates the main terminal and explicitly resets proxy/mail references. Other child-window fields have unresolved reload semantics (see the M1 handoff); do not assume they are restored correctly or safe to clear.
+- Player data is stored within `gUsers` alongside game timer and selected window text/voice data. On resume, the terminal transcript in `gUsers[3]` is restored before `Welcome back...` is appended. Saved brute-force windows are rehydrated with `aniRect.prototype` and reattached to `cast`, preserving their active search state. Reader/card/audio/Minesweeper child-window reload behavior remains unresolved and is not blanket-reset.
 - New-world filesystem generation runs in batches of 50.
 - The README's recovery command `indexedDB.deleteDatabase("VirtualFileSystemDB")` and in-game `DELETEALL` erase local save data.
 
@@ -135,6 +135,9 @@ The README says the simulated computers/SSH/DIAL are local fiction and do not co
 - Runtime verification status is tracked in `docs/ROADMAP.md` and `docs/LLM_HANDOFF.md`; implementation alone is not proof.
 
 
-### Player child-window reload caveat — source-audited, not runtime-verified
+### Player child-window reload behavior
 
-The player object serialized in `gUsers[0]` may contain nested `aniRect` instances. JSON parsing recreates plain objects, not instances with prototype methods. The resume path recreates the main terminal but does not reattach child windows to `cast`; it explicitly resets proxy/mail references only. Other fields include reader/card/brute/audio/Minesweeper window references. Brute windows are also active per-frame jobs, and successful completion calls `setText()`; a deserialized plain object may therefore fail if an active job completes after reload. This is a source-level risk, not a reproduced runtime failure. No blanket reset or rehydration is implemented pending a defined reload policy.
+- **Brute force — IMPLEMENTED — UNVERIFIED:** `player.bruteWindow` stores active job/window state. Saved entries are rehydrated with `aniRect.prototype`, reattached to `cast`, and retained in the simulation list so `doBrute()` continues. Invalid target/account references are skipped with a warning.
+- **Terminal — IMPLEMENTED — UNVERIFIED:** `gUsers[3]` remains a JSON string containing the saved `displayLines` array. Resume restores those lines before appending `Welcome back...`; no save-record format change is made.
+- **Reader/card/audio/Minesweeper:** Their window and gameplay-state semantics differ. They are not restored by this change and must be handled separately after their intended reload behavior is defined.
+- The new brute/transcript behavior has focused Playwright coverage, but remains IMPLEMENTED — UNVERIFIED until the owner reports a passing Actions run.
