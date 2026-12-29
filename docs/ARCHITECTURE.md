@@ -449,3 +449,8 @@ E2E coverage added for same-node order, mutation-after-invocation snapshot isola
 ## Isolated content-aware save coordinator — verified
 
 **Status: AUTOMATED-VERIFIED; merged PR #56.** Merge commit: `cfc0e438c1fbb67e4680956be3d261a6741017cd`. Browser regression run #509 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52639311223. Added `H2KContentSaveCoordinator`: synchronous detached root capture, per-node ordered queue, asynchronous preparation inside the queue, unqueued atomic commit primitive, and close-and-drain admission semantics. Browser tests cover same-node ordering, mutation-after-invocation isolation, closure during preparation, and drain waiting for an admitted commit. This remains isolated: no production FileSystem.save/delete or DELETEALL wiring, no production contents store, no DB_VERSION/schema change, and no migration. Cross-tab logical invocation ordering remains unsupported.
+
+
+## IndexedDB version 3 — contents-store capability
+
+**Status: IMPLEMENTED — awaiting browser regression in PR.** The database schema version is now 3. The upgrade creates an empty `contents` object store if absent and leaves existing `filesystems` and `arrays` stores and records untouched. Version-2 inline filesystem snapshots remain valid and continue to load through the existing legacy path. This is only the storage capability prerequisite: it does not migrate existing snapshots, write content records, change FileSystem save/load, or alter DELETEALL. Production content persistence must not be enabled until the content-aware load/save integration is implemented and tested together.

@@ -110,3 +110,8 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - **AUTOMATED-VERIFIED; merged PR #56** (merge `cfc0e438c1fbb67e4680956be3d261a6741017cd`). Browser regression #509 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52639311223.
 - Added isolated coordinator with synchronous snapshot capture, same-node ordering, in-queue preparation, atomic unqueued commit, and close-and-drain behavior. Focused browser coverage passed.
 - Production FileSystem and DELETEALL integration, contents-store/schema migration, and cross-tab ordering remain deferred.
+
+
+## IndexedDB version 3 — contents-store capability
+
+**Status: IMPLEMENTED — awaiting browser regression in PR.** The database schema version is now 3. The upgrade creates an empty `contents` object store if absent and leaves existing `filesystems` and `arrays` stores and records untouched. Version-2 inline filesystem snapshots remain valid and continue to load through the existing legacy path. This is only the storage capability prerequisite: it does not migrate existing snapshots, write content records, change FileSystem save/load, or alter DELETEALL. Production content persistence must not be enabled until the content-aware load/save integration is implemented and tested together.

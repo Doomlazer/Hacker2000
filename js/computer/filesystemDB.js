@@ -6,7 +6,7 @@ var H2K_PERSISTENCE_DISABLED = false;
  */
 class H2KIndexedDB {
     static DB_NAME = "VirtualFileSystemDB";
-    static DB_VERSION = 2;
+    static DB_VERSION = 3;
 
     static openDatabase() {
         return new Promise((resolve, reject) => {
@@ -15,6 +15,7 @@ class H2KIndexedDB {
                 const db = event.target.result;
                 if (!db.objectStoreNames.contains("filesystems")) db.createObjectStore("filesystems");
                 if (!db.objectStoreNames.contains("arrays")) db.createObjectStore("arrays");
+                if (!db.objectStoreNames.contains("contents")) db.createObjectStore("contents");
             };
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
