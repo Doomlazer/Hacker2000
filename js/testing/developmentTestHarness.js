@@ -67,6 +67,7 @@ async function verifyWorldInitializationFailurePropagation() {
         map = [];
         cast = [];
         h2kFetchJson = async () => ({ features: [] });
+        loadMap = originals.loadMap;
         createAllEmails = originals.createAllEmails;
         aniRect = function () { this.admins = []; };
         attachNode = () => {};
