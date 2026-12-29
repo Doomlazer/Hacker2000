@@ -13,7 +13,7 @@ This roadmap separates repository-confirmed limitations from proposed work infer
 - [ ] Verify reload/resume of an existing world, including filesystems, email, player state, map and nuclear state.
 - [ ] Reproduce and document persistence failures; define backup/reset behavior before changing the storage schema.
 - [ ] Verify the main interaction loop: terminal input, focus, dragging, scrolling, map interaction and window closing.
-- [ ] Verify core network loop: SCAN → SCAN REG → SSH → authentication → filesystem commands → EXIT.
+- [ ] Verify core network loop: SCAN → SCAN REG → SSH → authentication → filesystem commands → EXIT. A Playwright QA-authentication test has been scaffolded; it still needs a real browser run.
 - [ ] Verify email generation, login, inbox/sent interactions and persistence; recent commit history includes "email still broken" and "readmail indicator", so email deserves focused regression testing.
 - [ ] Verify audio startup and user-provided URL behavior, including browser autoplay restrictions and failure handling.
 
@@ -61,3 +61,10 @@ These are candidate design topics, not confirmed commitments:
 ## Priority policy
 
 P0 is reliability and regression baseline. Do not add large new systems until core startup, save/load and primary hacking loop are reproducible. P1 addresses known rough edges and unfinished integration. P2 requires design-owner decisions. P3 is engineering hardening.
+
+
+## Temporary development tasks
+
+- [ ] Run the Playwright QA authentication test locally and fix any failures.
+- [ ] Expand automated coverage to filesystem mutations, email persistence, failed authentication and reload/resume.
+- [ ] Remove all temporary QA accounts, credentials, test-mode hooks, test tooling and related documentation before release / player-registration implementation.
