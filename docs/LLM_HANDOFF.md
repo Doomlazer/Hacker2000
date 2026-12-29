@@ -1,3 +1,14 @@
+# Current pickup — brute-force and mail access follow-up (2026-12-28)
+
+- **Branch:** `maintenance/m1-test-harness`; PR #1 remains open and unmerged; `main` is untouched.
+- **Owner decision:** manual file-persistence retesting is deferred. Automated persistence evidence is sufficient for current M1 status, but docs must say automated VERIFIED and human verification NOT PERFORMED/deferred.
+- **Automated persistence evidence:** Actions [#222](https://github.com/Doomlazer/Hacker2000/actions/runs/52474256598) passed on `win11-arm-h2k`; includes local/remote file create/write/delete across real reloads, email-provider FS/message persistence, and representative save-failure/atomicity checks. Do not overstate this as universal durability or human verification.
+- **User-reported brute-force defect:** window reappears after reload but password search restarts from the beginning. Previous test only asserted rehydration and advancement, not exact saved progress. Current implementation adds a separate `bruteJobs` checkpoint in the existing IndexedDB arrays store, throttled to one save per second plus immediate start/close saves. New regression asserts the exact saved password index and loop count before advancing. **IMPLEMENTED — UNVERIFIED** pending Actions.
+- **Mail access:** `MAIL` now resolves the player's assigned email account/provider and opens Inbox/Sent directly without credential entry. Existing mail UI/storage retained; no overhaul. FileSystem handle kept non-enumerable/transient. Normal terminal-command regression asserts direct access. **IMPLEMENTED — UNVERIFIED** pending Actions.
+- **Next:** inspect code diff for the two changes, wait for owner to report the Actions result (do not poll), then update statuses accurately. Manual file persistence tests are not a current request. Remaining useful human checks can focus on ordinary startup/resume behavior and the two reported features if needed.
+- **Release cleanup gate:** retain temporary QA accounts, `?testMode=1`, `window.__H2K_TEST__`, and Playwright scaffolding until agreed validation is complete; remove them before release or player-registration implementation.
+- **Do not merge PR #1** without explicit owner approval. No changes to `main`.
+
 # Current pickup — Edge-based CI regression verified (2026-12-29)
 
 - **Branch:** `maintenance/m1-test-harness`; latest change: `81e85ffb5b7a8eaf463637165ab6aadfd062cb0b` (run Edge in normal CI). Documentation update follows this change.
