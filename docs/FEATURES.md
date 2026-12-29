@@ -80,7 +80,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Solitaire / DECK | Implemented (source) | `js/cards.js`, `DECK` commands |
 | Minesweeper / MS | Implemented (source) | `js/mineSweeper.js`, `MS` commands |
 | Audio player and playlist | Implemented (source) | `js/audio.js`, `AUDIO` command |
-| External audio streaming | Implemented (source) | Real URL playback; only explicitly documented real network activity |
+| External audio streaming | Implemented (source); existing approved external-network feature | Default playlist uses Archive.org; the AUDIO command also accepts player-supplied URLs. Do not add other external connectivity or services without explicit authorization |
 | DTMF tone generation | Implemented (source) | Web Audio oscillators in `playTone()` |
 | Clock window | Implemented (source) | `CLOCK` command and `GameTimer` |
 | Nuclear launch/world simulation | Implemented (source) | `js/nukes.js`, `NUKE` command and map visualization |
@@ -88,7 +88,6 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | Mission and narrative system | Accepted design direction; not implemented | Pseudo-email quest delivery; personality-rich procedural side missions; authored main-story events with player choices changing unfolding events and persistent consequences |
 | Multi-dimensional morality | Accepted design direction; not implemented | Track several dimensions rather than a single good/evil score; may influence main-story branches |
 | Law-enforcement tracing | Planned design direction; not established as gameplay | Simulated connection/activity logs should support potential tracing; threshold log grooming is accepted. Offline time advancement remains undecided |
-| Economy (cash/crypto) | Partial / uncertain | Player fields exist; full loop and persistence semantics need review |
 | Period-appropriate instant messaging | Exploratory / deferred | Considered as a possible later communication feature alongside pseudo-email; not a current commitment |
 | Campaign progression / win conditions | Partially specified design direction | Hybrid authored main-story events plus procedural side missions are accepted; exact pacing, progression structure and ultimate objective remain open |
 
