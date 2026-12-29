@@ -475,60 +475,51 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const match = Array.from(candidatesByCountry.entries()).find(([, indexes]) => indexes.length >= 2);
         if (!match) throw new Error("No country has two undiscovered scan targets with registration data.");
         const originalCountry = player.selCountry;
+        const originalQueue = player.lastScanIP;
+        const originalDiscovered = nodes.map(node => node.discovered);
         player.selCountry = match[0];
+        player.lastScanIP = [];
         const [firstIndex, secondIndex] = match[1];
+        // Isolate two targets so this test exercises the scanner without relying
+        // on random sampling or the total number of nodes in a country.
+        nodes.forEach(node => { node.discovered = true; });
+        nodes[firstIndex].discovered = false;
+        nodes[secondIndex].discovered = false;
         return {
             originalCountry,
+            originalQueue,
+            originalDiscovered,
             first: { index: firstIndex, ip: nodes[firstIndex].ip_address, street: nodes[firstIndex].street },
-            second: { index: secondIndex, ip: nodes[secondIndex].ip_address }
+            second: { index: secondIndex, ip: nodes[secondIndex].ip_address, street: nodes[secondIndex].street }
         };
     });
-    const scanTarget = scanCountry.first;
-    const scanResult = await page.evaluate(async targetIndex => {
-        const originalRandom = Math.random;
-        Math.random = () => (targetIndex + 0.25) / nodes.length;
-        try {
-            return await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
-        } finally {
-            Math.random = originalRandom;
-        }
-    }, scanTarget.index);
-    expect(scanResult.output).toContain(scanTarget.ip);
+    const scanResult = await page.evaluate(() =>
+        window.__H2K_TEST__.runTerminalCommand(0, "SCAN")
+    );
+    expect(scanResult.output).toContain(scanCountry.first.ip);
+    expect(scanResult.output).toContain(scanCountry.second.ip);
+    expect(scanResult.output).toContain("22/tcp ssh");
     expect(scanResult.output).toContain("Scan Complete");
     const registration = await page.evaluate(() =>
         window.__H2K_TEST__.runTerminalCommand(0, "SCAN REG")
     );
-    expect(registration.output).toContain(scanTarget.ip);
-    expect(registration.output).toContain(scanTarget.street);
+    expect(registration.output).toContain(scanCountry.first.ip);
+    expect(registration.output).toContain(scanCountry.first.street);
+    expect(registration.output).toContain(scanCountry.second.ip);
+    expect(registration.output).toContain(scanCountry.second.street);
 
-    progress("Checking repeat SCAN does not rediscover or requeue a known node");
-    const repeatScanTarget = scanCountry.second;
-    const repeatScanProbe = await page.evaluate(async target => {
-        const originalRandom = Math.random;
-        const originalQueue = player.lastScanIP;
-        player.lastScanIP = [];
-        Math.random = () => (target.index + 0.25) / nodes.length;
-        try {
-            const first = await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
-            const firstQueueLength = player.lastScanIP.length;
-            const second = await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
-            return {
-                firstFound: first.output.includes(target.ip),
-                secondFound: second.output.includes(target.ip),
-                firstQueueLength,
-                finalQueueLength: player.lastScanIP.length
-            };
-        } finally {
-            Math.random = originalRandom;
-            player.lastScanIP = originalQueue;
-        }
-    }, repeatScanTarget);
-    expect(repeatScanProbe.firstFound).toBe(true);
-    expect(repeatScanProbe.firstQueueLength).toBe(1);
-    expect(repeatScanProbe.secondFound).toBe(false);
-    expect(repeatScanProbe.finalQueueLength).toBe(1);
-    await page.evaluate(originalCountry => { player.selCountry = originalCountry; }, scanCountry.originalCountry);
-
+    progress("Checking repeat SCAN does not rediscover or requeue known hosts");
+    const repeatScanProbe = await page.evaluate(async () => {
+        const result = await window.__H2K_TEST__.runTerminalCommand(0, "SCAN");
+        return { output: result.output, queueLength: player.lastScanIP.length };
+    });
+    expect(repeatScanProbe.output).toContain("No new hosts found");
+    expect(repeatScanProbe.queueLength).toBe(2);
+    await page.evaluate(state => {
+        player.selCountry = state.originalCountry;
+        player.lastScanIP = state.originalQueue;
+        nodes.forEach((node, index) => { node.discovered = state.originalDiscovered[index]; });
+    }, scanCountry);
     // Exercise the extracted classic-script handlers with isolated collaborators;
     // restore all touched globals in the probe's finally block.
     progress("Checking extracted SSH and telephone command handlers");
