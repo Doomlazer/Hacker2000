@@ -19,6 +19,7 @@ index.html
        ├─ users.js / audio.js
        ├─ computer/
        │    ├─ computerCommands.js
+       │    ├─ computerWindowFactories.js
        │    ├─ computerGeneration.js
        │    ├─ computerUtils.js
        │    ├─ filesystemDB.js
@@ -57,7 +58,8 @@ The source relies heavily on shared global variables and functions. Script order
 | Input and interaction | `js/control.js` | Mouse, keyboard, wheel, window focus, terminal and UI actions |
 | User/player model | `js/users.js` | Player state, account/session data, settings and mini-game state |
 | Computer generation | `js/computer/computerGeneration.js` | Generate virtual-computer filesystems, accounts, DNS files, special Mal90 content and email-provider mailboxes |
-| Computer runtime behavior | `js/computer/computerUtils.js` | Attach nodes and manage interactive windows, mail UI, brute-force behavior and other live computer interactions |
+| Computer window factories | `js/computer/computerWindowFactories.js` | Construct reader, card, audio, proxy, mail, brute-force, clock and Minesweeper windows; attach/load the player's mailbox for the mail window |
+| Computer runtime behavior | `js/computer/computerUtils.js` | Attach active nodes, execute brute-force work, maintain remote logs and manage window priority |
 | Filesystem and persistence | `js/computer/filesystemDB.js` | Virtual file/folder model, access rules, IndexedDB filesystem storage |
 | Command shell | `js/computer/computerCommands.js` | Command parsing, command availability, command implementations |
 | Email and phone content | `js/computer/emailGenerator.js`, `phoneGenerator.js`, `logging.js` | Procedural content and event logs |
@@ -79,7 +81,7 @@ The startup sequence remains: `init()` chooses saved-world restore or fresh-worl
 
 Procedural virtual-computer content is owned by `js/computer/computerGeneration.js`: `generateGiberish()`, `createFS()`, `fsDNS()`, `fsV1d30Dr0m3()`, `createAccounts()` and `populateEmailServers()`. The functions retain their existing global names and use the shared classic-script namespace for world data, the filesystem model, phone/email generators and game time. `js/world/worldInitialization.js` remains the orchestration owner and calls these functions in the existing sequence.
 
-The module is loaded after `filesystemDB.js`, `phoneGenerator.js` and `emailGenerator.js`, and before command/runtime utilities and world initialization. This is a responsibility extraction only: generation algorithms, random-number call order, filesystem contents/formats, email generation, persistence and gameplay are not intentionally changed. Interactive window factories and live mail/brute-force behavior remain in `computerUtils.js`.
+The module is loaded after `filesystemDB.js`, `phoneGenerator.js` and `emailGenerator.js`, and before command/runtime utilities and world initialization. This is a responsibility extraction only: generation algorithms, random-number call order, filesystem contents/formats, email generation, persistence and gameplay are not intentionally changed. Interactive window factories and the mail-window filesystem setup are now isolated in `computerWindowFactories.js`; live brute-force execution and other runtime operations remain in `computerUtils.js`.
 
 ## Rendering model
 
@@ -141,3 +143,8 @@ Files in `js/browser/` implement a DOM parsing/layout/rendering experiment. Thei
 - Save/load stores serialized mutable state; schema changes need explicit migration planning.
 - Playwright browser regression tooling now exists under `tests/` and is run by `.github/workflows/browser-tests.yml`; it is QA-only and gated by temporary test mode. There is still no production build/bundling pipeline.
 - Some UI features and experimental files are not connected to the active entry point.
+
+
+## Computer window-factory boundary
+
+`js/computer/computerWindowFactories.js` owns construction of the existing reader, card, audio, proxy, mail, brute-force, clock and Minesweeper window objects. It also owns the small mailbox setup helpers used by the mail-window factory (`attachMailFilesystem()`, `loadMailFolders()` and `loadPlayerMailbox()`). Existing function names remain global because the application still uses classic scripts and current command/UI callers depend on those names. The module is loaded after computer generation and before command/runtime consumers. The extraction does not redesign window state, mail behavior, brute-force execution, rendering or input handling; those remain integrated with the existing shared runtime.
