@@ -6,7 +6,7 @@
 - **Default branch:** `main`
 - **Current main HEAD:** `2ef17b644f1873e7a54e3a039ac6bc9d132afa1d` (PR #25 documentation closeout).
 - **Latest verified application revision:** `0f8ba7e414de95a226354fe8d2a8ad833eba25ae` (PR #25 tested head).
-- **Latest completed full regression:** Actions [#52574947682](https://github.com/Doomlazer/Hacker2000/actions/runs/52574947682), run #321, successful on self-hosted `win11-arm-h2k`; complete Playwright browser regression passed.
+- **Verification:** **AUTOMATED-VERIFIED.** Actions [#52574947682](https://github.com/Doomlazer/Hacker2000/actions/runs/52574947682), run #321, passed the full Playwright regression on self-hosted `win11-arm-h2k`.
 - **Merged architecture steps:** PRs #5, #7, #8, #10, #15, #16, #20, #23 and #25; PR #24 refreshed documentation only.
 - **Latest merged code batch:** PR #25 extracted SSH/HANGUP/DIAL command handlers and is AUTOMATED-VERIFIED / MERGED.
 - **Active batch:** `refactor/brute-force-subsystem`, current tested code head `1ef2eb0fa541e6dbc08689e5294523f2faf1a86f`; full browser regression Actions [#52575857223](https://github.com/Doomlazer/Hacker2000/actions/runs/52575857223), run #327, is in progress. Status: IMPLEMENTED — UNVERIFIED.
