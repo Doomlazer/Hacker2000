@@ -110,6 +110,7 @@ Global event listeners are installed during `init()`: click, keydown, mousemove,
 - `locations`, `cities`, `nodes` and generated IP addresses are aligned by array index during new-world initialization.
 - A node receives city/country coordinates, IP address, DNS configuration, account list, filesystem, logs and network state.
 - `player.nodeStack` tracks remote traversal/session context.
+- **Chained SSH is an existing supported behavior:** after connecting to an intermediate computer, the player can initiate another SSH connection from that computer to a third computer. The intermediate session remains part of the active connection stack; disconnecting one hop must restore the preceding session/context. Network/session refactors must preserve this behavior.
 - SSH authentication updates node/player compromised-account caches.
 - The map visualizes geography and discovered nodes/connections; it is an in-game representation, not a real network scanner.
 
