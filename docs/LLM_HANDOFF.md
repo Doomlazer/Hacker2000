@@ -4,12 +4,12 @@
 
 - **Repository:** `Doomlazer/Hacker2000`
 - **Default branch:** `main`
-- **Latest main HEAD:** `4c8635defaadf2916670c139111e96fdb8b9d5ba` (PR #26 squash merge).
+- **Latest main HEAD:** `b552214ea481ac5433b8af56789993c8b4a0b9d7` (PR #26 merge plus audit documentation).
 - **Latest verified application revision:** PR #26 head `4dba4c5457097616b767a75dbaf366b2ce2f3520`.
 - **Verification:** **AUTOMATED-VERIFIED.** Full Playwright regression passed in Actions [#328](https://github.com/Doomlazer/Hacker2000/actions/runs/52576217687) against the final PR head; the Playwright job and all steps succeeded.
 - **Latest merged code batch:** PR [#26 — Extract brute-force subsystem](https://github.com/Doomlazer/Hacker2000/pull/26). The module owns `brutecCommand()`, `spawnBruteWin()` and `doBrute()`; existing global interfaces and collaborator ownership are retained.
 - **Previous merged code batch:** PR #25 — SSH/HANGUP/DIAL extraction, verified in Actions #321.
-- **Current worktree:** no active PR batch. Continue with the next source/architecture audit candidate; do not change gameplay, visuals, persistence schema or external connectivity without the appropriate design discussion.
+- **Current worktree:** no active PR batch. The current source-audit candidate is `js/computer/computerGeneration.js`; no extraction has begun. Do not change gameplay, visuals, persistence schema or external connectivity without the appropriate design discussion.
 
 ## Standing ownership and execution rule — READ FIRST
 
@@ -97,7 +97,7 @@ PR #26 is merged and AUTOMATED-VERIFIED. The final PR head passed the full Playw
 
 ## Next recommended work
 
-PR #26 is verified and merged. Next: continue the architecture/source audit, identify the next high-value coupling boundary, and preserve behavior with targeted regression coverage.
+PR #26 is verified and merged. A source-only audit of `js/computer/computerGeneration.js` found coupled filesystem, account/identity, DNS, authored special-node and email-server generation responsibilities. Next: map call sites and initialization order, then design deterministic characterization tests before proposing a safe extraction. Preserve random-call order, persisted output and authored content; no gameplay change is intended.
 
 ## Development constraints
 
