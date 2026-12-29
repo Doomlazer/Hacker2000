@@ -66,8 +66,8 @@ The following commands are exposed by the command dispatcher and/or the in-game 
 | `MAL [COMMAND]` | Run a command locally while connected remotely |
 | `DIAL [number]` | Place a simulated phone call |
 | `HANGUP` | End simulated phone call |
-| `SCAN` | Sample 100 existing node records; mark undiscovered, non-nuked nodes in the selected country as discovered and add their IPs to the scan queue; does not connect to hosts |
-| `SCAN REG` | Iterate queued IPs and call `regCommand()` for each match; terminal output is overwritten on each match, leaving only the last matching record visible |
+| `SCAN` | Deterministically scan up to 100 undiscovered, non-nuked hosts in the selected country; report simulated SSH, DNS and mail services from existing node metadata; queue results for later lookup; does not connect to hosts |
+| `SCAN REG` | Display registration records for all queued hosts in one result; hosts without location records are reported as unavailable |
 | `BRUTE [USER]@[IP]` | Attempt simulated password cracking |
 | `BRUTE SCAN` | Run brute attempts against scan queue |
 | `BRUTE QUIT` | Stop brute operation |
