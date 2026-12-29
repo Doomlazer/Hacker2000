@@ -260,7 +260,16 @@ async function createAllFS() {
                 )
             )
         );
-        await nodes[0].fileSystem.save();
+        // Persist each newly generated filesystem in this batch.
+        // Existing filesystems loaded from IndexedDB do not need to be rewritten.
+        const filesystemsToSave = nodes
+            .slice(i, end)
+            .map(node => node.fileSystem)
+            .filter(fs => fs && !fs.existsOnDisk);
+
+        await Promise.all(
+            filesystemsToSave.map(fs => fs.save())
+        );
 
         drawFSProgress(end, locations.length);
         drawFSProgress(0, locations.length, 1);
