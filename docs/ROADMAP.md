@@ -189,3 +189,11 @@ The owner explicitly deferred human repetition of filesystem persistence tests; 
 - **Regression added:** create two active jobs, execute the real `DELETEALL` terminal command, reload into a new world, assert no old jobs/windows return.
 - **Status:** IMPLEMENTED — UNVERIFIED pending Actions [#236](https://github.com/Doomlazer/Hacker2000/actions/runs/52478433587). Do not mark fixed until the run passes.
 - **Preserved:** ordinary saved-world brute progress restoration and one-second checkpoint cadence; no IndexedDB schema changes.
+
+
+### DELETEALL complete persistence wipe — IMPLEMENTED, awaiting verification
+
+- **Acceptance:** DELETEALL removes the complete saved game, not only brute-force checkpoints.
+- **Regression:** verify the database is absent before reload; after fresh-world initialization, assert exactly the ten expected arrays-store keys, no stale extra keys, and a filesystems-store record for every new node; assert no brute windows return.
+- **Earlier Actions #236:** passed only the narrower brute-checkpoint test and does not establish complete wipe behavior.
+- **Current Actions #237:** pending/in progress for the expanded test at `83266cf`. Status remains IMPLEMENTED — UNVERIFIED until the run passes.
