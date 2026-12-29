@@ -1,3 +1,24 @@
+## Current operating guidance — regression scope and efficiency (2026-12-29)
+
+- Regression testing should be efficient, but **never at the expense of accuracy**. Efficiency is a constraint on how tests are organized and reused, not a reason to weaken assertions, omit important behavior, or accept ambiguous evidence.
+- Aim for comprehensive coverage of the relevant contracts and meaningful failure modes, using proportionate depth. Comprehensive does not mean exhaustively testing every permutation or duplicating equivalent checks.
+- Prefer focused tests, shared fixtures, and reuse of expensive world boots where they preserve the real behavior under test. Keep distinct contracts independently covered; remove only assertions that are genuinely redundant.
+- Use representative cases and risk-based boundaries when exhaustive permutations add little value. Expand coverage when a meaningful gap, regression risk, or uncertainty warrants it.
+- A shortcut is acceptable only when it preserves the accuracy and diagnostic value of the evidence. If a test double, helper binding, stub, or reused setup bypasses part of the production path, document that boundary explicitly and add a separate focused test when that omitted path matters.
+- Never describe partial, synthetic, source-audited, or unverified coverage as stronger than it is. Record what was tested, what was intentionally not tested, and why.
+
+## Latest repository state — PR #33 merged (2026-12-29)
+
+- **Current main HEAD:** `4088401ba6b059ffa6ee93cdad446786a21af966`.
+- **Latest merged work:** [PR #33 — Test chained SSH connection unwinding](https://github.com/Doomlazer/Hacker2000/pull/33), squash-merged.
+- **Tested code/test revision:** `51268557ba929f6e14145eb1d62b9f92a67e2b16`.
+- **Verification:** **AUTOMATED-VERIFIED.** Full Playwright browser regression passed in [Actions run #365](https://github.com/Doomlazer/Hacker2000/actions/runs/52590144367) on self-hosted `win11-arm-h2k`; the Playwright job and all steps succeeded. Later commits were documentation-only.
+- PR #33 exercises real `sshCommand()` twice and `exitCommand()` three times against controlled in-memory nodes, verifying chained stack/context restoration and local terminal-close behavior. Side effects are stubbed; this is a handler-level regression, not live network integration.
+- Existing remote filesystem persistence coverage is already present. It verifies remote node data across reloads through real SSH/authentication, but the QA helper explicitly binds the remote node filesystem after attachment. Do not duplicate that persistence test; consider a separate production `attachNode()` filesystem-resolution test only if that gap becomes relevant.
+- **No active PR from this batch.** Continue the foundation audit from the next concrete lifecycle/error boundary, applying the regression-testing guidance above.
+
+---
+
 ## Current regression review pickup — PR #33 (2026-12-29)
 
 - **Active PR:** [#33 — Chained SSH hop-by-hop regression](https://github.com/Doomlazer/Hacker2000/pull/33), branch `test/chained-ssh-unwind-regression`.
