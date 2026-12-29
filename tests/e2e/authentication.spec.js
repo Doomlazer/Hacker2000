@@ -378,6 +378,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             spawnProxyWin = () => { calls.proxy++; player.proxyWindow.push({}); };
             logSSH = () => { calls.log++; };
             attachNode = (win, node) => { calls.attach++; win.node = node; };
+            terminal.setText = value => { terminal.text = value; };
             terminal.setProxyText = () => {};
             sshCommand(terminal, ["ssh", target.ip_address]);
             const ssh = {
