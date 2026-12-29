@@ -176,3 +176,10 @@ This inventory is not necessarily exhaustive of indirect/dynamic callers; repeat
 - Added a browser regression for a two-store commit, explicit abort after writes (both stores must retain their previous values), and duplicate-store rejection.
 - NOT YET VERIFIED: no browser run has executed this branch yet. No production caller uses the new primitive; DB version 2, object stores, serialized records and save behavior remain unchanged.
 - This is only the transaction foundation. It does not solve stale cross-instance saves, snapshot coordination, migration ordering or content garbage collection. Those remain separate design/implementation gates.
+
+
+## Filesystem persistence ordering — 2026-12-29
+
+**Status: IMPLEMENTED — UNVERIFIED.** `FileSystem.save()` now snapshots immediately, then queues the write in a static per-node-ID lane shared by all `FileSystem` instances in the same JavaScript realm. `FileSystem.delete(nodeID)` uses that same lane, so same-realm saves and deletes preserve invocation order for a node. A failed operation rejects its caller but does not poison later queued operations. The existing filesystem record shape, DB version, stores, and synchronous in-memory mutation behavior are unchanged.
+
+**Boundary:** this coordinator does not order operations across independent tabs/workers/realms. IndexedDB serializes conflicting readwrite transactions, but cross-context invocation order is not guaranteed by this implementation. Cross-tab coordination is deferred; no Web Locks/BroadcastChannel dependency is introduced. The browser regression verifies distinct instances saving the same node in order and deletion after a save.
