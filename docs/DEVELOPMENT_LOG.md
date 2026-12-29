@@ -733,3 +733,13 @@ Historical entries remain chronological, but when a later investigation corrects
 - **QA harness corrections included in the verified head:** terminal output capture now observes newly appended display lines; scan fixtures select two deterministic undiscovered registration targets in one country; node 0 is initialized as a local terminal without SSH; remote persistence probes bind the authenticated terminal to the filesystem instance owned by the target node. These are test-harness/fixture corrections, not changes to player-facing command behavior.
 - **Merge:** PR #25 was squash-merged to `main` as `4d1ea4c65416f5054c2ba49ab05dd6d61c6eed2f`.
 - **Status:** AUTOMATED-VERIFIED and MERGED. No intended gameplay, UI, persistence schema or command behavior changes.
+
+
+## 2026-12-29 — Brute-force subsystem extraction (verification pending)
+
+- **Branch:** `refactor/brute-force-subsystem`, based on `main` at `2ef17b644f1873e7a54e3a039ac6bc9d132afa1d`.
+- **Implemented — UNVERIFIED:** moved `brutecCommand()`, `spawnBruteWin()` and `doBrute()` into `js/computer/bruteForce.js`; loaded it after `worldPersistence.js`. Existing global entry points remain unchanged.
+- **Ownership boundary:** `logging.js` retains `logFailedAuth()`; `worldPersistence.js` retains brute checkpoint persistence. `computerUtils.js` retains node attachment, log grooming and general window utilities.
+- **Regression added:** direct `BRUTE user@ip` job creation, successful crack and compromise cache/log effects, `BRUTE SCAN` queue dispatch, and `BRUTE QUIT` window closure markers. Existing nuked-target isolation and save/reload resume probes remain.
+- **Verification:** pending self-hosted Actions [#52575857223](https://github.com/Doomlazer/Hacker2000/actions/runs/52575857223), run #327. Do not mark verified or merge until the complete browser regression passes.
+- **Scope:** no intentional gameplay, UI, password-table, persistence-schema or authentication-policy change.
