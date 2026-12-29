@@ -24,7 +24,7 @@ on:
 
 jobs:
   playwright:
-    runs-on: [self-hosted, Windows, ARM64, utm-arm64]
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
