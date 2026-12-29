@@ -399,7 +399,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         const sourceLines = Array.from({ length: 150 }, (_, index) => "line-" + index);
         let written;
         const filesystem = {
-            readFile: () => sourceLines.join("\\n"),
+            readFile: () => sourceLines.join("\n"),
             writeFile: (path, content) => { written = content; },
             save: () => Promise.resolve()
         };
@@ -409,7 +409,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
             player.cleanSegment = 0;
             handleBackgroundPersistence = () => {};
             doCleanLogs();
-            const resultLines = written.split("\\n");
+            const resultLines = written.split("\n");
             return {
                 isString: typeof written === "string",
                 lineCount: resultLines.length,
