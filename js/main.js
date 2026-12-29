@@ -372,8 +372,7 @@ function installDevelopmentTestBridge() {
                 // Exercise the real terminal dispatcher and its background save call.
                 const terminal = cast[0];
                 terminal.inputStr = "help";
-                commandHandler(terminal);
-                await new Promise(resolve => setTimeout(resolve, 0));
+                await commandHandler(terminal);
             } finally {
                 ArrayStorage.openDatabase = originalOpenDatabase;
             }
@@ -399,14 +398,14 @@ function installDevelopmentTestBridge() {
 
             // Enter through the real SSH and username/password command path.
             win.inputStr = "ssh " + node.ip_address;
-            commandHandler(win);
+            await commandHandler(win);
             if (player.askedForName) {
                 win.inputStr = accountConfig.username;
-                commandHandler(win);
+                await commandHandler(win);
             }
             if (player.askedForPwd) {
                 win.inputStr = accountConfig.password;
-                commandHandler(win);
+                await commandHandler(win);
             }
 
             if (player.askedForName || player.askedForPwd ||
@@ -416,13 +415,13 @@ function installDevelopmentTestBridge() {
 
             const previousLineCount = win.displayLines.length;
             win.inputStr = commandText;
-            commandHandler(win);
+            await commandHandler(win);
             await node.fileSystem._savePromise;
             const output = win.displayLines.slice(previousLineCount).join("\n");
 
             while (player.nodeStack.length > 1) {
                 win.inputStr = "exit";
-                commandHandler(win);
+                await commandHandler(win);
             }
             return { nodeId, commandText, output };
         },
@@ -1016,21 +1015,15 @@ async function loadAllArrays() {
     //playersWindow.admins.push(0); // add player as admin to own computer
     cast.push(playersWindow);
 
-    // Restore the saved terminal transcript before adding the resume message.
+    // Restore terminal output from the last completed command save.
     // Keep the existing string-encoded displayLines format for old saves.
     const savedTerminalLines = JSON.parse(gUsers[3] || "[]");
     cast[0].displayLines = Array.isArray(savedTerminalLines) ? savedTerminalLines : [];
 
-    // Active brute jobs are both simulation state and visible aniRect windows.
-    // Reattach their saved state to the live window prototype and drawing list.
-    restoreBruteForceWindows();
-
-    cast[0].setText("Welcome back...");
-    showDevelopmentTestCredentials();
     player.t2sVoice = gUsers[4];
     player.mailWindow = 0;
 
-    // reload node fs
+    // Reload every computer filesystem before announcing that the session resumed.
     for (let i = 0; i < nodes.length; i++) {
         nodes[i].fileSystem = await FileSystem.load(i);
         done++;
@@ -1056,6 +1049,15 @@ async function loadAllArrays() {
         }
         if (changed) await fs.save();
     }
+
+    // Active brute jobs are both simulation state and visible aniRect windows.
+    // Reattach their saved state only after the world filesystems are ready.
+    restoreBruteForceWindows();
+
+    // The welcome line is intentionally last: setText() also speaks it when
+    // text-to-speech is enabled, so it must not run during filesystem loading.
+    cast[0].setText("Welcome back...");
+    showDevelopmentTestCredentials();
 
     installDevelopmentTestBridge();
     requestAnimationFrame(frame);
