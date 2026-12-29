@@ -269,7 +269,7 @@ function commandHandler(win, mal = false) {
                     win.setText(win.text);  
             }
             if (command[0].toLowerCase() != "deleteall") {
-                saveAllArrays();
+                handleBackgroundPersistence(saveAllArrays(), "World state command save");
             }
         } else {
             if (command[0].length < 1) {
