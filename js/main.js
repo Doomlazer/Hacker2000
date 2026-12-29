@@ -490,6 +490,9 @@ async function loadAllArrays() {
     //console.log("gUsers loaded", gUsers)
     drawFSProgress(++done, total);
     player = gUsers[0];
+    // Proxy windows are live aniRect instances and cannot be restored from
+    // JSON. Clear the serialized copies so the next SSH command recreates one.
+    player.proxyWindow = [];
     gameTimer.realStartTime = gUsers[1].realStartTime;
     gameTimer.startDate = new Date(gUsers[1].startDate);
     locpnum = gUsers[2];
