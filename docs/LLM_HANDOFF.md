@@ -1,6 +1,9 @@
-## Current M1 persistence status — 2026-12-29
+## Current M1 persistence status — 2026-12-29 (authoritative summary)
 
-### Player activity and terminal session reload — IMPLEMENTED — UNVERIFIED
+**Current pickup point:** branch `maintenance/m1-test-harness`, latest documented HEAD before this documentation cleanup: `e046003ef724f7f8eb4b16f6cea00cd2b405dc8a`. PR #1 is open and mergeable; `main` is untouched. The latest full regression, [Actions #52464050008](https://github.com/Doomlazer/Hacker2000/actions/runs/52464050008), passed on `win11-arm-h2k` (1 Playwright test, 2.2 minutes). Automated M1 coverage is green. Owner-run manual fresh-world/resume and normal-browser smoke checks remain pending; do not mark M1 fully closed until those are reported. Do not merge without explicit owner authorization.
+
+
+### Player activity and terminal session reload — VERIFIED (Actions #52464050008)
 
 - Saved-world loading now rehydrates each valid saved brute window with `aniRect.prototype`, reattaches it to `cast`, and keeps it in `player.bruteWindow`. The saved job's own search fields (target, account index, candidate index, loop count, elapsed-time origin, and visible text/state) remain intact, allowing `doBrute()` to continue after reload.
 - The terminal's saved `displayLines` are restored before `Welcome back...` is appended. The existing `gUsers[3]` string-encoded transcript format is unchanged.
@@ -8,17 +11,17 @@
 - **Status:** VERIFIED: Actions run #52464050008 passed, including the focused reload checks. Runtime verification is recorded in Actions run #52464050008.
 - Reader/card/audio/Minesweeper window restoration remains separate and unresolved; this change does not clear or rehydrate those fields.
 
-### Background save rejection handling — follow-up call-site audit awaiting CI
+### Background save rejection handling — VERIFIED by Actions #52464050008
 - Added `handleBackgroundPersistence()` in `js/main.js`. It catches rejected background save promises and logs a contextual `[Hacker2000]` error; QA mode also retains structured diagnostics.
 - Routed `commandHandler()` world-state saves, brute-force authentication-log saves and `doCleanLogs()` filesystem saves through the helper.
 - Follow-up audit routed TOUCH/WRITE/DEL saves, SSH connect/disconnect logs, failed-authentication logs, email deletion/read-state saves and nuclear-state saves through the same helper. SSH connect/disconnect now persist both filesystems they mutate; failed-authentication logs now explicitly save their filesystem.
 - Playwright injects an ArrayStorage open failure while invoking the actual `help` command through `commandHandler()`, checks the captured diagnostic and verifies a later awaited world save succeeds. Existing direct FileSystem/ArrayStorage failure probes remain. Individual failure injection for every newly routed call site is not yet covered.
-- Prior passing run #94 tested the shared-handler implementation before this follow-up call-site audit. The next full Actions run must verify these additional changes.
+- The full Actions #52464050008 regression passed after this follow-up call-site audit. Individual failure injection for every newly routed call site is still not covered.
 - No schema, retry policy, command semantics or visible save UI changes.
 
 - **Branch:** `maintenance/m1-test-harness`
 - **Base commit before this iteration:** `d7955013fc17aff492eb59e884e7beead2c7d620`.
-- **Latest passing automated run:** [Actions #48](https://github.com/Doomlazer/Hacker2000/actions/runs/52450385569), tested code commit `57d26e7f0e2584e60599ec659cc528d86305a0a8`, passed on self-hosted runner `win11-arm-h2k`.
+- **Historical expanded test run:** [Actions #48](https://github.com/Doomlazer/Hacker2000/actions/runs/52450385569), tested code commit `57d26e7f0e2584e60599ec659cc528d86305a0a8`. The latest full regression is Actions #52464050008.
 - **Already verified:** local/remote QA authentication; terminal TOUCH/WRITE/DEL on nodes 0 and 3; file content survives the first reload and deletion survives the second; player email provider password/inbox/sent data; synthetic inbox message creation, reload persistence, deletion and deletion persistence; injected IndexedDB open failure is reported and the save queue recovers.
 - **DNS persistence correction and coverage:** `saveAllArrays()` previously wrote the `DNSServers` array to the `DNSKeys` key and then overwrote it with the actual DNS key object. The save key and backward-compatible load fallback were corrected. The QA world-state probe snapshots both `DNSServers` and `DNSKeys`. Playwright temporarily replaces the DNS server list with a non-default test list, verifies that exact value survives the first reload, then restores the original list and verifies that restoration survives the second reload. It also compares `DNSKeys` across the first reload. An earlier revision of the probe omitted DNS despite the log describing an assertion; this follow-up closes that coverage gap.
 - **Broader state paths:** `gUsers[0]` stores the player object; `map` stores the map feature array; `nukes` stores nuclear-event objects; `gUsers[1]` stores the game-clock origin. Commit `d2bf68d` adds a read-only player/map/nuke snapshot and DNS assertion to the Playwright regression. Run #53 was started for that commit; the owner will report when it finishes, so do not poll it. An empty nuke list only verifies preservation of the empty state; it does not prove persistence of an active nuclear event.
@@ -192,7 +195,7 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - Manual title-screen confirmation in the user's normal browser remains useful.
 
 
-## M1 current status — 2026-12-29 (updated after keyboard-only correction)
+## Historical M1 status snapshot — superseded by Actions #52464050008
 
 ### Status vocabulary
 
@@ -220,13 +223,13 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 - If the current Actions run passes, update the exact verification evidence, review remaining M1 gaps, then obtain explicit merge authorization. Do not merge autonomously.
 
 
-## M1 global array-save atomicity — IMPLEMENTED, UNVERIFIED
+## M1 global array-save atomicity — VERIFIED by Actions #52464050008
 
 - `ArrayStorage.saveMany(entries)` serializes all values before opening IndexedDB and writes the named records in one `arrays`-store readwrite transaction.
 - `saveAllArrays()` now builds its full world snapshot and submits the ten existing keys together: map, locations, passwords, cities, nodes, emailProviders, DNSServers, DNSKeys, gUsers and nukes.
 - Existing database name/version, object stores, keys and JSON record formats are unchanged.
 - The Playwright QA bridge injects an abort after the second queued put, then checks that neither record changed; the test removes its temporary probe keys afterward.
-- **Status:** IMPLEMENTED — UNVERIFIED until a successful Actions run tests this revision.
+- **Status:** VERIFIED by Actions #52464050008; the abort/rollback regression passed.
 - **Boundary:** atomicity applies to the named records within the `arrays` object store only. Per-computer filesystem records remain separate transactions in the `filesystems` store; there is no cross-store/world-plus-filesystem transaction.
 - **Potential concurrency note:** IndexedDB serializes readwrite transactions on the same object store. The new batch reduces interleaving between global snapshots compared with the previous ten independent writes.
 
@@ -241,14 +244,14 @@ The branch `maintenance/m1-test-harness` adds temporary test accounts behind `?t
 ### Current pickup update — atomic batch save
 
 - **Current PR head:** `37719ac2fcf020a96326677861340e213f9fda4d`.
-- **Latest known Actions:** [#52463086458](https://github.com/Doomlazer/Hacker2000/actions/runs/52463086458) queued for code/test revision `e39fd41c31aafa192bfc8fa71d007dc0f34f3ac0`; latest docs-only tip is `37719ac2fcf020a96326677861340e213f9fda4d`. Result not yet verified.
-- **Implemented — unverified:** atomic `saveAllArrays()` batch via `ArrayStorage.saveMany()`, plus a QA abort/rollback probe.
+- **Verification:** Superseded by successful Actions run [#52464050008](https://github.com/Doomlazer/Hacker2000/actions/runs/52464050008), which passed the atomic rollback and reload restoration checks.
+- **Verified:** atomic `saveAllArrays()` batch via `ArrayStorage.saveMany()`, plus a QA abort/rollback probe passed.
 - **Next priority:** player activity/window reload lifecycle audit; distinguish disposable UI references from active work/game state before deciding any code changes.
 
 
 ## Player activity/window persistence — current implementation status
 
-- **Brute-force jobs:** IMPLEMENTED — UNVERIFIED. Saved brute windows are restored as live `aniRect` instances and reattached to `cast`; `player.bruteWindow` remains the active simulation list. A focused Playwright test exercises a resumed job after reload.
-- **Terminal transcript:** IMPLEMENTED — UNVERIFIED. Saved `displayLines` are restored first, then `Welcome back...` is appended. Existing `gUsers[3]` string format is retained. Playwright checks that a unique pre-reload output marker remains above the welcome-back line.
+- **Brute-force jobs:** VERIFIED by Actions #52464050008. Saved brute windows are restored as live `aniRect` instances and reattached to `cast`; `player.bruteWindow` remains the active simulation list. A focused Playwright test exercises a resumed job after reload.
+- **Terminal transcript:** VERIFIED by Actions #52464050008. Saved `displayLines` are restored first, then `Welcome back...` is appended. Existing `gUsers[3]` string format is retained. Playwright checks that a unique pre-reload output marker remains above the welcome-back line.
 - **Other child windows:** Reader/card/audio/Minesweeper restoration remains unresolved and out of scope for this change. Their state semantics differ; do not blanket-reset them.
 - **Verification:** Actions run #52464050008 passed on `win11-arm-h2k`; the new reload checks are runtime-verified.
