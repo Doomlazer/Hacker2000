@@ -300,3 +300,8 @@ Run [ORDINARY_BROWSER_SMOKE_TEST.md](ORDINARY_BROWSER_SMOKE_TEST.md) in a normal
 
 
 - [x] **Audit correction (2026-12-29):** the computer-generation module was already extracted and verified in PR #10. The later note proposing another extraction of the same functions is superseded; the next review is the distinct `worldInitialization.js` orchestration boundary. No gameplay or persistence behavior changed.
+
+
+## 2026-12-29 maintenance closeout — PR #27
+
+**VERIFIED / MERGED:** Removed four obsolete inert JSON script tags while retaining the existing explicit dataset-fetch path. Corrected the browser-test runner selector to the registered self-hosted Windows x64 labels. Full Playwright regression passed in [Actions #332](https://github.com/Doomlazer/Hacker2000/actions/runs/52577369096); merged as `32cc968b2b582c1ed28426e2ac41a182afb7a0cb`. No gameplay, visual or persistence changes. The next source-audit target remains `js/world/worldInitialization.js` orchestration.
