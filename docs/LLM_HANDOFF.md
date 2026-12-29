@@ -7,7 +7,7 @@
 ### Repository state
 - Repository: [Doomlazer/Hacker2000](https://github.com/Doomlazer/Hacker2000).
 - Default branch: `main`.
-- Current main HEAD: `7538a4a356e975b7b224305c26954596d4445583` (PR #39 documentation corrections merged). Resolve live `main` before relying on this SHA in a later session.
+- Current main HEAD at the start of phase 2: `3c1e73d6d7a6ba90fba48e23955624bcd1ecae1c` (PR #39 documentation corrections merged). Phase-2 design-intent documentation is in progress on `docs/design-intent-accuracy`; resolve live branch and PR status before continuing.
 - Latest merged application change: PR [#37](https://github.com/Doomlazer/Hacker2000/pull/37), squash merge `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d).
 - Tested PR head: `8d0c84ec2c4b18efed38e416d5c1544992e3d054).
 - Latest verification: full `npm run test:e2e` passed on PR [run #389](https://github.com/Doomlazer/Hacker2000/actions/runs/52601507577) and merged-main [run #390](https://github.com/Doomlazer/Hacker2000/actions/runs/52601717765). Run #390 tested main merge commit `5cbe4307a0fe4513f7de5cb0c1c65304c43d5d6d`. Both used headed Microsoft Edge 159.0.4402.78 on self-hosted `win11-arm-h2k`, Windows x64.
@@ -38,7 +38,7 @@
 - The owner reports saved-world reload is now “almost instant” in local use after PR #37. This is qualitative owner confirmation, not a measured local benchmark. Controlled headed-Edge CI evidence remains recorded above.
 
 ### Next actions
-1. **IN PROGRESS:** phase 1 documentation corrections for stale README, Game Bible, Player Reference and Feature Inventory claims are merged in [PR #39](https://github.com/Doomlazer/Hacker2000/pull/39). Continue the accuracy review by comparing player-facing status/help, startup diagnostics, command behavior and test-coverage claims with current source and runtime evidence. Keep this evidence-led; do not expand into gameplay redesign or broad architecture changes without discussion.
+1. **IN PROGRESS:** phase 1 stale player-facing/project-status claims were corrected in [PR #39](https://github.com/Doomlazer/Hacker2000/pull/39). Phase 2 aligns the Game Bible and Feature Inventory with accepted design goals while explicitly marking unimplemented systems; branch `docs/design-intent-accuracy`. A key future gap is lazy filesystem generation: current startup eagerly generates 9,986 location-backed filesystems and resume restores 10,000 node filesystem objects. Do not implement lazy generation as part of this audit. Continue by auditing player-facing status/help, startup diagnostics, command descriptions and test-coverage claims. Do not expand into gameplay redesign or broad architecture changes without discussion.
 
 
 ### Relevant project invariants
