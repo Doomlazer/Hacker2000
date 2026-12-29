@@ -257,6 +257,17 @@ async function createFS(n) {
         0
     );
 
+    // Basic file-management commands are available on standard computers.
+    for (const commandName of ["touch", "write", "del"]) {
+        fs.createFile(
+            "C:\\System\\bin\\" + commandName,
+            0,
+            0,
+            generateGiberish(24),
+            0
+        );
+    }
+
     //==================================================
     // Player computer
     //==================================================
