@@ -39,7 +39,14 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     }));
     console.log("H2K browser diagnostics:", JSON.stringify({ diagnostics, pageErrors, consoleErrors, failedRequests }));
 
-    progress("Capturing player, map, and nuclear state before reload");
+    progress("Setting a temporary non-default DNS list to prove the stored value survives reload");
+    const originalDnsServers = await page.evaluate(() => {
+        const original = window.__H2K_TEST__.getWorldStatePersistenceProbe().dnsServers;
+        window.__H2K_TEST__.setDnsServersForPersistenceProbe(["9.9.9.9", "149.112.112.112"]);
+        return original;
+    });
+
+    progress("Capturing player, map, DNS, and nuclear state before reload");
     const worldStateBefore = await page.evaluate(
         () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
     );
@@ -169,13 +176,25 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         expect(deletion.output).toContain("Deleted file");
     }
 
-    progress("Reloading game to verify deletions persisted");
+    progress("Restoring the original DNS server list and saving before the second reload");
+    await page.evaluate(async servers => {
+        window.__H2K_TEST__.setDnsServersForPersistenceProbe(servers);
+        await window.__H2K_TEST__.saveWorld();
+    }, originalDnsServers);
+
+    progress("Reloading game to verify deletions and DNS restoration persisted");
     await page.reload();
     await waitForGameReady("Second reload");
 
     progress("Verifying deleted files remain absent");
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(0, path), localPath)).toBe(false);
     expect(await page.evaluate(path => window.__H2K_TEST__.filesystemProbeExists(3, path), remotePath)).toBe(false);
+
+    progress("Verifying original DNS server list was restored and persisted");
+    const finalWorldState = await page.evaluate(
+        () => window.__H2K_TEST__.getWorldStatePersistenceProbe()
+    );
+    expect(finalWorldState.dnsServers).toEqual(originalDnsServers);
 
     progress("Verifying filesystem save failure is reported and the save queue recovers");
     const saveFailureResult = await page.evaluate(
