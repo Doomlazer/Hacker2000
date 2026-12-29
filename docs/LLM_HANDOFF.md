@@ -159,3 +159,11 @@ PR #26 is verified and merged. The computer-generation functions are already gro
 - **Compatibility:** existing prompt behavior, counters, disconnect/stack-pop behavior, account matching/coercion, logging, compromised-account tracking, `lastAuthAccount` and filesystem-directory reset preserved. Existing quirks intentionally remain; this was not a security-hardening pass. No intended gameplay, visual, schema or external-network changes.
 - **Current work:** PR #32 is merged; no active PR from this batch. Repository documentation has been updated across ARCHITECTURE.md, DEVELOPMENT_LOG.md, ROADMAP.md and this handoff.
 - **Next recommended work:** implement the explicit chained-SSH regression already required above: player → intermediate → third computer, assert active terminal/session context and stack at each hop, then disconnect one hop and assert restoration of the intermediate session. This tests an owner-confirmed existing behavior; do not redesign networking or assume active-session persistence across reload.
+
+
+## Chained SSH close semantics — explicit invariant
+
+- Each SSH hop is independently closable with `EXIT`: from the third computer return to the intermediate; another `EXIT` returns to the player's machine; local `EXIT` retains its existing terminal-close behavior.
+- Source-audited existing implementation: `exitCommand()` pops one entry from `player.nodeStack`, reattaches the terminal to the preceding node, refreshes proxy text and restores that node's last-authenticated account context.
+- `HANGUP` is a separate dialed-phone-call command, not the SSH disconnect mechanism.
+- Required Playwright regression: player → intermediate → third computer; assert stack, active terminal/node and authentication context at each hop; `EXIT` once to intermediate, `EXIT` again to player, then verify local `EXIT` behavior. This test is not yet implemented/verified. Do not assume SSH stack persistence across reload.
