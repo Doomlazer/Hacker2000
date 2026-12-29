@@ -469,7 +469,9 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                         filesystemKeys: filesystemKeysRequest.result,
                         arraysCount: arraysCountRequest.result,
                         filesystemsCount: filesystemsCountRequest.result,
-                        expectedFilesystemCount: nodes.length,
+                        nodeCount: nodes.length,
+                        expectedFilesystemCount: locations.length,
+                        expectedFilesystemKeys: Array.from({ length: locations.length }, (_, index) => index),
                         windowCount: player.bruteWindow.length
                     });
                 };
@@ -493,7 +495,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     ].sort());
     expect(freshGamePersistence.arraysCount).toBe(10);
     expect(freshGamePersistence.filesystemsCount).toBe(freshGamePersistence.expectedFilesystemCount);
-    expect(freshGamePersistence.filesystemKeys).toHaveLength(freshGamePersistence.expectedFilesystemCount);
+    expect(freshGamePersistence.filesystemKeys.sort((a, b) => a - b))
+        .toEqual(freshGamePersistence.expectedFilesystemKeys);
 
     const unexpectedPageErrors = pageErrors.filter(error => error.message !== "WebGL unavailable");
     expect(unexpectedPageErrors).toEqual([]);
