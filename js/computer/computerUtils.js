@@ -832,7 +832,7 @@ function doBrute() {
                 node.compromisedAccounts.push(c.authAccountIndex);
                 player.compromisedComputers.push(c.ip);
                 //console.log(player.compromisedComputers);
-                node.fileSystem.save();
+                handleBackgroundPersistence(node.fileSystem.save(), "Brute-force authentication log");
                 //console.log(node.fileSystem.readFile(node.logFile))
                 c.backgroundColor = '#05a805';
             } else {
