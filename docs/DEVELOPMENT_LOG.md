@@ -31,3 +31,15 @@ This log records auditable milestones. Add an entry whenever a meaningful implem
 ## Historical context
 
 The repository's most recent commit at the audit baseline is titled `readmail indicator` (2026-10-24). The immediately preceding commit history includes `email still broken` (2026-10-20), indicating email reliability should be included in the first regression pass. Commit messages are context only; they are not proof of current defects.
+
+
+## 2026-12-28 — Temporary QA accounts and browser-test scaffold
+
+- **Repository:** `Doomlazer/Hacker2000`
+- **Branch:** `maintenance/m1-test-harness`
+- **Work completed:** Added explicit `?testMode=1` support that assigns temporary known credentials to the player's starting computer (node 0) and a designated QA remote computer (node 3). The game terminal displays the credentials only in test mode. A test-only bridge invokes the existing SSH and command-handler authentication path.
+- **Automation:** Added Playwright configuration and an end-to-end test for local/remote authentication and saved-account reload, plus setup documentation.
+- **Credentials:** Local `qa-local / H2K-local-2000`; remote `qa-remote / H2K-remote-2000`. Public development-only values; not suitable for real accounts.
+- **Verification:** GitHub source changes reviewed. No Playwright/browser run has been performed yet; account setup and automation remain runtime-unverified.
+- **Release cleanup requirement:** Remove QA account injection, credentials, test bridge, Playwright scaffolding and QA documentation before release or before implementing player registration. Do not merge these accounts into normal game content.
+- **Next step:** Run `npm install`, install Playwright Chromium, then `npm run test:e2e` on a clean test browser profile. Record environment and actual result before considering this milestone verified.
