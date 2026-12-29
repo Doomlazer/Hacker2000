@@ -44,7 +44,7 @@ Command availability can depend on which virtual computer you are using and whic
 | `MAP NODE` | Toggles discovered-node markers |
 | `MAP POP [threshold]` | Filters city markers by population |
 | `MAP ZOOM [level]` | Changes map zoom |
-| `MAP RESET` | Resets map settings |
+| `MAP RESET` | Re-centers the map and sets its zoom scale to 4; it does not reset city/node visibility or the population filter |
 | `SCAN` | Scans for simulated nodes in the selected country |
 | `SCAN REG` | Displays registration details for matching queued nodes; current output is overwritten per match, so only the last matching record remains visible |
 | `DNSLOOKUP [domain]` | Looks up a domain using simulated DNS |
