@@ -83,7 +83,7 @@ This inventory maps capabilities visible in the checked-in source. **Source-pres
 | External audio streaming | Implemented (source); existing approved external-network feature | Default playlist uses Archive.org; the AUDIO command also accepts player-supplied URLs. Do not add other external connectivity or services without explicit authorization |
 | DTMF tone generation | Implemented (source) | Web Audio oscillators in `playTone()` |
 | Clock window | Implemented (source) | `CLOCK` command and `GameTimer` |
-| Nuclear launch/world simulation | Implemented (source) | `js/nukes.js`, `NUKE` command and map visualization |
+| Nuclear launch/world simulation | Implemented (source); command documentation incomplete | `js/nukes.js`, `NUKE` handler in `js/computer/computerCommands.js` and map visualization. The in-game manual does not document `NUKE`; current targeting behavior is experimental. Owner direction is that world-ending actions should normally cause game over and are not the intended core gameplay focus. |
 | Economy (cash/crypto) | Partial / uncertain | Player fields exist; full loop and persistence semantics need review |
 | Mission and narrative system | Accepted design direction; not implemented | Pseudo-email quest delivery; personality-rich procedural side missions; authored main-story events with player choices changing unfolding events and persistent consequences |
 | Multi-dimensional morality | Accepted design direction; not implemented | Track several dimensions rather than a single good/evil score; may influence main-story branches |
