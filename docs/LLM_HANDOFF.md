@@ -1,3 +1,14 @@
+## M1 persistence test status — 2026-12-28
+
+- **Branch:** `maintenance/m1-test-harness`
+- **Latest code correction:** `c4ccce0d043b5928693202d9db807530ea318ae7` — final page-error filter now reads `error.message`, matching the object shape recorded by the listener.
+- **Latest documentation update:** `5651d2856599602827c7fa569abf0f4b8aaf82b9`.
+- **Prior run:** [Actions #42](https://github.com/Doomlazer/Hacker2000/actions/runs/52448477912). It completed all filesystem operations and persistence checks: local/remote TOUCH and WRITE; file contents after first reload; DEL on both; absence after second reload. It failed only at the final page-error assertion because that assertion compared error objects to a string.
+- **Current verification:** New full run triggered by the error-filter correction. Await its actual conclusion before calling the workflow passed.
+- **Next:** Inspect the new run logs, verify both reloads and all assertions, then record its URL, runner, duration, and result in this handoff and DEVELOPMENT_LOG.md.
+- **Keep unchanged:** Do not remove either reload or weaken persistence assertions. Do not change runtime behavior as part of this test assertion fix.
+- **QA cleanup gate:** Temporary accounts, credentials, test mode, bridge, and test scaffolding must be removed before release or before player-registration work.
+
 ## Current M1 test status (updated after Actions run #42)
 
 - **Branch:** `maintenance/m1-test-harness`
