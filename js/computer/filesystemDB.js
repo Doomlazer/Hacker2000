@@ -706,10 +706,14 @@ class H2KContentRepository {
                     indexRequest.onsuccess = () => {
                         const indexed = indexRequest.result;
                         const compareExisting = locator => readLocatorRecord(locator, record => {
-                            if (record && H2KContentRepository._payloadsEqual(record, prepared.record)) {
-                                resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator };
-                                insertNext();
-                            } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
+                            try {
+                                if (!record) throw new Error("Indexed content locator points to a missing payload: " + candidate);
+                                const validated = H2KContentRepository.validateRecord(record, candidate);
+                                if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
+                                    resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator };
+                                    insertNext();
+                                } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
+                            } catch (error) { fail(error); }
                         });
                         if (indexed) { compareExisting(indexed.locator); return; }
                         const legacyRequest = stores.contents.get(candidate);
