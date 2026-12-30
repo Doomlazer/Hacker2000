@@ -388,6 +388,9 @@ function installDevelopmentTestBridge() {
             const expectedCleanupMessage = "H2K injected fresh-world cleanup failure";
             const events = H2K_STARTUP_DIAGNOSTICS?.events || [];
             const startIndex = events.length;
+            const startupErrorScreen = document.getElementById("startupErrorScreen");
+            const startupErrorWasHidden = startupErrorScreen?.hidden;
+            const originalStartupPhase = H2K_STARTUP_PHASE;
             let worldCheckError = null;
             let cleanupError = null;
 
@@ -400,6 +403,8 @@ function installDevelopmentTestBridge() {
             } finally {
                 ArrayStorage.exists = originalExists;
                 ArrayStorage.delete = originalDelete;
+                H2K_STARTUP_PHASE = originalStartupPhase;
+                if (startupErrorScreen) startupErrorScreen.hidden = startupErrorWasHidden;
             }
 
             const newEvents = events.slice(startIndex);
