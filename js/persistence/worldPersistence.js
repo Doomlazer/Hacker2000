@@ -109,15 +109,50 @@ function persistBruteJobs(force = false) {
     H2K_BRUTE_SAVE_LAST_AT = now;
 
     const snapshot = JSON.parse(JSON.stringify(player.bruteWindow));
+    const serializedSnapshot = JSON.stringify(snapshot);
+    writeLocalRecovery(H2K_BRUTE_RECOVERY_KEY, snapshot);
     H2K_BRUTE_SAVE_PROMISE = H2K_BRUTE_SAVE_PROMISE
         .catch(() => {})
-        .then(() => ArrayStorage.save("bruteJobs", snapshot));
+        .then(async () => {
+            await ArrayStorage.save("bruteJobs", snapshot);
+            clearLocalRecoveryIfUnchanged(H2K_BRUTE_RECOVERY_KEY, serializedSnapshot);
+        });
 
     return handleBackgroundPersistence(H2K_BRUTE_SAVE_PROMISE, "Brute-force progress");
 }
 
+const H2K_TERMINAL_RECOVERY_KEY = "h2k-terminal-recovery-v1";
+const H2K_BRUTE_RECOVERY_KEY = "h2k-brute-recovery-v1";
 let H2K_TERMINAL_SAVE_TIMER = null;
 let H2K_TERMINAL_SAVE_PROMISE = Promise.resolve();
+
+function writeLocalRecovery(key, value) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+    } catch (error) {
+        console.warn("[Hacker2000] Local recovery snapshot could not be written:", error);
+        return false;
+    }
+}
+
+function clearLocalRecoveryIfUnchanged(key, serializedSnapshot) {
+    try {
+        if (localStorage.getItem(key) === serializedSnapshot) localStorage.removeItem(key);
+    } catch (error) {
+        console.warn("[Hacker2000] Local recovery snapshot could not be cleared:", error);
+    }
+}
+
+function readLocalRecovery(key) {
+    try {
+        const raw = localStorage.getItem(key);
+        return raw === null ? null : JSON.parse(raw);
+    } catch (error) {
+        console.warn("[Hacker2000] Local recovery snapshot could not be read:", error);
+        return null;
+    }
+}
 
 function getTerminalStateSnapshot(terminal) {
     return {
@@ -136,23 +171,28 @@ function persistTerminalState(terminal = cast?.[0]) {
     }
 
     const snapshot = getTerminalStateSnapshot(terminal);
+    const serializedSnapshot = JSON.stringify(snapshot);
+    writeLocalRecovery(H2K_TERMINAL_RECOVERY_KEY, snapshot);
     H2K_TERMINAL_SAVE_PROMISE = H2K_TERMINAL_SAVE_PROMISE
         .catch(() => {})
-        .then(() => ArrayStorage.save("terminalState", snapshot));
+        .then(async () => {
+            await ArrayStorage.save("terminalState", snapshot);
+            clearLocalRecoveryIfUnchanged(H2K_TERMINAL_RECOVERY_KEY, serializedSnapshot);
+        });
 
     const terminalSave = handleBackgroundPersistence(
         H2K_TERMINAL_SAVE_PROMISE,
         "Terminal input/transcript"
     );
-    const bruteSave = player?.bruteWindow?.length
-        ? persistBruteJobs(true)
-        : Promise.resolve();
+    // Persist even an empty list: BRUTE QUIT must replace the previous checkpoint.
+    const bruteSave = persistBruteJobs(true);
 
     return Promise.all([terminalSave, bruteSave]);
 }
 
 function scheduleTerminalStateSave(terminal) {
     if (!terminal || terminal !== cast?.[0] || terminal.type !== "none") return;
+    writeLocalRecovery(H2K_TERMINAL_RECOVERY_KEY, getTerminalStateSnapshot(terminal));
     if (H2K_TERMINAL_SAVE_TIMER !== null) clearTimeout(H2K_TERMINAL_SAVE_TIMER);
     H2K_TERMINAL_SAVE_TIMER = setTimeout(() => {
         H2K_TERMINAL_SAVE_TIMER = null;
@@ -179,6 +219,12 @@ function H2K_resetGameData() {
     H2K_PERSISTENCE_DISABLED = true;
     const maintenanceDrain = H2KMaintenanceBarrier.close();
     H2K_BRUTE_SAVE_DISABLED = true;
+    try {
+        localStorage.removeItem(H2K_TERMINAL_RECOVERY_KEY);
+        localStorage.removeItem(H2K_BRUTE_RECOVERY_KEY);
+    } catch (_) {
+        // IndexedDB remains the authoritative reset target if local storage is unavailable.
+    }
     closeBruteForceWindows();
     const operation = (async () => {
         await Promise.all([
@@ -316,9 +362,13 @@ async function loadAllArrays() {
     drawFSProgress(++done, total);
     player = gUsers[0];
     const legacyBruteJobs = player.bruteWindow;
-    const savedBruteJobs = await ArrayStorage.load("bruteJobs");
+    const recoveredBruteJobs = readLocalRecovery(H2K_BRUTE_RECOVERY_KEY);
+    const savedBruteJobs = Array.isArray(recoveredBruteJobs)
+        ? recoveredBruteJobs
+        : await ArrayStorage.load("bruteJobs");
     if (Array.isArray(savedBruteJobs)) {
         player.bruteWindow = savedBruteJobs;
+        if (Array.isArray(recoveredBruteJobs)) await persistBruteJobs(true);
     } else if (Array.isArray(legacyBruteJobs)) {
         // One-time compatibility path for worlds saved before brute jobs were
         // separated from gUsers. The next whole-world save omits this field.
@@ -349,11 +399,17 @@ async function loadAllArrays() {
     // Keep the existing string-encoded displayLines format for old saves.
     const savedTerminalLines = JSON.parse(gUsers[3] || "[]");
     const savedTerminalState = await ArrayStorage.load("terminalState");
-    cast[0].displayLines = Array.isArray(savedTerminalState?.displayLines)
-        ? savedTerminalState.displayLines
+    const recoveredTerminalState = readLocalRecovery(H2K_TERMINAL_RECOVERY_KEY);
+    const terminalState = recoveredTerminalState &&
+        Array.isArray(recoveredTerminalState.displayLines) &&
+        typeof recoveredTerminalState.inputStr === "string"
+            ? recoveredTerminalState
+            : savedTerminalState;
+    cast[0].displayLines = Array.isArray(terminalState?.displayLines)
+        ? terminalState.displayLines
         : (Array.isArray(savedTerminalLines) ? savedTerminalLines : []);
-    cast[0].inputStr = typeof savedTerminalState?.inputStr === "string"
-        ? savedTerminalState.inputStr
+    cast[0].inputStr = typeof terminalState?.inputStr === "string"
+        ? terminalState.inputStr
         : "";
 
     player.t2sVoice = gUsers[4];
@@ -396,6 +452,7 @@ async function loadAllArrays() {
     // Active brute jobs are both simulation state and visible aniRect windows.
     // Reattach their saved state only after the world filesystems are ready.
     restoreBruteForceWindows();
+    if (recoveredTerminalState) await persistTerminalState(cast[0]);
 
     // The welcome line is intentionally last: setText() also speaks it when
     // text-to-speech is enabled, so it must not run until all filesystem loads
