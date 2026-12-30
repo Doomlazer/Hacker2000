@@ -12,27 +12,50 @@
 function restoreBruteForceWindows() {
     if (!Array.isArray(player.bruteWindow)) player.bruteWindow = [];
 
+    const savedCount = player.bruteWindow.length;
     const restoredWindows = [];
+    let invalidTypeCount = 0;
+    let invalidTargetCount = 0;
     for (const savedWindow of player.bruteWindow) {
         if (!savedWindow || typeof savedWindow !== "object" || savedWindow.type !== "brute") {
+            invalidTypeCount++;
             continue;
         }
 
         const targetNode = nodes[savedWindow.bNode];
         if (!targetNode || !targetNode.accounts?.[savedWindow.authAccountIndex]) {
-            console.warn("[Hacker2000] Skipping a saved brute-force job with an invalid target.", savedWindow);
+            invalidTargetCount++;
+            console.warn("[Hacker2000] Skipping a saved brute-force job with an invalid target.", {
+                ip: savedWindow.ip,
+                bNode: savedWindow.bNode,
+                authAccountIndex: savedWindow.authAccountIndex,
+                targetNodeFound: !!targetNode,
+                targetAccountFound: !!targetNode?.accounts?.[savedWindow.authAccountIndex]
+            });
             continue;
         }
 
-        // IndexedDB JSON restores own state but not the aniRect prototype methods.
         Object.setPrototypeOf(savedWindow, aniRect.prototype);
         restoredWindows.push(savedWindow);
         cast.push(savedWindow);
     }
 
     player.bruteWindow = restoredWindows;
+    h2kStartupMark("brute-windows-restored", {
+        savedCount,
+        restoredCount: restoredWindows.length,
+        invalidTypeCount,
+        invalidTargetCount
+    });
+    if (savedCount !== restoredWindows.length) {
+        console.warn("[Hacker2000] Brute-force window restore was incomplete.", {
+            savedCount,
+            restoredCount: restoredWindows.length,
+            invalidTypeCount,
+            invalidTargetCount
+        });
+    }
 }
-
 let H2K_BRUTE_SAVE_PROMISE = Promise.resolve();
 let H2K_BRUTE_SAVE_LAST_AT = 0;
 let H2K_BRUTE_SAVE_DISABLED = false;
