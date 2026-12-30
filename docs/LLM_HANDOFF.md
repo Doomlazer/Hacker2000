@@ -273,3 +273,13 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 ### Additional GC audit finding
 - Whole-database deletion occurs through both `DELETEALL` (`js/computer/computerCommands.js`) and the catastrophic game-over path (`js/draw.js`, direct `indexedDB.deleteDatabase()` plus reload). Both must participate in same-tab maintenance admission/drain before GC ships.
 - Cross-tab reset/maintenance admission is not guaranteed by current code. IndexedDB transactions serialize GC against save/delete transactions, but do not establish a durable cross-tab lease for database deletion/reopen. Keep GC manual/developer-only and unscheduled pending a separate decision/test.
+
+
+## Current GC checkpoint — source audit and scanner branch
+
+- Main base: `ffde5218a1c0790a1f9954b0fe625c75c4f27445`.
+- Feature branch: `maintenance/content-gc-reference-scanner`.
+- **Source audit COMPLETE:** production writes affecting content reachability are routed through `FileSystem.save()` / `FileSystem.delete()`; save atomically commits across `filesystems`, `contents`, `contentIndex`, and `contentPacks`. ArrayStorage writes only `arrays`.
+- **Important reset finding:** four direct catastrophic-game-over database deletion callsites in `js/draw.js` bypass the `DELETEALL` admission/drain barrier and reload immediately. All four need the shared reset barrier before GC can ship.
+- **IMPLEMENTED — UNVERIFIED:** `js/computer/contentGcScanner.js` pure scanner for legacy inline, v1, and v2 snapshots. It validates tree/reference shape and reference consistency, returns reachability metadata, and has focused Playwright tests. No IndexedDB or deletion logic.
+- Next: focused scanner tests, then full regression before merge. Do not implement the sweep until scanner behavior is verified. Before GC runtime integration, implement/test shared same-tab reset admission/drain covering `DELETEALL`, all four game-over paths, filesystem saves/deletes, and admitted GC. Cross-tab reset remains a separately unresolved limitation.
