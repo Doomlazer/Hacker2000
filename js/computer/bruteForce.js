@@ -41,18 +41,18 @@ function brutecCommand(win, command) {
                 }
             }
         } else if (command[1].toLowerCase() == "quit") {
-            //if (command.length == 2) {
-            //console.log(player.bruteWindow)
-            for (let i = 0; i < player.bruteWindow.length; i++) {
-                player.bruteWindow[i].delete = true;
-                player.bruteWindow[i].toOpen = false
-                if (i == player.bruteWindow.length-1) {
-                    win.setText("Stopping brute on " + player.bruteWindow[i].ip);
-                } else {
-                    win.setText("Stopping brute on " + player.bruteWindow[i].ip, false);
+            const windows = closeBruteForceWindows();
+            if (windows.length === 0) {
+                win.setText("No active brute windows.");
+            } else {
+                for (let i = 0; i < windows.length; i++) {
+                    if (i === windows.length - 1) {
+                        win.setText("Stopping brute on " + windows[i].ip);
+                    } else {
+                        win.setText("Stopping brute on " + windows[i].ip, false);
+                    }
                 }
             }
-            //}
         } else {
             let addr = command[1].split("@");
 
@@ -112,7 +112,8 @@ function spawnBruteWin(win, command, ip, user, node) {
     bw.bNode = node.id;
     bw.loops = 0;
     bw.time = gameTimer.timerStart()
-    bw.setText(user + "@" + ip);
+    // Brute windows are display-only; do not append the terminal prompt field.
+    bw.setText(user + "@" + ip, false);
     bw.tryAuthPwd = 0;
 
     let notFound = true;
