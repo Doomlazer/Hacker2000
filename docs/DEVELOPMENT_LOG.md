@@ -476,3 +476,12 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 - `H2KMaintenanceBarrier` provides synchronous admission closure, idempotent release handles, and an active-work drain. `H2K_resetGameData()` is the single-flight reset entry point: it closes persistence and maintenance admission synchronously, disables/clears brute-force checkpoint scheduling, drains filesystem persistence, the brute-force checkpoint promise, and admitted maintenance work, then requests deletion using `H2KIndexedDB.DB_NAME`.
 - `DELETEALL` and all four catastrophic game-over deletion callsites now use the shared reset. A rejected drain aborts before deletion. Existing user-facing terminal outcomes and game-over alerts are retained; game-over reload follows reset completion.
 - **Boundary:** this is same-tab/same-realm coordination only. It is not a cross-tab lease and does not prevent another tab from opening/recreating the database. The maintenance barrier is currently a primitive for future GC integration; the GC scanner/sweep remains separate, and GC remains **PROPOSED — NOT IMPLEMENTED**. The current tests do not yet exercise a production GC operation acquiring/releasing the barrier or all game-over routes individually; those remain integration coverage to add with GC.
+
+
+## 2026-12-30 — PR #62 conservative atomic content GC verification
+
+- Draft PR #62 head `fbbd51768cf512c8a9ad69f1b56388d2fcf85d25`; full Playwright regression [run #565](https://github.com/Doomlazer/Hacker2000/actions/runs/52675371167) passed **35/35**.
+- Seven GC E2E tests passed: retain live legacy and packed payloads; retain mixed packs intact; remove dead legacy records, dead packs, and stale indexes; repair missing live index; treat inline snapshots as roots; abort without sweep on missing/malformed live payload or conflicting live index; release maintenance admission; and confirm second-run idempotence.
+- Collector uses one four-store readwrite transaction and the existing same-tab maintenance barrier. No schema/migration change, pack compaction, automatic scheduling, or player-facing control.
+- 10,000-filesystem restore checks were 2,343 ms and 3,873 ms (under the 5,000 ms observation target); these are not GC performance measurements.
+- Not covered: deterministic two-connection save/GC and delete/GC race orderings; large-world GC duration, peak memory, and UI responsiveness. These limits are explicitly documented; PR remains draft pending review.
