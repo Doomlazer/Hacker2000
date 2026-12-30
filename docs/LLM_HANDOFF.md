@@ -199,3 +199,19 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - Mixed `loadMany()` failure is not yet root-caused. The temporary test DB helper patches `FileSystem.openDatabase` after full-game startup without draining already-admitted persistence work, and cleanup restores the real opener before draining. This can route queued writes to the wrong database. Replace the helper with a persistence-only page, not another timing workaround.
 - Proposed durable solution: `docs/PACKED_CONTENT_STORAGE_DESIGN.md`. Immutable per-save content packs plus a write-time contentId index; snapshots store direct pack locators; restore fetches packs, never the index; schema v4 adds stores without destructive migration; legacy inline and v1 records remain readable. Preserve synchronous `file.content`, per-entry metadata, COW, atomic saves and DELETEALL drain.
 - Next: implement the proposed pack repository and schema in a controlled sequence, add persistence-only test fixture, then run focused tests and a representative 10,000-filesystem benchmark. Do not run full regression or merge until focused correctness passes and restore is <3 seconds. No threshold relaxation.
+
+
+
+## PR #58 — packed immutable content persistence verified
+
+- Branch: `feature/production-content-filesystem-persistence`.
+- Verified head: `1e32d19ca5473cc280e8dbb9e2351f0cef1a210e`.
+- **AUTOMATED-VERIFIED:** full browser regression #535 passed 18/18: https://github.com/Doomlazer/Hacker2000/actions/runs/52652188481.
+- Schema v4 additively adds `contentPacks` and `contentIndex`; v2 filesystem snapshots store direct pack locators. The index is write-time only and is not loaded on restore.
+- Inline legacy and v1 content-reference snapshots remain readable. Successful saves lazily convert only the filesystem being saved.
+- Immutable packs preserve copy-on-write and independent per-entry metadata. No generated command content was canonicalized.
+- Persistence E2E tests now use `tests/fixtures/persistence.html`, without game startup or periodic persistence.
+- Restore benchmark for 10,000 filesystems: 1,714 ms first reload; 1,679 ms second reload (<3,000-ms requirement).
+- All 18 tests passed, including schema v4 preservation, adapter, production save/load, COW, sparse mixed-format loadMany, per-node order, DELETEALL drain, and world restore.
+- Deferred: GC, bulk migration/recovery, quota stress, cross-tab logical ordering, multi-node atomicity.
+- Next: confirm PR mergeability and merge the exact verified head. After merge, record merge SHA and update main-branch handoff/status. Do not add runtime changes without rerunning the full regression.
