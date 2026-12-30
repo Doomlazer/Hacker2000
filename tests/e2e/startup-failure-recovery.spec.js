@@ -87,3 +87,36 @@ test("saved-world restore failure preserves existing data across retry", async (
     expect(await readSavedWorldMarker(page)).toBe(JSON.stringify(["preserve-me"]));
     expect(await page.evaluate(() => window.__H2K_DELETE_DATABASE_CALLS__)).toBe(0);
 });
+
+test("brute-force restore keeps every saved window with a valid target", async ({ page }) => {
+    await page.goto("/tests/fixtures/persistence.html");
+    const result = await page.evaluate(() => {
+        window.aniRect = function () {};
+        window.aniRect.prototype = {};
+        window.player = {
+            bruteWindow: [
+                { type: "brute", ip: "198.51.100.1", bNode: 0, authAccountIndex: 0 },
+                { type: "brute", ip: "198.51.100.2", bNode: 1, authAccountIndex: 0 },
+                { type: "brute", ip: "198.51.100.3", bNode: 2, authAccountIndex: 1 }
+            ]
+        };
+        window.nodes = [
+            { accounts: [{}] },
+            { accounts: [{}] },
+            { accounts: [{}, {}] }
+        ];
+        window.cast = [];
+        restoreBruteForceWindows();
+        return {
+            savedCount: player.bruteWindow.length,
+            restoredCount: cast.length,
+            ips: player.bruteWindow.map(item => item.ip)
+        };
+    });
+
+    expect(result).toEqual({
+        savedCount: 3,
+        restoredCount: 3,
+        ips: ["198.51.100.1", "198.51.100.2", "198.51.100.3"]
+    });
+});
