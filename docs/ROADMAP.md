@@ -160,3 +160,13 @@ Next gate: implement the proposed immutable content-pack layout described in `do
 - Save-time content-index identity, encoding, byte length, and locator shape are validated; referenced payload metadata is cross-checked.
 - Malformed index records reject the save and preserve the previously committed snapshot.
 - No schema change, migration, GC, cross-tab ordering guarantee, or gameplay change. Next architectural gate remains a conservative GC design that accounts for legacy inline snapshots, v1 refs, v2 pack locators, active writes, and crash recovery.
+
+
+### Conservative content garbage collection — design only
+
+- **Status:** PROPOSED — NOT IMPLEMENTED. See [CONTENT_GC_DESIGN.md](CONTENT_GC_DESIGN.md).
+- Reachability comes only from all persisted filesystem snapshots: legacy inline, v1 `contents` references, and v2 direct legacy/pack locators. The write-time `contentIndex` is not a root.
+- Proposed correctness boundary: one readwrite transaction across `filesystems`, `contents`, `contentIndex`, and `contentPacks`; scan and validate all roots first, then sweep in the same transaction. This overlaps save/delete transactions and provides cross-connection serialization.
+- Delete unreferenced legacy payloads and stale index rows; delete a pack only if no entry is live. Keep partially live packs intact. Abort on incomplete scans, unknown formats, missing/corrupt payloads, or conflicting locators.
+- Required before implementation: audit every production writer, add explicit coordination with DELETEALL/reset, build pure scanner + malformed-data tests, two-connection race/abort tests, then benchmark memory and transaction duration on large worlds.
+- Manual maintenance-only invocation initially. No startup/periodic GC, migration, refcounts, schema change, or pack compaction.
