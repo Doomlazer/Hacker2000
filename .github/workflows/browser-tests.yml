@@ -3,7 +3,7 @@ name: Browser regression tests
 # Keep only the newest run for this workflow/ref. This prevents rapid pushes
 # from building a queue on the single self-hosted test runner.
 concurrency:
-  group: browser-tests-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  group: browser-tests-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 # Documentation-only changes do not need the browser regression suite.
@@ -24,7 +24,7 @@ on:
 
 jobs:
   playwright:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/maintenance/restore-world-generation-save-performance'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 20
     steps:
