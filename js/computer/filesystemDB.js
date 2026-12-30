@@ -981,24 +981,8 @@ class H2KContentRepository {
                     payloadGroups.push({ contentId: entries[0].prepared.contentId, groups: distinctPayloads });
                 }
 
-                const resolveDistinctPayloads = (hashGroup, groupIndex = 0) => {
-                    if (failed) return;
-                    if (groupIndex >= hashGroup.groups.length) return;
-                    const group = hashGroup.groups[groupIndex];
-                    resolvePayloadGroup(group, hashGroup.contentId, 0, reference => {
-                        for (const entry of group.entries) {
-                            resolved[entry.referenceKey] = reference;
-                        }
-                        resolveDistinctPayloads(hashGroup, groupIndex + 1);
-                    });
-                };
-
                 // Count payload groups rather than hash groups because a
                 // collision group may contain multiple distinct payloads.
-                for (const hashGroup of payloadGroups) {
-                    for (const group of hashGroup.groups) completedGroups += 0;
-                }
-                completedGroups = 0;
                 const totalPayloadGroups = payloadGroups.reduce((count, group) => count + group.groups.length, 0);
                 const finishPayloadGroup = () => {
                     completedGroups++;
