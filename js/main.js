@@ -124,93 +124,80 @@ const deck = [
 
 async function init() {
     h2kStartupMark("init-start");
+    window.addEventListener('click', doClick);
+    window.addEventListener('keydown', doKeyDown);
+    window.addEventListener('mousemove', doMouseMove);
+    window.addEventListener('mousedown', doMouseDown);
+    window.addEventListener('mouseup', doMouseUp);
+    window.addEventListener('wheel', doWheel);
+    //window.addEventListener("keyup", kUp);
+    window.addEventListener('resize', doResize);
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener("paste", (event) => {
+        if (!H2K_GAME_READY) return;
+        let text = event.clipboardData.getData("text");
+        for (let i = 0; i < text.length; i++) {
+            let e = { "key": text[i], isPaste: true };
+            cast[0].keyHandler(e);
+        }
+    });
+
+    doResize();
+    mapXOff = getWidth()/2;
+    mapYOff = getHeight()/2;
+    ctx.fillStyle = '#f4eded';
+
+    h2kSetStartupPhase("Checking saved game");
+    let hasSavedWorld;
     try {
-        window.addEventListener('click', doClick);
-        window.addEventListener('keydown', doKeyDown);
-        window.addEventListener('mousemove', doMouseMove);
-        window.addEventListener('mousedown', doMouseDown);
-        window.addEventListener('mouseup', doMouseUp);
-        window.addEventListener('wheel', doWheel);
-        window.addEventListener('resize', doResize);
-        window.addEventListener('contextmenu', (e) => e.preventDefault());
-        window.addEventListener("paste", (event) => {
-            // Match keydown behavior: discard paste input until startup is complete.
-            if (!H2K_GAME_READY) return;
-            const text = event.clipboardData.getData("text");
-            for (let i = 0; i < text.length; i++) {
-                cast[0].keyHandler({ key: text[i], isPaste: true });
-            }
-        });
-
-        doResize();
-        mapXOff = getWidth() / 2;
-        mapYOff = getHeight() / 2;
-        ctx.fillStyle = '#f4eded';
-
-        h2kSetStartupPhase("Checking saved game");
-        let hasSavedWorld;
-        try {
-            hasSavedWorld = await ArrayStorage.exists("cities");
-            h2kStartupMark("indexeddb-world-check-complete", { hasSavedWorld });
-        } catch (error) {
-            h2kStartupMark("world-check-failed", {
-                message: error?.message || String(error)
-            });
-            throw error;
-        }
-
-        if (hasSavedWorld) {
-            h2kStartupMark("resume-load-start");
-            h2kSetStartupPhase("Restoring saved game data");
-            try {
-                await loadAllArrays();
-                h2kStartupMark("resume-load-complete");
-            } catch (error) {
-                h2kStartupMark("resume-startup-failed", {
-                    message: error?.message || String(error)
-                });
-                throw error;
-            }
-        } else {
-            h2kStartupMark("fresh-world-start");
-            h2kSetStartupPhase("Preparing a new game");
-            // A fresh world must never inherit standalone brute-force checkpoints
-            // left behind by an interrupted/legacy database wipe.
-            H2K_BRUTE_SAVE_DISABLED = false;
-            H2K_BRUTE_SAVE_LAST_AT = 0;
-            try {
-                await ArrayStorage.delete("bruteJobs");
-            } catch (error) {
-                h2kStartupMark("fresh-world-startup-failed", {
-                    message: error?.message || String(error)
-                });
-                throw error;
-            }
-
-            // this leads to the mal90 author supposedly :)
-            locpnum = getRandInt(999) + 1;
-            shuffle(emailProviders);
-
-            try {
-                h2kSetStartupPhase("Loading world locations");
-                locations = await h2kFetchJson('data/locations.json', 'locations');
-                shuffle(locations);
-                await loadPasswords();
-            } catch (error) {
-                h2kStartupMark("fresh-world-startup-failed", {
-                    message: error?.message || String(error)
-                });
-                throw error;
-            }
-        }
+        hasSavedWorld = await ArrayStorage.exists("cities");
+        h2kStartupMark("indexeddb-world-check-complete", { hasSavedWorld });
     } catch (error) {
-        const failedPhase = H2K_STARTUP_PHASE;
-        h2kStartupMark("startup-failed", {
-            phase: failedPhase,
-            message: error?.message || String(error)
-        });
-        console.error(`[Hacker2000] Startup failed during ${failedPhase}:`, error);
-        h2kShowStartupError(failedPhase, error);
+        h2kStartupMark("world-check-failed", { message: error?.message || String(error) });
+        console.error("World initialization check failed", error);
+        h2kShowStartupError(H2K_STARTUP_PHASE, error);
+        return;
+    }
+    if (hasSavedWorld) {
+        h2kStartupMark("resume-load-start");
+        h2kSetStartupPhase("Restoring saved game data");
+        try {
+            await loadAllArrays();
+            h2kStartupMark("resume-load-complete");
+        } catch (error) {
+            h2kStartupMark("resume-startup-failed", { message: error?.message || String(error) });
+            console.error("Saved-world resume failed", error);
+            h2kShowStartupError(H2K_STARTUP_PHASE, error);
+        }
+    } else {
+        h2kStartupMark("fresh-world-start");
+        h2kSetStartupPhase("Preparing a new game");
+        H2K_BRUTE_SAVE_DISABLED = false;
+        H2K_BRUTE_SAVE_LAST_AT = 0;
+        try {
+            await ArrayStorage.delete("bruteJobs");
+        } catch (error) {
+            h2kStartupMark("fresh-world-startup-failed", { message: error?.message || String(error) });
+            console.error("Fresh-world initialization failed", error);
+            h2kShowStartupError(H2K_STARTUP_PHASE, error);
+            return;
+        }
+        locpnum = getRandInt(999) + 1;
+        shuffle(emailProviders);
+
+        return h2kFetchJson('data/locations.json', 'locations')
+            .then(data => data)
+            .then(data => locations = data)
+            .then(result => {
+                shuffle(locations);
+                h2kSetStartupPhase("Loading password data");
+                return loadPasswords();
+            })
+            .catch(error => {
+                h2kStartupMark("fresh-world-startup-failed", { message: error?.message || String(error) });
+                console.error("Fresh-world initialization failed", error);
+                h2kShowStartupError(H2K_STARTUP_PHASE, error);
+            });
     }
 }
 
