@@ -416,3 +416,10 @@ Implemented bounded pack construction: at most 128 entries and at most 1 MiB of 
 Added strict validation of write-time content-index records before following locators, including content ID, encoding, byte length, locator kind, and locator-specific identity/index constraints. After reading the referenced payload, encoding and byte length are compared with the index metadata. Malformed index records fail closed and preserve the previous filesystem snapshot.
 
 Added E2E cases for entry-count and byte-size pack splitting, hydration across multiple packs, malformed index metadata, and prior-snapshot readability after rejected saves. Verification pending; no runtime claim is considered automated-verified until browser Actions complete.
+
+
+## 2026-12-30 — packed content persistence hardening verified and merged
+
+PR #59 (`maintenance/packed-content-hardening`) passed full browser regression workflow #539: https://github.com/Doomlazer/Hacker2000/actions/runs/52653720178. Tested head: `d49c2b6b03e4e92146e3d576aef4b12767bdfbd9`. Squash merge commit: `64d38ad642d28681678ade4add0ca9ad346435d8`.
+
+Verification covers pack splitting at 128 entries and 1 MiB aggregate bytes, hydration across multiple packs, malformed index metadata rejection, preservation/readability of the prior filesystem snapshot, and the existing browser regression suite. An individual payload larger than 1 MiB remains valid in its own pack. Schema v4 and the pack record format are unchanged. No GC, migration, cross-tab logical ordering, or gameplay behavior was added.
