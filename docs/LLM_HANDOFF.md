@@ -1,22 +1,24 @@
-## Current pickup — 2026-12-30 (after PR #59 and GC design)
+## Current pickup — 2026-12-30 (after PR #61)
 
 **This section supersedes all older pickup sections below.** Read `DOCUMENTATION_STRATEGY.md`, then this section, `ARCHITECTURE.md`, `ROADMAP.md`, and `CONTENT_GC_DESIGN.md`.
 
 ### Repository state
-- Repository: `Doomlazer/Hacker2000`; default branch `main`.
-- PR #58 merged as `72a3501ac8919cbb50dc10c5d4a2c25a3ff581f0`; full browser regression #535 passed 18/18; 10,000-filesystem restore measured 1,714 ms and 1,679 ms.
-- PR #59 merged as `64d38ad642d28681678ade4add0ca9ad346435d8`; full browser regression #539 passed. It bounds new packs to 128 entries / 1 MiB aggregate bytes (single oversized payload allowed alone) and validates save-time index metadata.
-- GC design: `docs/CONTENT_GC_DESIGN.md`, updated with reset-path findings in commit `57cf6e1c61f092e57301acc27136a0525bdf237a`. The latest architecture/roadmap/development-log/handoff audit updates are recorded through commit `15490b4ec7d3107d8b61dbb4fafcd043c1c2da2f`.
+- Repository: `Doomlazer/Hacker2000`; default branch: `main`.
+- PR #60 (pure content-reference scanner) merged as `242c7878ffa2f2e9349a0ea08a2d2ef3fcb27c51`; full browser regression [run #548](https://github.com/Doomlazer/Hacker2000/actions/runs/52663627548) passed.
+- PR #61 (same-tab reset/maintenance barrier) merged as `ab02f37b014afd4d70621f6953a0ee1796ddfbca`; full browser regression [run #552](https://github.com/Doomlazer/Hacker2000/actions/runs/52667668020) passed 29/29 after correcting a test-harness timing race.
+- Latest docs-only updates after PR #61: architecture `ae513511d4ff14e5b2743deb5a818805dab6b2c7`, development log `32aaf0928ebefb276f5a67b0e60bd1813cec8358`, roadmap `209f241050517e0bcade2e00a7755e2cf33a71cc`, handoff `971f05fbba88ba14661321885bc6580cbf191032`, GC design `7996b9cd483261c10fa15595d52e09208053adae`. Inspect live `main` before creating a branch; these SHAs are documentation checkpoints, not a substitute for checking the current ref.
 
 ### Current state — content garbage collection
-- **PROPOSED — NOT IMPLEMENTED.** See `CONTENT_GC_DESIGN.md` for the full design and test gates.
-- Roots are all persisted filesystem snapshots, with explicit legacy-inline, v1 legacy-reference, and v2 direct-locator handling. `contentIndex` is not a liveness root.
-- Proposed first version: one readwrite transaction across all four relevant stores; validate all references before sweeping; delete only unreferenced legacy records, stale index rows, and packs with no live entries. Keep partially live packs intact.
-- The transaction scope overlaps save and filesystem-delete transactions, providing cross-connection serialization. Do not rely on same-realm queues as cross-tab locks.
-- Before implementation: complete writer audit, add GC/reset coordination with DELETEALL, implement scanner and tests, run two-connection race/abort coverage, and benchmark large-world duration/memory. No automatic/startup GC, schema changes, migrations, refcounts, or pack compaction.
+- **PROPOSED — NOT IMPLEMENTED.** No GC sweep, deletion, schema change, migration, or automatic scheduling exists.
+- The pure `H2KContentReferenceScanner.scanFilesystemSnapshots()` is **IMPLEMENTED — AUTOMATED-VERIFIED** by PR #60. It validates supported legacy-inline, v1 implicit legacy-reference, and v2 direct legacy/pack snapshot structures. It does not access IndexedDB, validate stored payload/index records, or delete data.
+- The shared `H2KMaintenanceBarrier` and `H2K_resetGameData()` are **IMPLEMENTED — AUTOMATED-VERIFIED** by PR #61. `DELETEALL` and all four catastrophic game-over database-deletion paths use the same reset entry point.
+- The barrier is same-tab/same-realm only. It is not a cross-tab lease and does not prevent another tab from opening or recreating the database. Do not claim cross-tab reset safety.
+- Existing scanner/reset tests do not yet cover a production GC operation acquiring/releasing the barrier or individually exercising all four game-over routes. Add those integration tests with GC.
+- Preserve the proposed single readwrite transaction across `filesystems`, `contents`, `contentIndex`, and `contentPacks`; validate all roots and payload references before sweeping; use cursors; never partially sweep; retain partially live packs intact; keep invocation manual/developer-only.
+- The production-writer audit is complete at source level. Filesystem reachability changes use `FileSystem.save()` or `FileSystem.delete()`; saves atomically cover all four stores, deletes cover `filesystems`. This is not a concurrency test.
 
 ### Next recommended step
-Complete the production-writer and reset-path audit, then implement only the pure reference scanner and its exhaustive format/corruption tests. Do not implement deletion until that scanner is verified.
+Implement the single-transaction GC engine on a feature branch, starting with the transaction/cursor orchestration and injected database opener. Reuse the verified scanner and acquire the maintenance barrier before opening IndexedDB; release it on every success/failure/abort path. Add payload/index integrity validation and atomic sweep tests, then two-connection save/delete race and abort tests. Integrate reset-path coverage, run the full headed-Edge browser regression, and benchmark representative plus deliberately large worlds before any merge. If a single transaction is impractical, stop and propose a resumable epoch design rather than weakening atomicity.
 
 # LLM Handoff — Hacker2000
 
