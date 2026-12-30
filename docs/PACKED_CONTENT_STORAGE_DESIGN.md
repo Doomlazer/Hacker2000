@@ -92,3 +92,15 @@ No command-content canonicalization, filename-based deduplication, gameplay chan
 Full browser regression #535 passed 18/18 on PR head `1e32d19ca5473cc280e8dbb9e2351f0cef1a210e`: https://github.com/Doomlazer/Hacker2000/actions/runs/52652188481. The 10,000-filesystem restore measured 1,714 ms first reload and 1,679 ms second reload, meeting the unchanged <3,000-ms target. The earlier estimate of roughly 10,000 packs is a design expectation, not a measured result and should not be presented as an observed count.
 
 The test fixture correction resolved the mixed-database contamination risk identified during the prior audit. All 18 tests, including schema preservation, adapter behavior, production save/load, COW, mixed-format loadMany, save ordering, DELETEALL drain, and full-world restore passed. Deferred non-goals remain unchanged: bulk migration/recovery metadata, GC, quota stress, cross-tab logical ordering, and multi-node atomicity.
+
+## Post-merge hardening — maintenance branch
+
+The merged implementation was subsequently hardened without changing the schema or pack record format:
+
+- Newly created packs contain at most 128 entries and at most 1 MiB of aggregate payload bytes. A single payload larger than 1 MiB is allowed in its own pack; the byte limit prevents aggregation with other payloads, not storage of an otherwise valid large file.
+- A save can now create several packs. Snapshot locators continue to identify each immutable payload by pack ID and entry index. Pack records, index mappings and the filesystem snapshot remain committed atomically.
+- Save-time index records are validated before locator traversal. The content ID must match the lookup key; encoding and byte length must be well-formed; legacy locators must point to the same content ID; pack locators require a non-empty pack ID and non-negative safe entry index. After fetching the payload, its encoding and byte length must agree with the index.
+- Malformed index state fails the save and leaves the previously committed filesystem snapshot intact. It is not silently rewritten, because automatic repair could conceal missing/corrupt immutable payload data.
+
+Automated verification for this follow-up is tracked in the maintenance PR and must be recorded here only after the relevant Actions run passes.
+

@@ -2,6 +2,29 @@
 
 **Read first:** [Documentation and Handoff Strategy](DOCUMENTATION_STRATEGY.md). It defines the source-of-truth hierarchy, evidence labels, provenance rules and handoff workflow.
 
+
+## Current pickup — 2026-12-30
+
+**This section supersedes the older dated pickup below.** Read `DOCUMENTATION_STRATEGY.md` first, then this section and the current architecture/roadmap.
+
+### Repository state
+- Repository: `Doomlazer/Hacker2000`; default branch `main`.
+- Main HEAD at branch creation: `884cedd7a83af9e111004b51d03a1c7ec10e3474` (includes the packed-storage status correction).
+- PR #58 is merged as `72a3501ac8919cbb50dc10c5d4a2c25a3ff581f0`; its runtime code was verified in full browser regression #535 (18/18), with 10,000-filesystem restore at 1,714 ms and 1,679 ms against the unchanged <3,000-ms target.
+- Active maintenance branch: `maintenance/packed-content-hardening`. Do not make code changes directly on main.
+
+### Current work — bounded packs and index validation
+- Newly written content packs are capped at 128 entries and 1 MiB of aggregate payload bytes. A single payload larger than 1 MiB is permitted alone in a pack.
+- Save-time index records are validated before following locators; referenced payload encoding and byte length are checked against index metadata. Malformed index state rejects the save rather than being silently repaired.
+- E2E coverage added for count/byte splitting, multi-pack hydration, malformed locator/identity/encoding/length metadata, and preservation/readability of the prior filesystem snapshot.
+- **Verification pending.** Run the focused persistence tests first, then the full headed-Edge Playwright regression. Fix failures before merge; update all evidence labels and SHAs from actual results.
+
+### Constraints and deferred work
+- Preserve schema v4, immutable payload identity, per-entry metadata, COW, direct snapshot locators, restore without reading contentIndex, and existing synchronous `file.content` runtime behavior.
+- Do not canonicalize generated command placeholders or deduplicate by filename/role.
+- No GC, bulk migration, quota stress, cross-tab logical ordering, multi-node atomicity, gameplay changes, or external connectivity in this maintenance scope.
+- Next after this PR: design conservative GC only after accounting for inline snapshots, v1 legacy references, v2 pack locators, active writes, and crash recovery. Do not implement GC as part of this hardening PR.
+
 ## Current pickup — 2026-12-29
 
 ### Repository state

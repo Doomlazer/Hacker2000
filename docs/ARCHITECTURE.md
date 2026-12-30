@@ -488,3 +488,14 @@ The persistence-only fixture at `tests/fixtures/persistence.html` prevents game 
 The 10,000-filesystem browser benchmark restored all 10,000 filesystems in **1,714 ms** on first reload and **1,679 ms** on second reload, both below the unchanged 3,000 ms acceptance limit. The run also passed schema-v4 preservation, packed save/load, legacy reads, copy-on-write, sparse mixed-format loadMany, same-node ordering, and DELETEALL drain tests.
 
 The earlier 207,294 distinct-payload count describes the pre-pack corpus; packs group newly unique payloads per save rather than relying on artificial payload deduplication. Generated command placeholders remain untouched. No eager content deletion/GC, bulk migration, cross-tab logical ordering guarantee, quota stress test, or multi-node transaction semantics were added. PR #58 is ready for merge subject to final GitHub mergeability checks.
+
+## Packed content persistence hardening — maintenance PR
+
+**Status: IMPLEMENTED — AUTOMATED VERIFICATION PENDING** on branch `maintenance/packed-content-hardening`, based on main `884cedd7a83af9e111004b51d03a1c7ec10e3474`.
+
+- Newly created immutable packs are bounded to **128 entries** and **1 MiB of aggregate payload bytes**. A single payload larger than 1 MiB is stored alone in an oversized pack rather than rejected; this preserves the existing ability to save large files while preventing multiple payloads from accumulating without bound.
+- A save may create multiple packs. Every file locator points directly to its pack ID and entry index; pack insertion, content-index mappings, and the filesystem snapshot remain in the same IndexedDB transaction.
+- Save-time content-index records are validated before following their locator: content identity, encoding, non-negative safe byte length, locator kind, and locator-specific fields must be valid. The referenced payload is then validated and checked against index encoding/byte-length metadata. Invalid metadata rejects the transaction; it is not silently repaired or replaced.
+- E2E coverage added for entry-count and aggregate-byte pack boundaries, hydration across multiple packs, and malformed index variants. Existing copy-on-write, snapshot atomicity, and restore paths are unchanged.
+- This change does not alter schema v4, existing pack records, file payload identity, generated command placeholders, runtime file APIs, or restore-time index usage. Existing packs remain readable because the pack record format is unchanged.
+- Verification and merge status must be updated with exact Actions evidence after the PR workflow completes.
