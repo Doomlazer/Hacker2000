@@ -454,6 +454,10 @@ function installDevelopmentTestBridge() {
             if (!Array.isArray(savedJobs)) {
                 throw new Error("The production brute-progress autosave did not create a job snapshot.");
             }
+            const savedUsers = await ArrayStorage.load("gUsers");
+            if (Object.hasOwn(savedUsers?.[0] || {}, "bruteWindow")) {
+                throw new Error("Whole-world gUsers snapshot still duplicates brute jobs instead of using the dedicated checkpoint.");
+            }
             const jobs = expected.targetIps.map(ip => {
                 const job = savedJobs.find(entry => entry.ip === ip);
                 if (!job) throw new Error("Autosaved brute scan is missing target " + ip + ".");
@@ -503,7 +507,7 @@ function installDevelopmentTestBridge() {
                 ip: win.ip, tryAuthPwd: win.tryAuthPwd, loops: win.loops
             }));
             if (resumable.length) doBrute();
-            const progressed = resumable.every((win, index) =>
+            const progressed = resumable.length === 0 || resumable.every((win, index) =>
                 win.cracked || win.tryAuthPwd !== before[index].tryAuthPwd ||
                 win.loops !== before[index].loops
             );
