@@ -74,11 +74,14 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
                 type: "file", name: "shared.txt", owner: 0, extension: "txt",
                 size: 14, attributes: {}, permissions: {}, content: "shared-payload"
             };
-            fs.root.files["local.txt"] = {
-                type: "file", name: "local.txt", owner: 0, extension: "txt",
-                size: ("node-" + index).length, attributes: {}, permissions: {},
-                content: "node-" + index
-            };
+            for (const suffix of ["a", "b", "c"]) {
+                const name = "local-" + suffix + ".txt";
+                const content = "node-" + index + "-" + suffix;
+                fs.root.files[name] = {
+                    type: "file", name, owner: 0, extension: "txt",
+                    size: content.length, attributes: {}, permissions: {}, content
+                };
+            }
             return fs;
         });
         await FileSystem.saveMany(filesystems);
@@ -116,8 +119,11 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
                     ? "legacy:" + file.contentLocator.contentId
                     : file.contentLocator.packId + ":" + file.contentLocator.entryIndex
             ))].length,
+            packSizes: records.packs.map(pack => pack.entries.length),
             localContents: loaded.every((fs, index) =>
-                fs.root.files["local.txt"].content === "node-" + index
+                ["a", "b", "c"].every(suffix =>
+                    fs.root.files["local-" + suffix + ".txt"].content === "node-" + index + "-" + suffix
+                )
             )
         };
     });
@@ -129,6 +135,8 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
     expect(result.sharedContent).toBe(true);
     expect(result.sharedContentIds).toBe(1);
     expect(result.sharedLocators).toBe(1);
+    expect(result.packSizes.length).toBeGreaterThan(1);
+    expect(result.packSizes.every(size => size <= 128)).toBe(true);
     expect(result.localContents).toBe(true);
 });
 
