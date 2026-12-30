@@ -311,3 +311,13 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 
 
 **Latest merged-main update:** PR #61 squash merge `ab02f37b014afd4d70621f6953a0ee1796ddfbca`; browser regression run #552 passed on tested head `158598f09b8b1eacd30c61a87258f9f829aabe47`. See the PR #61 section above in the architecture/development log for implementation boundaries and remaining coverage.
+
+
+## Latest checkpoint — PR #62 conservative atomic content GC (2026-12-30)
+
+- PR [#62](https://github.com/Doomlazer/Hacker2000/pull/62) remains **draft / unmerged**. Branch `maintenance/content-gc-engine`; tested head `fbbd51768cf512c8a9ad69f1b56388d2fcf85d25`.
+- Full Playwright regression [run #565](https://github.com/Doomlazer/Hacker2000/actions/runs/52675371167) passed **35/35**. Seven GC tests passed, including malformed/missing live-payload aborts, conflicting live-index abort, mixed-pack retention, missing-index repair, barrier release, and idempotent second run.
+- Implementation performs mark, live payload/index validation, index repair, and sweep in one readwrite transaction spanning `filesystems`, `contents`, `contentIndex`, and `contentPacks`; it uses the same-tab maintenance barrier. Snapshot references are roots; index entries are not. No pack compaction, schema change, migration, automatic scheduling, or player-facing control.
+- 10,000-filesystem restore measurements were 2,343 ms and 3,873 ms, within the 5,000 ms observation target. These are not GC benchmarks.
+- **Known verification gaps:** no deterministic two-connection save/GC or delete/GC race tests; no large-world GC duration, peak-memory, or UI-responsiveness benchmark. Do not claim these as verified. Keep GC developer-invoked only.
+- Next: review whether dedicated concurrency and performance validation is required before merge. If not feasible, preserve the explicit limitations in the final PR/docs and retain manual-only scope; do not silently claim full race/performance coverage.
