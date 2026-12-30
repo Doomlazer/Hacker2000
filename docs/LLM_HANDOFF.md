@@ -238,3 +238,13 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - All 18 tests passed, including schema v4 preservation, adapter, production save/load, COW, sparse mixed-format loadMany, per-node order, DELETEALL drain, and world restore.
 - Deferred: GC, bulk migration/recovery, quota stress, cross-tab logical ordering, multi-node atomicity.
 - Next: confirm PR mergeability and merge the exact verified head. After merge, record merge SHA and update main-branch handoff/status. Do not add runtime changes without rerunning the full regression.
+
+
+### Latest completed work — PR #59
+
+- **Merged:** `64d38ad642d28681678ade4add0ca9ad346435d8` (squash), from tested head `d49c2b6b03e4e92146e3d576aef4b12767bdfbd9`.
+- **Verification:** full browser regression workflow #539 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52653720178.
+- Bounded new packs to 128 entries / 1 MiB aggregate payload bytes; an individual payload over 1 MiB is permitted alone.
+- Added save-time validation of content-index records and cross-checks against referenced payload metadata; malformed state fails closed and leaves the prior snapshot intact.
+- Schema v4, existing pack format, restore behavior, and gameplay remain unchanged.
+- Next recommended step: design (not yet implement) conservative content garbage collection, including reachability across legacy inline snapshots, v1 references, v2 pack locators, active writes, and crash recovery.
