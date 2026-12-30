@@ -478,51 +478,47 @@ class H2KContentRepository {
         return H2KIndexedDB.withTransactionStores(
             ["contents"], "readonly",
             (stores, transaction, setResult, fail) => {
-                const records = new Map();
-                let completedReads = 0;
-                let failed = false;
-                const finish = () => {
-                    if (failed || completedReads !== contentIds.length) return;
+                // A large world can contain hundreds of thousands of small
+                // content records. Issuing one IndexedDB request per file is
+                // disproportionately expensive; fetch the store in one request
+                // and index only the IDs referenced by the selected snapshots.
+                const request = stores.contents.getAll();
+                request.onerror = () => fail(request.error || new Error("Content store read failed."));
+                request.onsuccess = () => {
                     try {
+                        const wantedIds = new Set(contentIds);
+                        const records = new Map();
+                        for (const storedRecord of request.result) {
+                            if (wantedIds.has(storedRecord?.contentId)) {
+                                records.set(
+                                    storedRecord.contentId,
+                                    H2KContentRepository.validateRecord(
+                                        storedRecord,
+                                        storedRecord.contentId
+                                    )
+                                );
+                            }
+                        }
+
                         for (const file of files) {
                             const record = records.get(file.contentId);
                             if (!record || record.encoding !== file.contentEncoding) {
                                 throw new Error("Content reference encoding mismatch: " + file.contentId);
                             }
-                            const hydrated = H2KContentRepository.hydrateEntry(file, record);
-                            delete hydrated.contentId;
-                            delete hydrated.contentEncoding;
-                            Object.assign(file, hydrated);
+                            // Records were validated once above. Strings are
+                            // immutable; binary payloads get a fresh copy per
+                            // file entry to preserve copy-on-write isolation.
+                            file.content = record.encoding === "bytes"
+                                ? new Uint8Array(record.payload)
+                                : record.payload;
                             delete file.contentId;
                             delete file.contentEncoding;
                         }
                         setResult(hydratedSnapshots);
                     } catch (error) {
-                        failed = true;
                         fail(error);
                     }
                 };
-
-                // Queue all lookups immediately in the same readonly transaction.
-                // Sequential request chaining adds one event-loop/IDB round trip
-                // per unique payload and makes large-world restore effectively
-                // linear in request latency.
-                for (const contentId of contentIds) {
-                    H2KContentRepository.readPrepared(
-                        stores.contents,
-                        contentId,
-                        record => {
-                            records.set(contentId, record);
-                            completedReads++;
-                            finish();
-                        },
-                        error => {
-                            if (failed) return;
-                            failed = true;
-                            fail(error);
-                        }
-                    );
-                }
             },
             openDatabase
         );
