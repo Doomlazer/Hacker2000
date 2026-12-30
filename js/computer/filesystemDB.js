@@ -357,32 +357,6 @@ class H2KContentRepository {
         const preparedEntries = [];
         const fileEntries = [];
         const visited = new WeakSet();
-        const visit = folder => {
-            if (!folder || typeof folder !== "object" || folder.type !== "folder" ||
-                !folder.folders || typeof folder.folders !== "object" ||
-                !folder.files || typeof folder.files !== "object" || visited.has(folder)) {
-                throw new TypeError("Filesystem snapshot contains a malformed or repeated folder.");
-            }
-            visited.add(folder);
-            for (const name of Object.keys(folder.files)) {
-                const file = folder.files[name];
-                if (!file || typeof file !== "object" || file.type !== "file" ||
-                    !Object.prototype.hasOwnProperty.call(file, "content")) {
-                    throw new TypeError("Filesystem snapshot contains a malformed file: " + name);
-                }
-                const encoding = file.content instanceof Uint8Array ? "bytes" : "utf8";
-                if (encoding === "utf8" && typeof file.content !== "string") {
-                    throw new TypeError("Filesystem file content must be a string or Uint8Array: " + name);
-                }
-                const referenceKey = "file-" + preparedEntries.length;
-                fileEntries.push({ referenceKey, encoding });
-                preparedEntries.push({
-                    referenceKey,
-                    prepared: await H2KContentRepository.preparePayload(file.content, encoding)
-                });
-            }
-            for (const name of Object.keys(folder.folders)) visit(folder.folders[name]);
-        };
         // Keep traversal deterministic and await all digest preparation before
         // opening IndexedDB; recursion is walked synchronously below.
         const collect = folder => {
