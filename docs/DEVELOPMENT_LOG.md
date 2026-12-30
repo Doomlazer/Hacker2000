@@ -525,3 +525,11 @@ Actions [#603](https://github.com/Doomlazer/Hacker2000/actions/runs/52686141872)
 Median filesystem generation is 3.619s; persistence 15.683s; preparation wall 1.842s; transaction 13.169s; filesystem phase 19.313s. Preparation work is summed over individual plans and must not be confused with elapsed time. Transaction time dominates the persistence phase. The run-to-run spread is material, so do not optimize based on the slowest repetition alone.
 
 This is roughly 66–80% lower persistence than the post-PR #58 59–72s range, but the median remains about 6.3x the ~2.5s pre-PR #58 baseline. PR #64 remains draft/unmerged. Next investigation should profile transaction-internal lookup/validation/pack-write stages; no batch-size increase or speculative algorithm change is justified yet. Preserve atomicity, per-node queue ordering, drain visibility, COW, and GC liveness/fail-closed behavior.
+
+
+## Brute-scan checkpoint durability correction — 2026-12-29
+
+- **IMPLEMENTED — NOT RUN / UNVERIFIED** on `maintenance/startup-failure-recovery`.
+- Root cause: `spawnBruteWin()` issued a separate fire-and-forget forced IndexedDB checkpoint for every result in a `brute scan`. The command handler did not await those writes. A reload could therefore interrupt the queued writes after only an early snapshot had committed, leaving only a subset of the newly opened windows to restore.
+- Correction: window creation now only updates in-memory state. The `brute` command dispatcher waits for one forced checkpoint after the entire command has created its windows. `commandHandler()` already awaits its command work, so the checkpoint completes before the command handler returns. Per-frame progress checkpoints and deletion checkpoints remain unchanged.
+- No test, benchmark, workflow, or CI action was run, per the explicit instruction. The fix is source-reviewed but awaits user-authorized validation.
