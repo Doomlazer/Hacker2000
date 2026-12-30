@@ -172,9 +172,9 @@ async function createAllFS() {
             .filter(fs => fs && !fs.existsOnDisk);
         const batchSaveStartedAt = performance.now();
 
-        await Promise.all(
-            filesystemsToSave.map(fs => fs.save())
-        );
+        if (filesystemsToSave.length > 0) {
+            await FileSystem.saveMany(filesystemsToSave);
+        }
         const batchSaveMs = performance.now() - batchSaveStartedAt;
         totalGenerationMs += batchGenerationMs;
         totalPersistenceMs += batchSaveMs;
