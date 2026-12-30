@@ -488,3 +488,11 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 
 
 - PR #62 was squash-merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a` after 35/35 full browser tests passed. Explicitly retained follow-up gaps: deterministic two-connection save/GC and delete/GC ordering tests, and representative large-world GC duration/memory/UI-responsiveness measurements. GC remains developer-invoked only.
+
+
+## Brute-scan checkpoint durability correction — 2026-12-29
+
+- **IMPLEMENTED — NOT RUN / UNVERIFIED** on `maintenance/startup-failure-recovery`.
+- Root cause: `spawnBruteWin()` issued a separate fire-and-forget forced IndexedDB checkpoint for every result in a `brute scan`. The command handler did not await those writes. A reload could therefore interrupt the queued writes after only an early snapshot had committed, leaving only a subset of the newly opened windows to restore.
+- Correction: window creation now only updates in-memory state. The `brute` command dispatcher waits for one forced checkpoint after the entire command has created its windows. `commandHandler()` already awaits its command work, so the checkpoint completes before the command handler returns. Per-frame progress checkpoints and deletion checkpoints remain unchanged.
+- No test, benchmark, workflow, or CI action was run, per the explicit instruction. The fix is source-reviewed but awaits user-authorized validation.
