@@ -7,13 +7,19 @@ async function installTemporaryFilesystemDatabase(page, dbName) {
     return page.evaluate(async name => {
         const originalOpenDatabase = FileSystem.openDatabase;
         const originalGate = H2K_PERSISTENCE_DISABLED;
+        window.__h2kTemporaryDatabaseConnections = new Set();
         const openTestDatabase = () => new Promise((resolve, reject) => {
             const request = indexedDB.open(name, 1);
             request.onupgradeneeded = () => {
                 request.result.createObjectStore("filesystems");
                 request.result.createObjectStore("contents");
             };
-            request.onsuccess = () => resolve(request.result);
+            request.onsuccess = () => {
+                const db = request.result;
+                window.__h2kTemporaryDatabaseConnections.add(db);
+                db.addEventListener("close", () => window.__h2kTemporaryDatabaseConnections.delete(db), { once: true });
+                resolve(db);
+            };
             request.onerror = () => reject(request.error);
         });
         FileSystem.openDatabase = openTestDatabase;
@@ -27,6 +33,8 @@ async function cleanupTemporaryFilesystemDatabase(page, dbName) {
         H2K_PERSISTENCE_DISABLED = false;
         FileSystem.openDatabase = H2KIndexedDB.openDatabase;
         await FileSystem.drainPersistence();
+        for (const db of window.__h2kTemporaryDatabaseConnections || []) db.close();
+        window.__h2kTemporaryDatabaseConnections?.clear();
         await new Promise((resolve, reject) => {
             const request = indexedDB.deleteDatabase(name);
             request.onsuccess = resolve;

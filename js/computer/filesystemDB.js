@@ -428,7 +428,8 @@ class H2KContentRepository {
      */
     static async hydrateFilesystemSnapshots(
         snapshots,
-        openDatabase = () => H2KIndexedDB.openDatabase()
+        openDatabase = () => H2KIndexedDB.openDatabase(),
+        cloneSnapshots = true
     ) {
         if (!Array.isArray(snapshots)) {
             throw new TypeError("Filesystem snapshots must be provided as an array.");
@@ -438,12 +439,12 @@ class H2KContentRepository {
             if (!snapshot || typeof snapshot !== "object") {
                 throw new TypeError("A filesystem snapshot object is required.");
             }
-            if (snapshot.contentFormatVersion === undefined) return structuredClone(snapshot);
+            if (snapshot.contentFormatVersion === undefined) return cloneSnapshots ? structuredClone(snapshot) : snapshot;
             if (snapshot.contentFormatVersion !== 1 || !snapshot.root ||
                 typeof snapshot.root !== "object" || snapshot.root.type !== "folder") {
                 throw new Error("Unsupported or malformed content filesystem snapshot.");
             }
-            return structuredClone(snapshot);
+            return cloneSnapshots ? structuredClone(snapshot) : snapshot;
         });
 
         const files = [];
@@ -482,19 +483,25 @@ class H2KContentRepository {
                 // content records. Issuing one IndexedDB request per file is
                 // disproportionately expensive; fetch the store in one request
                 // and index only the IDs referenced by the selected snapshots.
-                const request = stores.contents.getAll();
-                request.onerror = () => fail(request.error || new Error("Content store read failed."));
-                request.onsuccess = () => {
+                const valuesRequest = stores.contents.getAll();
+                const keysRequest = stores.contents.getAllKeys();
+                let values;
+                let keys;
+                let valuesReady = false;
+                let keysReady = false;
+                const finish = () => {
+                    if (!valuesReady || !keysReady) return;
                     try {
                         const wantedIds = new Set(contentIds);
                         const records = new Map();
-                        for (const storedRecord of request.result) {
-                            if (wantedIds.has(storedRecord?.contentId)) {
+                        for (let index = 0; index < keys.length; index++) {
+                            const contentId = keys[index];
+                            if (wantedIds.has(contentId)) {
                                 records.set(
-                                    storedRecord.contentId,
+                                    contentId,
                                     H2KContentRepository.validateRecord(
-                                        storedRecord,
-                                        storedRecord.contentId
+                                        values[index],
+                                        contentId
                                     )
                                 );
                             }
@@ -519,6 +526,10 @@ class H2KContentRepository {
                         fail(error);
                     }
                 };
+                valuesRequest.onsuccess = () => { values = valuesRequest.result; valuesReady = true; finish(); };
+                keysRequest.onsuccess = () => { keys = keysRequest.result; keysReady = true; finish(); };
+                valuesRequest.onerror = () => fail(valuesRequest.error || new Error("Content store values read failed."));
+                keysRequest.onerror = () => fail(keysRequest.error || new Error("Content store keys read failed."));
             },
             openDatabase
         );
@@ -975,7 +986,7 @@ class FileSystem {
         fs.existsOnDisk = !!data;
         if (data) {
             const hydrated = await H2KContentRepository.hydrateFilesystemSnapshot(
-                data, () => FileSystem.openDatabase()
+                data, () => FileSystem.openDatabase(), false
             );
             fs.root = hydrated.root;
         }
@@ -1036,7 +1047,8 @@ class FileSystem {
         });
         const hydrated = await H2KContentRepository.hydrateFilesystemSnapshots(
             presentRecords,
-            () => FileSystem.openDatabase()
+            () => FileSystem.openDatabase(),
+            false
         );
         const hydratedByRequestedIndex = new Map();
         presentIndexes.forEach((requestedIndex, hydratedIndex) => {
