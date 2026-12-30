@@ -1075,6 +1075,105 @@ class H2KContentRepository {
                     };
                 };
 
+                // Fresh databases have no legacy content records. In that case,
+                // use add() as the existence test instead of issuing a get() for
+                // every new payload. A duplicate-key request is recoverable inside
+                // the transaction: prevent its default abort, read the existing
+                // index entry, and retain the same full-payload collision checks.
+                // A provisional pack slot is retained if the key already exists;
+                // it is a valid but unreferenced immutable record, not a live root.
+                const resolvePayloadGroupFast = (group, candidate, collision, onResolved) => {
+                    if (failed) return;
+                    const prepared = group.prepared;
+                    if (activePackEntries.length > 0 &&
+                        (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
+                         activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
+                        finishActivePack();
+                    }
+                    if (!activePackId) activePackId = createPackId();
+                    const locator = {
+                        kind: "pack",
+                        packId: activePackId,
+                        entryIndex: activePackEntries.length
+                    };
+                    const record = Object.assign({}, prepared.record, { contentId: candidate });
+                    activePackEntries.push(record);
+                    activePackBytes += record.byteLength;
+                    if (timingEnabled) timing.contentIndexLookupCount++;
+                    const addRequest = stores.contentIndex.add({
+                        contentId: candidate,
+                        locator,
+                        encoding: record.encoding,
+                        byteLength: record.byteLength
+                    }, candidate);
+                    addRequest.onerror = event => {
+                        if (addRequest.error?.name !== "ConstraintError") {
+                            failed = true;
+                            fail(addRequest.error || new Error("Content index insertion failed."));
+                            return;
+                        }
+                        // A duplicate key is the expected signal that content
+                        // already exists. Suppress the request's default abort so
+                        // the existing immutable payload can be verified below.
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (timingEnabled) timing.contentIndexLookupCount++;
+                        const indexRequest = stores.contentIndex.get(candidate);
+                        indexRequest.onerror = () => {
+                            failed = true;
+                            fail(indexRequest.error || new Error("Content index lookup failed."));
+                        };
+                        indexRequest.onsuccess = () => {
+                            if (failed) return;
+                            let indexed;
+                            try {
+                                if (indexRequest.result === undefined) {
+                                    throw new Error("Content index key conflict could not be read: " + candidate);
+                                }
+                                indexed = H2KContentRepository.validateIndexRecord(indexRequest.result, candidate);
+                            } catch (error) {
+                                failed = true;
+                                fail(error);
+                                return;
+                            }
+                            readLocatorRecord(indexed.locator, existingRecord => {
+                                if (failed) return;
+                                try {
+                                    if (!existingRecord) {
+                                        throw new Error("Indexed content locator points to a missing payload: " + candidate);
+                                    }
+                                    const validated = H2KContentRepository.validateRecord(existingRecord, candidate);
+                                    if (validated.encoding !== indexed.encoding ||
+                                        validated.byteLength !== indexed.byteLength) {
+                                        throw new Error("Content index metadata does not match its payload: " + candidate);
+                                    }
+                                    if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
+                                        onResolved({
+                                            contentId: candidate,
+                                            encoding: prepared.record.encoding,
+                                            locator: indexed.locator
+                                        });
+                                    } else {
+                                        resolvePayloadGroupFast(group, prepared.contentId + "~" + (collision + 1),
+                                            collision + 1, onResolved);
+                                    }
+                                } catch (error) {
+                                    failed = true;
+                                    fail(error);
+                                }
+                            });
+                        };
+                    };
+                    addRequest.onsuccess = () => {
+                        if (timingEnabled) timing.contentIndexWriteCount++;
+                        onResolved({
+                            contentId: candidate,
+                            encoding: prepared.record.encoding,
+                            locator
+                        });
+                    };
+                };
+
                 // Group equal content IDs before issuing requests. This avoids
                 // duplicate concurrent writes for repeated payloads within one
                 // filesystem while retaining collision-slot handling.
@@ -1124,11 +1223,13 @@ class H2KContentRepository {
                     finish();
                 };
 
+                let hasLegacyRecords = true;
                 const resolveHashGroup = (hashGroup, groupIndex = 0) => {
                     if (failed) return;
                     if (groupIndex >= hashGroup.groups.length) return;
                     const group = hashGroup.groups[groupIndex];
-                    resolvePayloadGroup(group, hashGroup.contentId, 0, reference => {
+                    const resolve = hasLegacyRecords ? resolvePayloadGroup : resolvePayloadGroupFast;
+                    resolve(group, hashGroup.contentId, 0, reference => {
                         for (const entry of group.entries) {
                             resolved[entry.referenceKey] = reference;
                         }
@@ -1137,15 +1238,25 @@ class H2KContentRepository {
                     });
                 };
 
-                // Replace the finish target with the exact number of distinct
-                // payload groups and launch each hash group concurrently.
+                // One count per transaction preserves lazy reuse of old v1
+                // records while making the common fresh-world case avoid two
+                // IndexedDB reads per newly-created payload.
                 payloadGroupsTotal = totalPayloadGroups;
                 const payloadResolutionStartedAt = timingEnabled ? performance.now() : 0;
                 if (timingEnabled) {
                     timing.transactionCallbackSetupMs = payloadResolutionStartedAt - transactionCallbackStartedAt;
                 }
-                for (const hashGroup of payloadGroups) resolveHashGroup(hashGroup);
-                if (payloadGroupsTotal === 0) finish();
+                const legacyCountRequest = stores.contents.count();
+                legacyCountRequest.onerror = () => {
+                    failed = true;
+                    fail(legacyCountRequest.error || new Error("Legacy content count failed."));
+                };
+                legacyCountRequest.onsuccess = () => {
+                    if (failed) return;
+                    hasLegacyRecords = legacyCountRequest.result > 0;
+                    for (const hashGroup of payloadGroups) resolveHashGroup(hashGroup);
+                    if (payloadGroupsTotal === 0) finish();
+                };
             },
             timedOpenDatabase
         ).then(result => {
