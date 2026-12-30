@@ -14,7 +14,7 @@ async function trackDatabaseDeletionCalls(page) {
 async function seedSavedWorldMarker(page) {
     await page.goto("/tests/fixtures/persistence.html");
     await page.evaluate(() => new Promise((resolve, reject) => {
-        const request = indexedDB.open("VirtualFileSystemDB", 4);
+        const request = indexedDB.open("VirtualFileSystemDB", 5);
         request.onupgradeneeded = () => {
             const db = request.result;
             for (const store of ["filesystems", "arrays", "contents", "contentPacks", "contentIndex"]) {
@@ -37,7 +37,7 @@ async function seedSavedWorldMarker(page) {
 
 async function readSavedWorldMarker(page) {
     return page.evaluate(() => new Promise((resolve, reject) => {
-        const request = indexedDB.open("VirtualFileSystemDB", 4);
+        const request = indexedDB.open("VirtualFileSystemDB", 5);
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
             const db = request.result;
