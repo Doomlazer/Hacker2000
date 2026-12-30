@@ -32,7 +32,7 @@ function h2kShowStartupError(phase, error) {
     }
 
     const message = typeof error?.message === "string" && error.message.trim()
-        ? error.message.replace(/\\s+/g, " ").trim().slice(0, 240)
+        ? error.message.replace(/\s+/g, " ").trim().slice(0, 240)
         : "An unexpected error prevented the game from finishing initialization.";
     phaseLabel.textContent = phase || "Unknown startup phase";
     summary.textContent = message;
