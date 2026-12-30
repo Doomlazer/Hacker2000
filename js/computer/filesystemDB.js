@@ -934,6 +934,10 @@ class H2KContentRepository {
                             return;
                         }
                         const pack = newPacks[packIndex];
+                        if (!pack.entries.some(entry => entry !== null && entry !== undefined)) {
+                            writePackAt(packIndex + 1);
+                            return;
+                        }
                         if (timingEnabled) timing.packWriteCount++;
                         const request = stores.contentPacks.add(pack, pack.packId);
                         request.onerror = () => {
@@ -1097,7 +1101,9 @@ class H2KContentRepository {
                         entryIndex: activePackEntries.length
                     };
                     const record = Object.assign({}, prepared.record, { contentId: candidate });
-                    activePackEntries.push(record);
+                    const packEntries = activePackEntries;
+                    const entryIndex = packEntries.length;
+                    packEntries.push(record);
                     activePackBytes += record.byteLength;
                     if (timingEnabled) timing.contentIndexLookupCount++;
                     const addRequest = stores.contentIndex.add({
@@ -1117,6 +1123,10 @@ class H2KContentRepository {
                         // the existing immutable payload can be verified below.
                         event.preventDefault();
                         event.stopPropagation();
+                        // Keep the reserved locator index stable for other requests
+                        // already queued in this transaction, but do not retain the
+                        // duplicate payload in the eventual pack.
+                        packEntries[entryIndex] = null;
                         if (timingEnabled) timing.contentIndexLookupCount++;
                         const indexRequest = stores.contentIndex.get(candidate);
                         indexRequest.onerror = () => {
