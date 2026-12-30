@@ -6,7 +6,7 @@
 - Repository: `Doomlazer/Hacker2000`; default branch `main`.
 - PR #58 merged as `72a3501ac8919cbb50dc10c5d4a2c25a3ff581f0`; full browser regression #535 passed 18/18; 10,000-filesystem restore measured 1,714 ms and 1,679 ms.
 - PR #59 merged as `64d38ad642d28681678ade4add0ca9ad346435d8`; full browser regression #539 passed. It bounds new packs to 128 entries / 1 MiB aggregate bytes (single oversized payload allowed alone) and validates save-time index metadata.
-- Latest GC design documentation commit: `23ec15f95780b5ba8e8e42201b0c545030a85644` (`docs/CONTENT_GC_DESIGN.md`); follow-up architecture/roadmap/log/handoff updates record the same proposal.
+- GC design: `docs/CONTENT_GC_DESIGN.md`, updated with reset-path findings in commit `57cf6e1c61f092e57301acc27136a0525bdf237a`. The latest architecture/roadmap/development-log/handoff audit updates are recorded through commit `b793bef50135bdbbae7b33daf064292780c80d50`.
 
 ### Current state — content garbage collection
 - **PROPOSED — NOT IMPLEMENTED.** See `CONTENT_GC_DESIGN.md` for the full design and test gates.
