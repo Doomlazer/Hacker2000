@@ -264,3 +264,65 @@ test("GC releases its maintenance admission after completion", async ({ page }) 
     }));
     expect(barrier).toEqual({ active: 0, accepting: true });
 });
+
+
+test("GC aborts before sweeping when a live legacy record is malformed", async ({ page }) => {
+    await loadCollector(page);
+    const locator = { kind: "legacy", contentId: "live-corrupt" };
+    const malformed = record("live-corrupt", "payload");
+    malformed.byteLength += 7;
+    const name = "h2k-gc-malformed-" + crypto.randomUUID();
+    const open = () => new Promise((resolve, reject) => {
+        const request = indexedDB.open(name, 4);
+        request.onupgradeneeded = () => {
+            for (const store of ["filesystems", "contents", "contentPacks", "contentIndex"]) {
+                request.result.createObjectStore(store);
+            }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+    const db = await open();
+    const seed = db.transaction(["filesystems", "contents", "contentIndex"], "readwrite");
+    seed.objectStore("filesystems").put(snapshot({ live: fileRef("live-corrupt", locator) }), 0);
+    seed.objectStore("contents").put(malformed, "live-corrupt");
+    seed.objectStore("contents").put(record("dead", "must survive"), "dead");
+    seed.objectStore("contentIndex").put(
+        index("dead", { kind: "legacy", contentId: "dead" }, "must survive"), "dead"
+    );
+    await new Promise((resolve, reject) => {
+        seed.oncomplete = resolve;
+        seed.onerror = () => reject(seed.error);
+        seed.onabort = () => reject(seed.error || new Error("seed aborted"));
+    });
+    db.close();
+
+    let error = null;
+    try {
+        await H2KContentGarbageCollector.collect({ openDatabase: open });
+    } catch (caught) {
+        error = caught.message;
+    }
+    const check = await open();
+    const tx = check.transaction(["contents", "contentIndex"], "readonly");
+    const readAll = store => new Promise((resolve, reject) => {
+        const request = tx.objectStore(store).getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+    const [contents, indexes] = await Promise.all([
+        readAll("contents"),
+        readAll("contentIndex")
+    ]);
+    await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error("readback aborted"));
+    });
+    check.close();
+    indexedDB.deleteDatabase(name);
+
+    expect(error).toBeTruthy();
+    expect(contents).toHaveLength(2);
+    expect(indexes).toHaveLength(1);
+});
