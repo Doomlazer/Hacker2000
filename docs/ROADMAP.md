@@ -213,3 +213,11 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 - `H2KMaintenanceBarrier` provides synchronous admission closure, idempotent release handles, and an active-work drain. `H2K_resetGameData()` is the single-flight reset entry point: it closes persistence and maintenance admission synchronously, disables/clears brute-force checkpoint scheduling, drains filesystem persistence, the brute-force checkpoint promise, and admitted maintenance work, then requests deletion using `H2KIndexedDB.DB_NAME`.
 - `DELETEALL` and all four catastrophic game-over deletion callsites now use the shared reset. A rejected drain aborts before deletion. Existing user-facing terminal outcomes and game-over alerts are retained; game-over reload follows reset completion.
 - **Boundary:** this is same-tab/same-realm coordination only. It is not a cross-tab lease and does not prevent another tab from opening/recreating the database. The maintenance barrier is currently a primitive for future GC integration; the GC scanner/sweep remains separate, and GC remains **PROPOSED — NOT IMPLEMENTED**. The current tests do not yet exercise a production GC operation acquiring/releasing the barrier or all game-over routes individually; those remain integration coverage to add with GC.
+
+
+## Content garbage collection — verification checkpoint (2026-12-30)
+
+- **IMPLEMENTED — AUTOMATED-VERIFIED on draft PR #62; not merged.** Tested head `fbbd51768cf512c8a9ad69f1b56388d2fcf85d25`; [Actions run #565](https://github.com/Doomlazer/Hacker2000/actions/runs/52675371167) passed 35/35.
+- Developer-invoked atomic GC scans persisted filesystem roots, validates live payload/index records, repairs missing live index mappings, and sweeps stale index entries, unreferenced legacy records, and wholly dead packs. Mixed packs remain intact.
+- No schema change, migration, compaction, automatic schedule, or player-facing invocation.
+- Remaining validation: dedicated deterministic two-connection save/GC and delete/GC race tests; representative large-world GC duration, memory, and UI-responsiveness measurements. Do not enable automatic or player-facing GC without this evidence and a separate review. PR #62 remains draft.
