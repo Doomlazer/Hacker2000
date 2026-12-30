@@ -6,11 +6,12 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Fresh-world filesystem persistence regression — PR #64
 
-- **Status:** implementation on draft PR #64; full browser verification and post-change performance measurement pending.
-- Fresh-world filesystem generation itself measured about 3.0–4.5 seconds. Content-aware persistence introduced the major regression: about 59–72 seconds after PR #58, compared with about 2.5 seconds before it. The earlier PR #64 lookup-parallelization change reduced persistence to 20.86 seconds but did not restore the baseline.
-- Current branch implementation batches each existing group of up to 50 generated filesystems into one atomic transaction across `filesystems`, `contents`, `contentIndex`, and `contentPacks`. It reserves the existing per-node queues and holds them through commit/abort, preserving snapshot ordering and reset draining.
-- Focused tests cover cross-node deduplication, pack limits, GC liveness, legacy reuse, collision suffixes, all-or-nothing failure, save ordering, and DELETEALL drain. These are added but not yet verified by a completed CI run.
-- **Acceptance gate:** full Playwright regression on the final branch head; repeated fresh-world timing runs showing a material persistence improvement; confirm no regression to COW, transaction atomicity, reset ordering, or GC safety. Do not merge or deploy before these gates pass. Keep GC manual/developer-invoked.
+- **Status:** implemented and verified on draft PR #64; further profiling/performance work remains before merge.
+- Actions #595 passed the full Playwright regression (40/40) and three additional headed-Edge fresh-world runs. The repeated runs generated 9,986 filesystems in 3.96–4.75s and persisted them in 19.89–27.19s (median 22.63s). The full-suite startup test measured 23.68s persistence.
+- This is a substantial reduction from the 59–72s post-PR #58 persistence regression, but still roughly 8–11x the pre-PR #58 baseline (~2.5s). Each fresh world still commits 200 batches of 50 filesystems; profile preparation and transaction phases before choosing another optimization.
+- The atomic batch transaction spans `filesystems`, `contents`, `contentIndex`, and `contentPacks`; production `saveMany()` reserves existing per-node queue lanes through commit/abort, preserving ordering and reset draining.
+- Focused coverage includes cross-node deduplication, pack limits, GC liveness, legacy reuse, collision suffixes, all-or-nothing failure, save ordering, and DELETEALL drain. Full regression passed; deterministic two-connection save/GC and delete/GC races and large-world GC performance remain separate validation gaps.
+- **Acceptance gate:** profile remaining persistence cost; run repeated measurements after any evidence-based optimization; retain COW, transaction atomicity, reset ordering, and GC safety. Do not merge/deploy until performance is judged acceptable and these invariants remain verified. Keep GC manual/developer-invoked.
 
 
 ### Shared file-content repository and format-aware files — accepted architecture direction
