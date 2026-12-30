@@ -133,7 +133,10 @@ test("database version 4 adds packed stores while preserving version 3 records",
     const result = await page.evaluate(async () => {
         const originalName = H2KIndexedDB.DB_NAME;
         const originalVersion = H2KIndexedDB.DB_VERSION;
-        const dbName = "__h2k_contents_store_upgrade_test__";
+        // Playwright gives this test an isolated browser context. Use a unique
+        // database name and let the context dispose of it; deleting while the
+        // live game page is still active can race with its background saves. 
+        const dbName = "__h2k_contents_store_upgrade_test__" + crypto.randomUUID();
         const key = "legacy-node";
         try {
             const legacyDb = await new Promise((resolve, reject) => {
@@ -189,12 +192,6 @@ test("database version 4 adds packed stores while preserving version 3 records",
         } finally {
             H2KIndexedDB.DB_NAME = originalName;
             H2KIndexedDB.DB_VERSION = originalVersion;
-            await new Promise((resolve, reject) => {
-                const request = indexedDB.deleteDatabase(dbName);
-                request.onsuccess = resolve;
-                request.onerror = () => reject(request.error);
-                request.onblocked = () => reject(new Error("Upgrade test database deletion was blocked."));
-            });
         }
     });
 
