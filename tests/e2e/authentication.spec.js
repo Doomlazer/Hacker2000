@@ -1094,8 +1094,9 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
                 player.bruteWindow[1].authAccountIndex === 0;
 
             brutecCommand(terminal, ["brute", "quit"]);
-            const quitMarked = player.bruteWindow.every(win => win.delete === true && win.toOpen === false);
-            return { directCreated, cracked, scanQueued, quitMarked };
+            const quitClosed = player.bruteWindow.length === 0 &&
+                !cast.some(win => win.type === "brute");
+            return { directCreated, cracked, scanQueued, quitClosed };
         } finally {
             nodes = originals.nodes;
             cast = originals.cast;
@@ -1115,7 +1116,7 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(bruteCommandProbe.directCreated).toBe(true);
     expect(bruteCommandProbe.cracked).toBe(true);
     expect(bruteCommandProbe.scanQueued).toBe(true);
-    expect(bruteCommandProbe.quitMarked).toBe(true);
+    expect(bruteCommandProbe.quitClosed).toBe(true);
 
     progress("Checking log cleanup preserves the final 100 lines as newline-delimited text");
     const logCleanupProbe = await page.evaluate(() => {
