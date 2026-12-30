@@ -125,3 +125,10 @@ This file tracks open work only. Completed changes and their evidence belong in 
 - DELETEALL closes persistence admission and drains the filesystem save/delete queues before database deletion.
 - Browser coverage added for production save/load, legacy compatibility, copy-on-write isolation, mixed-format loadMany(), async same-node ordering, and reset during preparation.
 - Next: full Playwright regression; then update status with exact verification and merge evidence. GC, bulk migration/recovery, quota-specific tests, cross-tab ordering and multi-node atomicity remain open.
+
+
+## PR #58 — paused for storage-layout redesign
+
+**Status: BLOCKED — IMPLEMENTED CODE NOT ACCEPTABLE FOR MERGE.** Run #525 failed 2 of 18 tests. First restore of 10,000 filesystems took 7,446 ms against the unchanged <3,000-ms requirement. One-get-per-content hydration is not viable; the previous bulk read (~4.72 s) was also too slow. Do not continue toggling between these read strategies.
+
+Next gate: implement the proposed immutable content-pack layout described in `docs/PACKED_CONTENT_STORAGE_DESIGN.md`. Add v4 `contentPacks` and `contentIndex` stores additively; keep the index off the restore path; persist direct pack locators in v2 filesystem snapshots; retain inline and v1 content-record readers. First fix E2E isolation by loading filesystem persistence in a dedicated page without game startup/periodic saves. Then validate repository primitives and production semantics, benchmark the real 10,000-filesystem corpus, and only run full regression after focused tests pass and restore is below 3 seconds. No threshold relaxation.
