@@ -4,6 +4,15 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ## Open work
 
+### Fresh-world filesystem persistence regression — PR #64
+
+- **Status:** implementation on draft PR #64; full browser verification and post-change performance measurement pending.
+- Fresh-world filesystem generation itself measured about 3.0–4.5 seconds. Content-aware persistence introduced the major regression: about 59–72 seconds after PR #58, compared with about 2.5 seconds before it. The earlier PR #64 lookup-parallelization change reduced persistence to 20.86 seconds but did not restore the baseline.
+- Current branch implementation batches each existing group of up to 50 generated filesystems into one atomic transaction across `filesystems`, `contents`, `contentIndex`, and `contentPacks`. It reserves the existing per-node queues and holds them through commit/abort, preserving snapshot ordering and reset draining.
+- Focused tests cover cross-node deduplication, pack limits, GC liveness, legacy reuse, collision suffixes, all-or-nothing failure, save ordering, and DELETEALL drain. These are added but not yet verified by a completed CI run.
+- **Acceptance gate:** full Playwright regression on the final branch head; repeated fresh-world timing runs showing a material persistence improvement; confirm no regression to COW, transaction atomicity, reset ordering, or GC safety. Do not merge or deploy before these gates pass. Keep GC manual/developer-invoked.
+
+
 ### Shared file-content repository and format-aware files — accepted architecture direction
 
 - **Status:** DESIGN PROPOSED — source audit and detailed persistence/mutation contract documented; isolated preparation, insertion, read/hydration, atomic batch, and filesystem compatibility adapter primitives are implemented. PR #53 read/hydration tests passed; PR #54 atomic-batch tests passed in Actions run #498. The new filesystem adapter is awaiting browser regression. No production schema or filesystem integration.
