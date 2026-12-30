@@ -132,3 +132,13 @@ This file tracks open work only. Completed changes and their evidence belong in 
 **Status: BLOCKED — IMPLEMENTED CODE NOT ACCEPTABLE FOR MERGE.** Run #525 failed 2 of 18 tests. First restore of 10,000 filesystems took 7,446 ms against the unchanged <3,000-ms requirement. One-get-per-content hydration is not viable; the previous bulk read (~4.72 s) was also too slow. Do not continue toggling between these read strategies.
 
 Next gate: implement the proposed immutable content-pack layout described in `docs/PACKED_CONTENT_STORAGE_DESIGN.md`. Add v4 `contentPacks` and `contentIndex` stores additively; keep the index off the restore path; persist direct pack locators in v2 filesystem snapshots; retain inline and v1 content-record readers. First fix E2E isolation by loading filesystem persistence in a dedicated page without game startup/periodic saves. Then validate repository primitives and production semantics, benchmark the real 10,000-filesystem corpus, and only run full regression after focused tests pass and restore is below 3 seconds. No threshold relaxation.
+
+
+## PR #58 — packed immutable content persistence verified
+
+- **AUTOMATED-VERIFIED on PR head `1e32d19ca5473cc280e8dbb9e2351f0cef1a210e`:** full browser regression #535 passed 18/18: https://github.com/Doomlazer/Hacker2000/actions/runs/52652188481.
+- IndexedDB v4 adds `contentPacks` and write-time `contentIndex`; filesystem v2 snapshots contain direct immutable pack locators. Restore does not read the index. Inline and v1 snapshots remain readable.
+- Replaced full-game persistence test setup with `tests/fixtures/persistence.html`, isolating test databases and deterministic teardown.
+- 10,000-filesystem restore: 1,714 ms first reload; 1,679 ms second reload. Both meet the unchanged <3,000-ms target.
+- Production save/load, schema upgrade preservation, copy-on-write, mixed-format sparse loadMany, same-node ordering, and DELETEALL drain passed.
+- Deferred: bulk migration/recovery metadata, mark-and-sweep GC, quota stress, cross-tab logical ordering, and multi-node atomicity. PR #58 can be merged after GitHub confirms the tested head is mergeable.
