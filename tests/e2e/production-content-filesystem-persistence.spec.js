@@ -82,6 +82,9 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
             return fs;
         });
         await FileSystem.saveMany(filesystems);
+        const gc = await H2KContentGarbageCollector.collect({
+            openDatabase: () => FileSystem.openDatabase()
+        });
         const loaded = await FileSystem.loadMany(filesystems.map(fs => fs.nodeID));
         const records = await H2KIndexedDB.withTransactionStores(
             ["filesystems", "contentIndex", "contentPacks"], "readonly",
@@ -105,6 +108,7 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
         return {
             loadedCount: loaded.length,
             snapshotCount: records.snapshots.length,
+            gcStatus: gc.status,
             sharedContent: shared.every(file => file.content === "shared-payload"),
             sharedContentIds: [...new Set(shared.map(file => file.contentId))].length,
             sharedLocators: [...new Set(shared.map(file =>
@@ -121,6 +125,7 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
 
     expect(result.loadedCount).toBe(50);
     expect(result.snapshotCount).toBe(50);
+    expect(result.gcStatus).toBe("collected");
     expect(result.sharedContent).toBe(true);
     expect(result.sharedContentIds).toBe(1);
     expect(result.sharedLocators).toBe(1);
