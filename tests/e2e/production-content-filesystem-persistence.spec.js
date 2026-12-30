@@ -89,6 +89,15 @@ test("fresh-world content saves avoid per-payload index and legacy reads", async
             await FileSystem.saveMany([make("fast-path-b", "same immutable payload")]);
             const secondSaveReads = { ...reads };
             const loaded = await FileSystem.loadMany(["fast-path-a", "fast-path-b"]);
+            const packs = await H2KIndexedDB.withTransactionStores(
+                ["contentPacks"], "readonly",
+                (stores, transaction, setResult, fail) => {
+                    const request = stores.contentPacks.getAll();
+                    request.onsuccess = () => setResult(request.result);
+                    request.onerror = () => fail(request.error);
+                },
+                () => FileSystem.openDatabase()
+            );
             return {
                 firstSaveReads,
                 secondSaveReads: {
@@ -96,7 +105,10 @@ test("fresh-world content saves avoid per-payload index and legacy reads", async
                     contents: secondSaveReads.contents - firstSaveReads.contents
                 },
                 contents: loaded.map(fs => fs.root.files["value.txt"].content),
-                contentIds: loaded.map(fs => fs.root.files["value.txt"].contentId)
+                contentIds: loaded.map(fs => fs.root.files["value.txt"].contentId),
+                packCount: packs.length,
+                storedPayloadCount: packs.reduce((count, pack) =>
+                    count + pack.entries.filter(entry => entry !== null && entry !== undefined).length, 0)
             };
         } finally {
             IDBObjectStore.prototype.get = originalGet;
@@ -108,6 +120,8 @@ test("fresh-world content saves avoid per-payload index and legacy reads", async
     expect(result.secondSaveReads).toEqual({ contentIndex: 1, contents: 0 });
     expect(result.contents).toEqual(["same immutable payload", "same immutable payload"]);
     expect(result.contentIds[0]).toBe(result.contentIds[1]);
+    expect(result.packCount).toBe(1);
+    expect(result.storedPayloadCount).toBe(1);
 });
 
 test("fresh-world add-first resolution retains full-payload collision handling", async ({ page }) => {
