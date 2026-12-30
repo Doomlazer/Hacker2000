@@ -1275,7 +1275,8 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         { nodeID: 9999, loaded: true, existsOnDisk: false }
     ]);
 
-    progress("Verifying real terminal command output was saved and restored before the welcome-back message");
+    progress("Verifying real BRUTE SCAN terminal output was saved and restored before the welcome-back message");
+    const terminalResumeMarker = "Brutalizing...root@";
     const terminalResumeProbe = await page.evaluate(marker => {
         const lines = cast[0].displayLines;
         const events = window.__H2K_STARTUP_DIAGNOSTICS__.events;
