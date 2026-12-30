@@ -5,28 +5,10 @@ async function loadScanner(page) {
     await page.waitForFunction(() => typeof H2KContentReferenceScanner !== "undefined");
 }
 
-function root(files = {}, folders = {}) {
-    return { type: "folder", name: "C:", owner: 0, files, folders };
-}
-
-function inlineFile(content) {
-    return { type: "file", name: "inline.txt", content };
-}
-
-function referenceFile(contentId, encoding = "utf8", locator = undefined) {
-    const file = {
-        type: "file",
-        name: contentId + ".dat",
-        contentId,
-        contentEncoding: encoding
-    };
-    if (locator !== undefined) file.contentLocator = locator;
-    return file;
-}
-
 test("scanner treats legacy inline snapshots as roots without external references", async ({ page }) => {
     await loadScanner(page);
-    const result = await page.evaluate(() => H2KContentReferenceScanner.scanFilesystemSnapshots([
+    const result = await page.evaluate(() => {
+        const scan = H2KContentReferenceScanner.scanFilesystemSnapshots([
         { root: {
             type: "folder",
             files: { "text.txt": { type: "file", content: "legacy" } },
@@ -35,10 +17,18 @@ test("scanner treats legacy inline snapshots as roots without external reference
                 folders: {}
             } }
         } }
-    ]));
+        ]);
+        return {
+            snapshotCount: scan.snapshotCount,
+            fileCount: scan.fileCount,
+            contentReferenceCount: scan.contentReferences.size,
+            legacyContentIds: Array.from(scan.legacyContentIds),
+            livePackIds: Array.from(scan.livePackIds)
+        };
+    });
     expect(result.snapshotCount).toBe(1);
     expect(result.fileCount).toBe(2);
-    expect(result.contentReferences).toEqual([]);
+    expect(result.contentReferenceCount).toBe(0);
     expect(result.legacyContentIds).toEqual([]);
     expect(result.livePackIds).toEqual([]);
 });
