@@ -1,3 +1,28 @@
+## Current pickup — 2026-12-29 (PR #68 terminal and brute persistence)
+
+**This pickup supersedes the older current-state summaries below.** Read `DOCUMENTATION_STRATEGY.md`, this section, `ARCHITECTURE.md`, and `ROADMAP.md`. Older dated sections remain historical evidence and may describe superseded status.
+
+### Repository state
+- Repository: `Doomlazer/Hacker2000`; default branch: `main`.
+- Latest confirmed main merge: PR [#68](https://github.com/Doomlazer/Hacker2000/pull/68), squash commit `a077d6fda0a4f0da649f240f6185eebc7702bf0d`.
+- PR #68 fixes terminal draft persistence and brute-force window/progress restoration. The owner reports the brute-window problem appears fixed in manual use.
+- PR #68 has no browser-test or CI result claimed. Treat the owner's manual report as USER-REPORTED, not automated verification.
+- The separate fresh-world filesystem persistence investigation remains PR #64 on its draft branch; its profiling/acceptance status is recorded in the prior pickup and ROADMAP. Do not conflate it with terminal/brute persistence.
+
+### PR #68 implementation summary
+- Dedicated `terminalState` IndexedDB record stores transcript lines and active unfinished input; debounced keystroke persistence is backed by a synchronous localStorage recovery mirror.
+- Terminal edits and completed non-`DELETEALL` commands force and await a brute checkpoint. Brute progress checkpoints are every 250 ms and also have a synchronous localStorage recovery mirror.
+- Startup restores local recovery state when present and migrates it into IndexedDB. Empty checkpoints clear stale brute jobs, including after `BRUTE QUIT`.
+- Display-only brute windows no longer append an undefined terminal prompt; restore filters the legacy literal `"undefined"` artifact.
+- A `pagehide` flush is best-effort; synchronous localStorage mirrors cover the unload window where asynchronous IndexedDB completion cannot be guaranteed.
+- General animation-loop autosave remains disabled. Persistence is targeted to terminal edits and brute checkpoints.
+
+### Current next action
+- No additional engineering or test run is scheduled for this issue. The owner is manually checking reload behavior and will report any remaining failure. If a failure is reported, investigate that concrete behavior.
+- Preserve the separate PR #64 fresh-world persistence work and all documented content-store/GC constraints. Do not infer PR #64 status from PR #68.
+
+---
+
 ## Current pickup — 2026-12-30 (PR #64 fresh-world persistence batching)
 
 **This pickup supersedes older pickup sections below.** Read `DOCUMENTATION_STRATEGY.md`, this section, `ARCHITECTURE.md`, `ROADMAP.md`, and `CONTENT_GC_DESIGN.md`. Older sections are historical evidence and may describe superseded states.
@@ -26,9 +51,9 @@
 - Keep the persistence/GC invariants intact: immutable shared payloads with per-computer copy-on-write; atomic content/index/pack/filesystem writes; reset-barrier admission and drain ordering; all live snapshot references visible to GC; conservative GC validation/abort behavior; no automatic GC.
 - Known remaining GC validation gaps: deterministic two-connection save/GC and delete/GC race tests, plus representative large-world GC duration/peak-memory/UI-responsiveness measurements. Do not claim those as tested.
 
-### Separate brute-force restore report
-- Owner also reported reload appears unusually fast and only one brute scan window was restored. Treat this as a separate saved-world restoration/checkpoint issue; do not conflate it with fresh-world generation or infer that filesystem restore was skipped.
-- PR #63 diagnostics are unmerged. Investigate `js/computer/bruteForce.js`, checkpoint persistence, `ArrayStorage`, and window restoration after the persistence regression is resolved. Existing filesystem restore timing is not evidence about brute-window restoration.
+### Brute-force restore follow-up — PR #68
+- Resolved in PR [#68](https://github.com/Doomlazer/Hacker2000/pull/68), merged as `a077d6fda0a4f0da649f240f6185eebc7702bf0d`. See the current pickup above and the dated implementation record in `DEVELOPMENT_LOG.md`.
+- Owner reports the brute-window restoration problem appears fixed in manual use. No automated test/CI result is claimed for PR #68; owner testing is the remaining validation.
 
 # LLM Handoff — Hacker2000
 
