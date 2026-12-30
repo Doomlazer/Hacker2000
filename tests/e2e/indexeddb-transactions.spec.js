@@ -126,7 +126,7 @@ test("multi-store IndexedDB transactions commit and abort atomically", async ({ 
 });
 
 
-test("database version 4 adds packed stores while preserving version 3 records", async ({ page }) => {
+test("database version 5 adds the pack content index while preserving version 3 records", async ({ page }) => {
     await page.goto("/");
     await page.waitForFunction(() => typeof H2KIndexedDB !== "undefined");
 
@@ -163,7 +163,7 @@ test("database version 4 adds packed stores while preserving version 3 records",
             legacyDb.close();
 
             H2KIndexedDB.DB_NAME = dbName;
-            H2KIndexedDB.DB_VERSION = 4;
+            H2KIndexedDB.DB_VERSION = 5;
             const upgradedDb = await H2KIndexedDB.openDatabase();
             const storeNames = Array.from(upgradedDb.objectStoreNames).sort();
             const records = await new Promise((resolve, reject) => {
@@ -180,10 +180,12 @@ test("database version 4 adds packed stores while preserving version 3 records",
                 transaction.onabort = () => reject(transaction.error);
             });
             const version = upgradedDb.version;
+            const hasPackIndex = upgradedDb.transaction("contentPacks", "readonly").objectStore("contentPacks").indexNames.contains("byContentId");
             upgradedDb.close();
 
             return {
                 version,
+                hasPackIndex,
                 storeNames,
                 filesystemMarker: records.filesystem.root.legacyMarker,
                 arrayMarker: JSON.parse(records.array).marker,
@@ -195,7 +197,8 @@ test("database version 4 adds packed stores while preserving version 3 records",
         }
     });
 
-    expect(result.version).toBe(4);
+    expect(result.version).toBe(5);
+    expect(result.hasPackIndex).toBe(true);
     expect(result.storeNames).toEqual(["arrays", "contentIndex", "contentPacks", "contents", "filesystems"]);
     expect(result.filesystemMarker).toBe("preserve-filesystem");
     expect(result.arrayMarker).toBe("preserve-array");
