@@ -211,20 +211,69 @@ test("loadMany hydrates referenced and legacy filesystems in requested sparse or
             }, 99);
         });
 
+        const diagnostics = await H2KIndexedDB.withTransactionStores(
+            ["filesystems", "contents"], "readonly",
+            (stores, transaction, setResult, fail) => {
+                const snapshots = {};
+                const contentRecords = {};
+                let pending = 4;
+                const finish = () => { if (--pending === 0) setResult({ snapshots, contentRecords }); };
+                for (const nodeID of [2, 8]) {
+                    const request = stores.filesystems.get(nodeID);
+                    request.onsuccess = () => {
+                        const snapshot = request.result;
+                        const file = snapshot?.root?.files?.["value.txt"];
+                        snapshots[nodeID] = {
+                            formatVersion: snapshot?.contentFormatVersion ?? null,
+                            contentId: file?.contentId ?? null,
+                            contentEncoding: file?.contentEncoding ?? null,
+                            inlineContent: file?.content ?? null
+                        };
+                        const contentRequest = file?.contentId
+                            ? stores.contents.get(file.contentId)
+                            : null;
+                        if (!contentRequest) {
+                            contentRecords[nodeID] = null;
+                            finish();
+                            return;
+                        }
+                        contentRequest.onsuccess = () => {
+                            contentRecords[nodeID] = contentRequest.result ? {
+                                contentId: contentRequest.result.contentId,
+                                encoding: contentRequest.result.encoding,
+                                payload: contentRequest.result.payload
+                            } : null;
+                            finish();
+                        };
+                        contentRequest.onerror = () => fail(contentRequest.error);
+                    };
+                    request.onerror = () => fail(request.error);
+                }
+                const countRequest = stores.contents.count();
+                countRequest.onsuccess = () => { snapshots.contentStoreCount = countRequest.result; finish(); };
+                countRequest.onerror = () => fail(countRequest.error);
+            },
+            () => FileSystem.openDatabase()
+        );
         const loaded = await FileSystem.loadMany([99, 8, 404, 2]);
-        return loaded.map(fs => ({
-            nodeID: fs.nodeID,
-            existsOnDisk: fs.existsOnDisk,
-            content: fs.root.files["value.txt"]?.content ?? null
-        }));
+        return {
+            loaded: loaded.map(fs => ({
+                nodeID: fs.nodeID,
+                existsOnDisk: fs.existsOnDisk,
+                content: fs.root.files["value.txt"]?.content ?? null,
+                contentId: fs.root.files["value.txt"]?.contentId ?? null,
+                contentEncoding: fs.root.files["value.txt"]?.contentEncoding ?? null
+            })),
+            diagnostics
+        };
     });
     await cleanupTemporaryFilesystemDatabase(page, dbName);
 
-    expect(result).toEqual([
-        { nodeID: 99, existsOnDisk: true, content: "legacy" },
-        { nodeID: 8, existsOnDisk: true, content: "eight" },
-        { nodeID: 404, existsOnDisk: false, content: null },
-        { nodeID: 2, existsOnDisk: true, content: "two" }
+    expect(result.loaded, "loadMany diagnostics: " + JSON.stringify(result.diagnostics)).toEqual([
+        { nodeID: 99, existsOnDisk: true, content: "legacy", contentId: null, contentEncoding: null },
+        { nodeID: 8, existsOnDisk: true, content: "eight", contentId: null, contentEncoding: null },
+        { nodeID: 404, existsOnDisk: false, content: null, contentId: null, contentEncoding: null },
+        { nodeID: 2, existsOnDisk: true, content: "two", contentId: null, contentEncoding: null }
     ]);
 });
 
