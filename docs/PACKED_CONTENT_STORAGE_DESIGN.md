@@ -104,3 +104,10 @@ The merged implementation was subsequently hardened without changing the schema 
 
 Automated verification for this follow-up is tracked in the maintenance PR and must be recorded here only after the relevant Actions run passes.
 
+
+
+## PR #59 — bounded packs and index validation (VERIFIED — MERGED)
+
+PR #59 merged as `64d38ad642d28681678ade4add0ca9ad346435d8` from tested head `d49c2b6b03e4e92146e3d576aef4b12767bdfbd9`. Full browser regression workflow #539 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52653720178.
+
+New packs are limited to 128 entries and 1 MiB aggregate payload bytes. A single larger payload is allowed alone. Saves can create multiple packs while atomically committing pack records, index mappings, and filesystem snapshots. Save-time index records and referenced payload metadata are validated; malformed index state fails closed and leaves the previous snapshot intact. No schema or pack-format change was made. GC, migration, quota stress, cross-tab ordering, and multi-node atomicity remain deferred.
