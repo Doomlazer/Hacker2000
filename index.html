@@ -30,6 +30,74 @@
         border: 0;
     }
 
+    #startupErrorScreen[hidden] {
+        display: none !important;
+    }
+
+    #startupErrorScreen {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        padding: 24px;
+        background: rgba(8, 10, 10, 0.97);
+        color: #d4d4cc;
+        font-family: 'PerfectDOS', monospace;
+    }
+
+    #startupErrorPanel {
+        width: min(680px, 100%);
+        box-sizing: border-box;
+        padding: 28px;
+        border: 2px solid #8c9b8c;
+        background: #171b19;
+        box-shadow: 0 0 0 5px #090b0a, 0 0 28px rgba(130, 170, 140, 0.18);
+    }
+
+    #startupErrorPanel h1 {
+        margin: 0 0 24px;
+        color: #e4e4d8;
+        font-size: 24px;
+        font-weight: normal;
+        letter-spacing: 1px;
+    }
+
+    #startupErrorPanel p {
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+    }
+
+    #startupErrorPhase {
+        color: #c9d6a0;
+    }
+
+    #startupErrorSummary {
+        padding: 12px;
+        border: 1px solid #555e55;
+        background: #101311;
+        color: #d8c9ad;
+    }
+
+    #startupErrorRetry {
+        margin-top: 12px;
+        padding: 10px 22px;
+        border: 2px solid #aab7a0;
+        background: #202820;
+        color: #e5eadc;
+        font: inherit;
+        cursor: pointer;
+    }
+
+    #startupErrorRetry:hover,
+    #startupErrorRetry:focus-visible {
+        background: #354235;
+        outline: 2px solid #d4e0c8;
+        outline-offset: 3px;
+    }
+
     @font-face {
         font-family: 'PerfectDOS';
         src: url('fonts/PerfectDOSVGA437.ttf') format('truetype');
@@ -95,6 +163,17 @@
         </canvas>
 
     </div>
+
+    <section id="startupErrorScreen" role="alert" aria-live="assertive" hidden>
+        <div id="startupErrorPanel">
+            <h1>GAME INITIALIZATION ERROR</h1>
+            <p>Hacker2000 could not finish starting.</p>
+            <p>Failed phase: <strong id="startupErrorPhase"></strong></p>
+            <p id="startupErrorSummary"></p>
+            <p>Your saved game data has not been deleted. Retry will reload the game and attempt startup again. If the problem continues, close the game and try again later.</p>
+            <button id="startupErrorRetry" type="button">RETRY</button>
+        </div>
+    </section>
 </body>
   <link rel="preload" href="fonts/Hyperspace.ttf" as="font" type="font/ttf" crossorigin="anonymous"/>
   <link rel="preload" href="fonts/PerfectDOSVGA437.ttf" as="font" type="font/ttf" crossorigin="anonymous"/>
