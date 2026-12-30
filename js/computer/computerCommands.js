@@ -198,8 +198,8 @@ async function commandHandler(win, mal = false) {
     // handler completes. This closes the refresh race left by fire-and-forget
     // command saves. DELETEALL intentionally removes the database instead.
     if (command[0].toLowerCase() !== "deleteall") {
-        if (player?.bruteWindow?.length) await persistBruteJobs(true);
-        await handleBackgroundPersistence(saveAllArrays(), "World state command save");
+        await persistTerminalState(win);
+        await handleBackgroundPersistence(saveAllArrays(win), "World state command save");
     }
 }
 

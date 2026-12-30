@@ -130,6 +130,10 @@ function persistTerminalState(terminal = cast?.[0]) {
     if (!terminal || terminal.type !== "none" || H2K_PERSISTENCE_DISABLED) {
         return Promise.resolve();
     }
+    if (H2K_TERMINAL_SAVE_TIMER !== null) {
+        clearTimeout(H2K_TERMINAL_SAVE_TIMER);
+        H2K_TERMINAL_SAVE_TIMER = null;
+    }
 
     const snapshot = getTerminalStateSnapshot(terminal);
     H2K_TERMINAL_SAVE_PROMISE = H2K_TERMINAL_SAVE_PROMISE
@@ -222,7 +226,7 @@ function handleBackgroundPersistence(savePromise, context) {
     });
 }
 
-async function saveAllArrays() {
+async function saveAllArrays(terminal = cast?.[0]) {
     // Build the complete world snapshot before opening IndexedDB. ArrayStorage
     // serializes every value first, then commits these records atomically.
     const nodesToSave = nodes.map(node => {
@@ -236,7 +240,7 @@ async function saveAllArrays() {
         startDate: gameTimer.startDate.getTime()
     };
     gUsers[2] = locpnum;
-    gUsers[3] = JSON.stringify(cast[0].displayLines);
+    gUsers[3] = JSON.stringify(Array.isArray(terminal?.displayLines) ? terminal.displayLines : []);
     gUsers[4] = player.t2sVoice;
 
     // Brute jobs have their own checkpoint record and must not be duplicated
@@ -257,8 +261,7 @@ async function saveAllArrays() {
         ["DNSServers", DNSServers],
         ["DNSKeys", DNSKeys],
         ["gUsers", savedUsers],
-        ["nukes", nukes],
-        ["terminalState", getTerminalStateSnapshot(cast?.[0])]
+        ["nukes", nukes]
     ]);
 }
 
