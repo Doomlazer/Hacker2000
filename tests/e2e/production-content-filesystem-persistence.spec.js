@@ -75,17 +75,20 @@ test("production FileSystem save and load use content references while retaining
         await fs.save();
 
         const stored = await H2KIndexedDB.withTransactionStores(
-            ["filesystems", "contents"], "readonly",
+            ["filesystems", "contents", "contentPacks"], "readonly",
             (stores, transaction, setResult, fail) => {
                 const fsRequest = stores.filesystems.get("content-node");
                 const contentRequest = stores.contents.getAll();
+                const packsRequest = stores.contentPacks.getAll();
                 const values = {};
                 let count = 0;
-                const finish = () => { if (++count === 2) setResult(values); };
+                const finish = () => { if (++count === 3) setResult(values); };
                 fsRequest.onsuccess = () => { values.snapshot = fsRequest.result; finish(); };
                 contentRequest.onsuccess = () => { values.contents = contentRequest.result; finish(); };
+                packsRequest.onsuccess = () => { values.packs = packsRequest.result; finish(); };
                 fsRequest.onerror = () => fail(fsRequest.error);
                 contentRequest.onerror = () => fail(contentRequest.error);
+                packsRequest.onerror = () => fail(packsRequest.error);
             },
             () => FileSystem.openDatabase()
         );
@@ -108,17 +111,21 @@ test("production FileSystem save and load use content references while retaining
                 stored.snapshot.root.files["note.txt"], "content"
             ),
             contentId: stored.snapshot.root.files["note.txt"].contentId,
+            locator: stored.snapshot.root.files["note.txt"].contentLocator,
             contentCount: stored.contents.length,
+            packCount: stored.packs.length,
             loadedContent: loaded.root.files["note.txt"].content,
             legacyContent: legacy.root.files["legacy.txt"].content
         };
     });
     await cleanupTemporaryFilesystemDatabase(page, dbName);
 
-    expect(result.formatVersion).toBe(1);
+    expect(result.formatVersion).toBe(2);
     expect(result.hasInlineContent).toBe(false);
     expect(result.contentId).toMatch(/^sha256:/);
-    expect(result.contentCount).toBe(1);
+    expect(result.contentCount).toBe(0);
+    expect(result.packCount).toBe(1);
+    expect(result.locator.kind).toBe("pack");
     expect(result.loadedContent).toBe("new content");
     expect(result.legacyContent).toBe("legacy content");
 });
