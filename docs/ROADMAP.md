@@ -170,3 +170,6 @@ Next gate: implement the proposed immutable content-pack layout described in `do
 - Delete unreferenced legacy payloads and stale index rows; delete a pack only if no entry is live. Keep partially live packs intact. Abort on incomplete scans, unknown formats, missing/corrupt payloads, or conflicting locators.
 - Required before implementation: audit every production writer, add explicit coordination with DELETEALL/reset, build pure scanner + malformed-data tests, two-connection race/abort tests, then benchmark memory and transaction duration on large worlds.
 - Manual maintenance-only invocation initially. No startup/periodic GC, migration, refcounts, schema change, or pack compaction.
+
+
+- **Reset-path audit finding:** both `DELETEALL` and the catastrophic game-over path in `js/draw.js` delete the whole database. GC must drain before either reset path requests deletion. Cross-tab reset/maintenance admission is not currently guaranteed; keep GC unavailable to normal players and unscheduled until addressed or explicitly accepted/tested.
