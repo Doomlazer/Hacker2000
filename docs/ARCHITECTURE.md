@@ -572,3 +572,19 @@ The collector acquires the same-tab maintenance barrier before opening IndexedDB
 
 
 **Merge status update (2026-12-30):** PR #62 was squash-merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a` after the 35/35 full browser regression passed. Dedicated two-connection race ordering and large-world GC performance remain unverified; no automatic invocation is enabled.
+
+## Fresh-world filesystem persistence batching — PR #64 in progress
+
+**Status: IMPLEMENTED — AUTOMATED VERIFICATION AND PERFORMANCE MEASUREMENT PENDING.** PR [#64](https://github.com/Doomlazer/Hacker2000/pull/64) targets the fresh-world persistence regression introduced by production content-aware saves. The filesystem-generation phase itself remained near 3–4.5 seconds; the dominant regression was persistence, which rose from about 2.5 seconds before PR #58 to about 59–72 seconds afterward. PR #64's earlier per-filesystem lookup parallelization reduced persistence to 20.86 seconds but still opened one overlapping readwrite transaction per filesystem.
+
+The current PR #64 implementation adds `H2KContentRepository.commitPreparedFilesystemBatchUnqueued()` and production `FileSystem.saveMany()`:
+
+- `saveMany()` synchronously validates and snapshots every filesystem, then reserves each filesystem's existing `FileSystem._enqueueNodePersistence()` lane. Each lane prepares its own detached snapshot inside its queue slot and remains pending until the shared transaction finishes.
+- Once every preparation is complete, one readwrite IndexedDB transaction spans `filesystems`, `contents`, `contentIndex`, and `contentPacks`. It resolves/deduplicates payloads across the entire batch, then writes every filesystem snapshot in that same transaction.
+- Per-plan reference keys are namespaced internally. Batch order is retained when resolving true hash collisions, so collision suffix assignment is deterministic. Existing content-index validation, legacy-record reuse, immutable pack limits, and payload validation are shared with the single-filesystem transaction path.
+- Every per-node queue lane remains occupied through commit/abort. Earlier saves finish before the batch; later saves queue behind it. The lanes remain visible to `FileSystem.drainPersistence()`. Persistence admission is checked before queue admission, during preparation, and immediately before the shared transaction.
+- `createAllFS()` uses `FileSystem.saveMany()` for each existing 50-filesystem generation group. This does not change generated content, filesystem restore, schema version, GC invocation policy, or gameplay.
+
+Focused E2E coverage has been added for a 50-filesystem batch, cross-node content deduplication, pack limits across nodes, GC retention of all batch references, legacy reuse, true hash collisions, all-or-nothing rollback when a snapshot builder fails, ordering against earlier/later saves, and DELETEALL drain/admission. These tests and the full browser suite are **not yet verified** at this checkpoint. No post-batching startup timing is available yet. Keep PR #64 open and unmerged until the full regression passes and repeated fresh-world measurements show a material improvement without weakening persistence or GC safety.
+
+Separate outstanding boundaries remain: deterministic two-connection save/GC and delete/GC race tests, and representative large-world GC duration/peak-memory/UI-responsiveness measurements. GC remains developer-invoked only.
