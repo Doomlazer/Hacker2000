@@ -528,3 +528,11 @@ The initial reset-path audit found two whole-database deletion paths: `DELETEALL
 - **Reset gap:** `DELETEALL` has a same-tab persistence gate and drains filesystem queues plus brute-force checkpoint work. Four direct catastrophic-game-over deletions in `js/draw.js` bypass that barrier and reload immediately. A shared reset admission/drain path must cover all four before GC ships.
 - `H2KContentReferenceScanner` is a pure, non-mutating snapshot-format scanner, currently **IMPLEMENTED — UNVERIFIED** on branch `maintenance/content-gc-reference-scanner`. It returns reachability metadata for inline legacy, v1 legacy-reference, and v2 direct-locator snapshots. It performs no IndexedDB reads/writes and cannot sweep content.
 - Cross-tab reset/maintenance admission remains unresolved; do not expose or schedule GC until separately designed and tested.
+
+
+## Pure content-reference scanner — PR #60 — VERIFIED / MERGED
+
+- PR [#60](https://github.com/Doomlazer/Hacker2000/pull/60) squash-merged as `242c7878ffa2f2e9349a0ea08a2d2ef3fcb27c51` from tested head `b179d61ac57b9942e49bbbc682100fca211fdf9d`.
+- Full browser regression passed in [Actions run #548](https://github.com/Doomlazer/Hacker2000/actions/runs/52663627548). The filesystem restore performance ceiling is now 5,000 ms rather than 3,000 ms; this accommodates observed runner variance while still requiring restoration of all 10,000 filesystems.
+- `H2KContentReferenceScanner.scanFilesystemSnapshots()` is **AUTOMATED-VERIFIED** for legacy inline, v1 implicit legacy references, and v2 direct legacy/pack locators, including malformed structures and conflicting reference metadata. The scanner is pure and non-mutating; it performs no IndexedDB access, payload/index validation, or deletion.
+- GC itself remains **PROPOSED — NOT IMPLEMENTED**. The four catastrophic game-over database-deletion paths still require a shared reset barrier, and cross-tab reset/maintenance admission remains unresolved. No sweep, schema change, migration, or automatic scheduling is authorized by this scanner milestone.
