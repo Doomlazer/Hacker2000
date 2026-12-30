@@ -1217,16 +1217,18 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         expect(write.output).toContain("File updated");
     }
 
-    const terminalResumeMarker = "H2K-SESSION-RESUME-OUTPUT";
-    progress("Typing a real terminal command and preparing an active brute-force job for reload-resume verification");
-    const bruteResumeProbeBeforeReload = await page.evaluate(async marker => {
-        const bruteProbe = await window.__H2K_TEST__.createBruteResumeProbe();
+    progress("Running BRUTE SCAN through the real terminal command path and waiting for its automatic progress checkpoint");
+    const bruteResumeProbeBeforeReload = await page.evaluate(async () => {
+        const probe = window.__H2K_TEST__.prepareBruteScanResumeProbe();
         const terminal = cast[0];
-        terminal.inputStr = marker;
+        terminal.inputStr = "brute scan";
         await terminal.keyHandler({ key: "Enter" });
-        const persistedCheckpoint = await window.__H2K_TEST__.checkpointBruteResumeProbe();
-        return { ...bruteProbe, ...persistedCheckpoint };
-    }, terminalResumeMarker);
+        if (player.bruteWindow.length !== probe.targetIps.length || player.lastScanIP.length !== 0) {
+            throw new Error("The real BRUTE SCAN command did not create and consume every queued target.");
+        }
+        const autosaved = await window.__H2K_TEST__.checkpointBruteResumeProbe(probe);
+        return { ...probe, ...autosaved };
+    });
 
     progress("Capturing player, map, DNS, and nuclear state after QA actions");
     const worldStateBefore = await page.evaluate(
@@ -1297,17 +1299,13 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
     expect(terminalResumeProbe.loadedFilesystemCount).toBe(terminalResumeProbe.totalFilesystemCount);
     expect(terminalResumeProbe.totalFilesystemCount).toBeGreaterThan(0);
 
-    progress("Verifying the active brute-force job and its window resume after reload");
+    progress("Verifying every real BRUTE SCAN window resumes at its autosaved password checkpoint");
     const bruteResumeProbeAfterReload = await page.evaluate(
         expected => window.__H2K_TEST__.verifyBruteResumeProbe(expected),
         bruteResumeProbeBeforeReload
     );
-    expect(bruteResumeProbeAfterReload.restoredAsAniRect).toBe(true);
-    expect(bruteResumeProbeAfterReload.attachedToCast).toBe(true);
-    expect(bruteResumeProbeAfterReload.restoredProgress).toEqual({
-        tryAuthPwd: bruteResumeProbeBeforeReload.tryAuthPwd,
-        loops: bruteResumeProbeBeforeReload.loops
-    });
+    expect(bruteResumeProbeAfterReload.restoredCount).toBe(bruteResumeProbeBeforeReload.jobs.length);
+    expect(bruteResumeProbeAfterReload.restoredJobs).toEqual(bruteResumeProbeBeforeReload.jobs);
     expect(bruteResumeProbeAfterReload.progressed).toBe(true);
 
     progress("Verifying player, map, and nuclear state after reload");
