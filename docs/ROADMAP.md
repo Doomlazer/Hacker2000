@@ -173,3 +173,11 @@ Next gate: implement the proposed immutable content-pack layout described in `do
 
 
 - **Reset-path audit finding:** both `DELETEALL` and the catastrophic game-over path in `js/draw.js` delete the whole database. GC must drain before either reset path requests deletion. Cross-tab reset/maintenance admission is not currently guaranteed; keep GC unavailable to normal players and unscheduled until addressed or explicitly accepted/tested.
+
+
+### Immutable content GC — source audit and scanner
+
+- **Writer audit: SOURCE-AUDITED / COMPLETE.** Production filesystem/content writes are routed through FileSystem save/delete; content save is atomic across all four stores. ArrayStorage writes only `arrays`.
+- **Reset coordination remains a blocker:** four catastrophic-game-over deletion callsites in `js/draw.js` bypass the `DELETEALL` drain barrier. Unify same-tab reset admission/drain before implementing deletion.
+- **IMPLEMENTED — UNVERIFIED:** pure `H2KContentReferenceScanner` added on `maintenance/content-gc-reference-scanner` for legacy inline, v1, and v2 snapshots. Focused browser tests added. No GC deletion, payload validation transaction, or automatic scheduling.
+- Next: run focused scanner tests, correct any failures, then full regression at the PR boundary. Only after scanner verification implement payload/index/pack validation and single-transaction sweep. Reset barrier and cross-tab limitations remain mandatory gates.
