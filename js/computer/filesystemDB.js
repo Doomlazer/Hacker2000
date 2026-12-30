@@ -479,57 +479,51 @@ class H2KContentRepository {
         return H2KIndexedDB.withTransactionStores(
             ["contents"], "readonly",
             (stores, transaction, setResult, fail) => {
-                // A large world can contain hundreds of thousands of small
-                // content records. Issuing one IndexedDB request per file is
-                // disproportionately expensive; fetch the store in one request
-                // and index only the IDs referenced by the selected snapshots.
-                const valuesRequest = stores.contents.getAll();
-                const keysRequest = stores.contents.getAllKeys();
-                let values;
-                let keys;
-                let valuesReady = false;
-                let keysReady = false;
-                const finish = () => {
-                    if (!valuesReady || !keysReady) return;
-                    try {
-                        const wantedIds = new Set(contentIds);
-                        const records = new Map();
-                        for (let index = 0; index < keys.length; index++) {
-                            const contentId = keys[index];
-                            if (wantedIds.has(contentId)) {
-                                records.set(
-                                    contentId,
-                                    H2KContentRepository.validateRecord(
-                                        values[index],
-                                        contentId
-                                    )
-                                );
+                // Scan keys without materializing every payload. Cursor.value is
+                // accessed only for IDs referenced by the selected filesystems,
+                // avoiding structured-cloning the entire shared-content store.
+                const wantedIds = new Set(contentIds);
+                const records = new Map();
+                const request = stores.contents.openCursor();
+                request.onerror = () => fail(request.error || new Error("Content store cursor failed."));
+                request.onsuccess = () => {
+                    const cursor = request.result;
+                    if (!cursor) {
+                        try {
+                            for (const file of files) {
+                                const record = records.get(file.contentId);
+                                if (!record || record.encoding !== file.contentEncoding) {
+                                    throw new Error("Content reference encoding mismatch: " + file.contentId);
+                                }
+                                file.content = record.encoding === "bytes"
+                                    ? new Uint8Array(record.payload)
+                                    : record.payload;
+                                delete file.contentId;
+                                delete file.contentEncoding;
                             }
+                            setResult(hydratedSnapshots);
+                        } catch (error) {
+                            fail(error);
                         }
-
-                        for (const file of files) {
-                            const record = records.get(file.contentId);
-                            if (!record || record.encoding !== file.contentEncoding) {
-                                throw new Error("Content reference encoding mismatch: " + file.contentId);
-                            }
-                            // Records were validated once above. Strings are
-                            // immutable; binary payloads get a fresh copy per
-                            // file entry to preserve copy-on-write isolation.
-                            file.content = record.encoding === "bytes"
-                                ? new Uint8Array(record.payload)
-                                : record.payload;
-                            delete file.contentId;
-                            delete file.contentEncoding;
-                        }
-                        setResult(hydratedSnapshots);
-                    } catch (error) {
-                        fail(error);
+                        return;
                     }
+
+                    if (wantedIds.has(cursor.primaryKey)) {
+                        try {
+                            records.set(
+                                cursor.primaryKey,
+                                H2KContentRepository.validateRecord(
+                                    cursor.value,
+                                    cursor.primaryKey
+                                )
+                            );
+                        } catch (error) {
+                            fail(error);
+                            return;
+                        }
+                    }
+                    cursor.continue();
                 };
-                valuesRequest.onsuccess = () => { values = valuesRequest.result; valuesReady = true; finish(); };
-                keysRequest.onsuccess = () => { keys = keysRequest.result; keysReady = true; finish(); };
-                valuesRequest.onerror = () => fail(valuesRequest.error || new Error("Content store values read failed."));
-                keysRequest.onerror = () => fail(keysRequest.error || new Error("Content store keys read failed."));
             },
             openDatabase
         );
