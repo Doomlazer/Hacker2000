@@ -40,6 +40,7 @@ async function runInDatabase(page, setup, verify) {
         const result = await H2KContentGarbageCollector.collect({
             openDatabase: open
         });
+        const secondResult = await H2KContentGarbageCollector.collect({ openDatabase: open });
         const verifyDb = await open();
         const tx = verifyDb.transaction(
             ["filesystems", "contents", "contentPacks", "contentIndex"], "readonly"
@@ -65,7 +66,7 @@ async function runInDatabase(page, setup, verify) {
         });
         verifyDb.close();
         indexedDB.deleteDatabase(name);
-        return { result, stores };
+        return { result, secondResult, stores };
     }, { setup, verify });
 }
 
@@ -122,6 +123,10 @@ test("GC retains live legacy content and mixed packs, removes dead data, and rep
     expect(output.result.deletedPacks).toBe(1);
     expect(output.result.deletedIndexEntries).toBe(2);
     expect(output.result.repairedIndexEntries).toBe(1);
+    expect(output.secondResult.deletedLegacyRecords).toBe(0);
+    expect(output.secondResult.deletedPacks).toBe(0);
+    expect(output.secondResult.deletedIndexEntries).toBe(0);
+    expect(output.secondResult.repairedIndexEntries).toBe(0);
     expect(output.stores.contents.map(row => row[0])).toEqual(["legacy-live"]);
     expect(output.stores.contentPacks.map(row => row[0])).toEqual(["mixed-pack"]);
     expect(output.stores.contentPacks[0][1].entries).toHaveLength(2);
