@@ -22,7 +22,7 @@
 
 ### Verification status and next action
 - **No successful full browser regression has completed for the current batch implementation.** Intermediate Actions runs #585 and #587 were cancelled by subsequent pushes; they are not evidence of a pass. No post-batching fresh-world performance timing exists.
-- Next: obtain a completed full Playwright browser regression on the final runtime/test head; fix any failures; then run repeated fresh-world startup diagnostics and compare generation versus persistence to the pre-PR #58 baseline. Do not merge PR #64 until correctness passes and the speed improvement is material.
+- Next: obtain a completed full Playwright browser regression on the final runtime/test head, followed by the PR-specific three-run headed-Edge fresh-world diagnostic; fix any failures and compare generation versus persistence to the pre-PR #58 baseline. Do not merge PR #64 until correctness passes and the speed improvement is material.
 - Keep the persistence/GC invariants intact: immutable shared payloads with per-computer copy-on-write; atomic content/index/pack/filesystem writes; reset-barrier admission and drain ordering; all live snapshot references visible to GC; conservative GC validation/abort behavior; no automatic GC.
 - Known remaining GC validation gaps: deterministic two-connection save/GC and delete/GC race tests, plus representative large-world GC duration/peak-memory/UI-responsiveness measurements. Do not claim those as tested.
 
