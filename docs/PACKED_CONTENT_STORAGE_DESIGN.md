@@ -82,3 +82,13 @@ Replace this with a dedicated persistence test page that loads only the filesyst
 ## Explicit non-goals
 
 No command-content canonicalization, filename-based deduplication, gameplay changes, filesystem API changes, asynchronous/lazy file-content reads, cross-tab ordering guarantee, bulk migration, or garbage collection is included in this change. Do not change the random per-computer generated placeholder payloads as a performance shortcut.
+
+
+
+## Implementation and verification outcome
+
+**Status: IMPLEMENTED — AUTOMATED-VERIFIED in PR #58.** The proposed architecture is now implemented: schema v4 adds immutable `contentPacks` and write-time `contentIndex`; version-2 filesystem snapshots store direct pack locators; restore does not load the index; inline and v1 snapshots remain compatible. The persistence-only fixture and deterministic temporary database teardown are in place.
+
+Full browser regression #535 passed 18/18 on PR head `1e32d19ca5473cc280e8dbb9e2351f0cef1a210e`: https://github.com/Doomlazer/Hacker2000/actions/runs/52652188481. The 10,000-filesystem restore measured 1,714 ms first reload and 1,679 ms second reload, meeting the unchanged <3,000-ms target. The earlier estimate of roughly 10,000 packs is a design expectation, not a measured result and should not be presented as an observed count.
+
+The test fixture correction resolved the mixed-database contamination risk identified during the prior audit. All 18 tests, including schema preservation, adapter behavior, production save/load, COW, mixed-format loadMany, save ordering, DELETEALL drain, and full-world restore passed. Deferred non-goals remain unchanged: bulk migration/recovery metadata, GC, quota stress, cross-tab logical ordering, and multi-node atomicity.
