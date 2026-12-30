@@ -28,8 +28,7 @@ test("maintenance admission closes synchronously and reset waits for admitted wo
         await Promise.resolve();
         const callsBeforeRelease = deleteCalls;
         release();
-        await Promise.resolve();
-        await Promise.resolve();
+        while (!finishDelete) await new Promise(resolve => setTimeout(resolve, 0));
         finishDelete();
         const outcome = await reset;
         return {
@@ -64,6 +63,7 @@ test("maintenance admission is rejected after reset begins", async ({ page }) =>
         H2K_BRUTE_SAVE_PROMISE = Promise.resolve();
         const reset = H2K_resetGameData();
         const release = H2KMaintenanceBarrier.tryAcquire();
+        while (!finishDelete) await new Promise(resolve => setTimeout(resolve, 0));
         finishDelete();
         await reset;
         return { acquired: typeof release === "function", active: H2KMaintenanceBarrier.active };
