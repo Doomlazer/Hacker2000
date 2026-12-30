@@ -21,8 +21,8 @@ class H2KContentReferenceScanner {
             value !== null && typeof value === "object" && !Array.isArray(value);
         const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
         const locatorKey = locator => locator.kind === "legacy"
-            ? "legacy:" + locator.contentId
-            : "pack:" + locator.packId + ":" + locator.entryIndex;
+            ? JSON.stringify(["legacy", locator.contentId])
+            : JSON.stringify(["pack", locator.packId, locator.entryIndex]);
 
         const addReference = (contentId, encoding, locator, path) => {
             const existing = contentReferences.get(contentId);
