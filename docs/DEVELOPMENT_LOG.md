@@ -553,3 +553,6 @@ Implementation and browser verification are pending; do not describe the correct
 
 
 The runtime correction also makes the dedicated `bruteJobs` checkpoint the sole current persistence source: `saveAllArrays()` now omits `player.bruteWindow` from the `gUsers` snapshot, and reload uses the dedicated record (with a one-time legacy migration for older saves). This removes the silent fallback to a stale whole-world copy. The new E2E assertion verifies that `gUsers` no longer contains a duplicate brute-job snapshot. Verification remains pending.
+
+
+The first full-browser run exercised the real scan and reload path successfully: three targets were checkpointed and all three were restored. Its only failure was an overly strict equality assertion: a target advanced from password index 60 at the captured checkpoint to 112 by the time reload restoration completed. The test now compares monotonic search progress (loop count × password-list length + password index), accepts further progress or a completed crack, and still fails if any target resumes behind its captured checkpoint. This is an assertion correction, not a production behavior change.
