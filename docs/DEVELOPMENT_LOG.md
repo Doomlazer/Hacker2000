@@ -423,3 +423,12 @@ Added E2E cases for entry-count and byte-size pack splitting, hydration across m
 PR #59 (`maintenance/packed-content-hardening`) passed full browser regression workflow #539: https://github.com/Doomlazer/Hacker2000/actions/runs/52653720178. Tested head: `d49c2b6b03e4e92146e3d576aef4b12767bdfbd9`. Squash merge commit: `64d38ad642d28681678ade4add0ca9ad346435d8`.
 
 Verification covers pack splitting at 128 entries and 1 MiB aggregate bytes, hydration across multiple packs, malformed index metadata rejection, preservation/readability of the prior filesystem snapshot, and the existing browser regression suite. An individual payload larger than 1 MiB remains valid in its own pack. Schema v4 and the pack record format are unchanged. No GC, migration, cross-tab logical ordering, or gameplay behavior was added.
+
+
+## 2026-12-30 — conservative content GC design recorded (not implemented)
+
+Added `docs/CONTENT_GC_DESIGN.md` after reviewing the merged schema-v4 save/restore paths. The proposed root set is every persisted filesystem snapshot, with explicit handling for legacy inline snapshots, v1 legacy content references, and v2 direct legacy/pack locators. `contentIndex` is treated only as a write-time cache.
+
+The proposed initial algorithm scans and sweeps in one readwrite IndexedDB transaction spanning `filesystems`, `contents`, `contentIndex`, and `contentPacks`. It validates the complete root set and referenced payloads before deleting anything; aborts on unknown/malformed/missing/conflicting references; removes dead legacy payloads and stale index entries; and deletes only packs with zero live entries. Partially live packs remain immutable. The transaction scope overlaps save and filesystem-delete transactions, including across database connections. Payload preparation that has not yet entered IndexedDB is not published and will commit atomically after the GC transaction.
+
+This is a **design proposal only**: no runtime code, schema, scheduling, or data deletion changed. Before implementation, the production-writer audit must be completed and GC must be coordinated with DELETEALL/reset admission. Required tests include all snapshot formats, malformed/corrupt roots, COW/shared references, two-connection save/delete races, transaction abort, idempotence, and large-world duration/memory benchmarks. Initial invocation remains manual maintenance-only.
