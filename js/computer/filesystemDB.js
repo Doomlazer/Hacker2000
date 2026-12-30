@@ -1070,7 +1070,6 @@ class H2KContentRepository {
             openDatabase
         );
     }
-    }
 
 }
 
