@@ -556,3 +556,12 @@ The runtime correction also makes the dedicated `bruteJobs` checkpoint the sole 
 
 
 The first full-browser run exercised the real scan and reload path successfully: three targets were checkpointed and all three were restored. Its only failure was an overly strict equality assertion: a target advanced from password index 60 at the captured checkpoint to 112 by the time reload restoration completed. The test now compares monotonic search progress (loop count × password-list length + password index), accepts further progress or a completed crack, and still fails if any target resumes behind its captured checkpoint. This is an assertion correction, not a production behavior change.
+
+
+## Brute-scan progress persistence correction — PR #67 — VERIFIED / MERGED
+
+- PR [#67](https://github.com/Doomlazer/Hacker2000/pull/67) squash-merged as `71c3ca84cd8867387879d7b2f6fbf9d081006647`, tested head `25e272de23793f0ce89f1cc71bca0c704be298a8`.
+- Full browser regression passed **46/46** in [Actions run #694](https://github.com/Doomlazer/Hacker2000/actions/runs/52703212049).
+- The corrected integration test executes a real multi-target `BRUTE SCAN` through the terminal, waits for the ordinary one-second autosave without forcing a checkpoint, verifies all targets and advancing password progress in IndexedDB, reloads, and checks every restored window is at or beyond its saved checkpoint.
+- The first test run exposed a timing assumption in the assertion itself: active scans continued progressing between the captured checkpoint and reload. The final test compares monotonic progress and passed; all three targets were restored.
+- `saveAllArrays()` now excludes `player.bruteWindow` from the `gUsers` whole-world snapshot. The dedicated `bruteJobs` record is the active source of truth, preventing stale duplicated player state from silently restoring an older password index. Legacy saves with embedded brute windows are migrated once into the dedicated record.
