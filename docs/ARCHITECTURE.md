@@ -477,3 +477,14 @@ E2E coverage added for same-node order, mutation-after-invocation snapshot isola
 **Status: PROPOSED — NOT IMPLEMENTED.** PR #58's one-record-per-payload layout is not acceptable at production scale. The 10,000-filesystem corpus contains about 209,500 file entries, 207,400 distinct payload records and 15.5 MB of payload data. Run #525 measured 7,446 ms restore; the under-3,000-ms limit remains unchanged. The latest branch uses one IndexedDB get per distinct content ID; the earlier bulk-read implementation was faster but still over target. The durable proposal is documented in `docs/PACKED_CONTENT_STORAGE_DESIGN.md`: immutable save-batch content packs, a write-time contentId-to-locator index not loaded during restore, version-2 file references carrying direct pack locators, schema v4 additive stores, and continued support for inline and v1 records. Preserve per-entry metadata and copy-on-write. No command canonicalization or payload changes. Do not merge or run another full regression until this design is implemented and focused verification demonstrates the restore target.
 
 **Audit correction:** commit `56702a1` set a test profiling flag but removed the hydration profiling code; run #525 did not produce stage timings. Do not cite it as profiled.
+
+
+## Packed immutable content storage — PR #58 verified
+
+**Status: AUTOMATED-VERIFIED on PR head `1e32d19ca5473cc280e8dbb9e2351f0cef1a210e`; full browser regression #535 passed (18/18): https://github.com/Doomlazer/Hacker2000/actions/runs/52652188481.** The previous one-record-per-payload layout was replaced with immutable save-batch packs and a write-time `contentIndex`. IndexedDB schema v4 adds `contentPacks` and `contentIndex` while retaining v3 `contents`. Version-2 filesystem snapshots store direct pack locators; restore does not load the index. Inline legacy and v1 content-reference snapshots remain readable.
+
+The persistence-only fixture at `tests/fixtures/persistence.html` prevents game startup/periodic saves from contaminating temporary database tests. Its teardown closes admission, drains queued work, closes tracked connections, and waits for database deletion.
+
+The 10,000-filesystem browser benchmark restored all 10,000 filesystems in **1,714 ms** on first reload and **1,679 ms** on second reload, both below the unchanged 3,000 ms acceptance limit. The run also passed schema-v4 preservation, packed save/load, legacy reads, copy-on-write, sparse mixed-format loadMany, same-node ordering, and DELETEALL drain tests.
+
+The earlier 207,294 distinct-payload count describes the pre-pack corpus; packs group newly unique payloads per save rather than relying on artificial payload deduplication. Generated command placeholders remain untouched. No eager content deletion/GC, bulk migration, cross-tab logical ordering guarantee, quota stress test, or multi-node transaction semantics were added. PR #58 is ready for merge subject to final GitHub mergeability checks.
