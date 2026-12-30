@@ -24,7 +24,7 @@ on:
 
 jobs:
   playwright:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/maintenance/restore-world-generation-save-performance'
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 20
     steps:
