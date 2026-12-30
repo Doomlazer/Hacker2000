@@ -14,6 +14,8 @@ async function installTemporaryFilesystemDatabase(page, dbName) {
             request.onupgradeneeded = () => {
                 request.result.createObjectStore("filesystems");
                 request.result.createObjectStore("contents");
+                request.result.createObjectStore("contentPacks");
+                request.result.createObjectStore("contentIndex");
             };
             request.onsuccess = () => {
                 const db = request.result;
