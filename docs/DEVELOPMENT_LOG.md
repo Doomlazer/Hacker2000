@@ -485,3 +485,6 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 - Collector uses one four-store readwrite transaction and the existing same-tab maintenance barrier. No schema/migration change, pack compaction, automatic scheduling, or player-facing control.
 - 10,000-filesystem restore checks were 2,343 ms and 3,873 ms (under the 5,000 ms observation target); these are not GC performance measurements.
 - Not covered: deterministic two-connection save/GC and delete/GC race orderings; large-world GC duration, peak memory, and UI responsiveness. These limits are explicitly documented; PR remains draft pending review.
+
+
+- PR #62 was squash-merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a` after 35/35 full browser tests passed. Explicitly retained follow-up gaps: deterministic two-connection save/GC and delete/GC ordering tests, and representative large-world GC duration/memory/UI-responsiveness measurements. GC remains developer-invoked only.
