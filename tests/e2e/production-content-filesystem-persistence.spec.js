@@ -64,6 +64,92 @@ async function cleanupTemporaryFilesystemDatabase(page, dbName) {
     }, dbName);
 }
 
+test("fresh-world content saves avoid per-payload index and legacy reads", async ({ page }) => {
+    const dbName = "__h2k_fresh_world_index_fast_path__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalGet = IDBObjectStore.prototype.get;
+        const reads = { contentIndex: 0, contents: 0 };
+        IDBObjectStore.prototype.get = function (...args) {
+            if (this.name === "contentIndex") reads.contentIndex++;
+            if (this.name === "contents") reads.contents++;
+            return originalGet.apply(this, args);
+        };
+        const make = (nodeID, content) => {
+            const fs = new FileSystem(nodeID);
+            fs.root.files["value.txt"] = {
+                type: "file", name: "value.txt", owner: 0, extension: "txt",
+                size: content.length, attributes: {}, permissions: {}, content
+            };
+            return fs;
+        };
+        try {
+            await FileSystem.saveMany([make("fast-path-a", "same immutable payload")]);
+            const firstSaveReads = { ...reads };
+            await FileSystem.saveMany([make("fast-path-b", "same immutable payload")]);
+            const secondSaveReads = { ...reads };
+            const loaded = await FileSystem.loadMany(["fast-path-a", "fast-path-b"]);
+            return {
+                firstSaveReads,
+                secondSaveReads: {
+                    contentIndex: secondSaveReads.contentIndex - firstSaveReads.contentIndex,
+                    contents: secondSaveReads.contents - firstSaveReads.contents
+                },
+                contents: loaded.map(fs => fs.root.files["value.txt"].content),
+                contentIds: loaded.map(fs => fs.root.files["value.txt"].contentId)
+            };
+        } finally {
+            IDBObjectStore.prototype.get = originalGet;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.firstSaveReads).toEqual({ contentIndex: 0, contents: 0 });
+    expect(result.secondSaveReads).toEqual({ contentIndex: 1, contents: 0 });
+    expect(result.contents).toEqual(["same immutable payload", "same immutable payload"]);
+    expect(result.contentIds[0]).toBe(result.contentIds[1]);
+});
+
+test("fresh-world add-first resolution retains full-payload collision handling", async ({ page }) => {
+    const dbName = "__h2k_fresh_world_index_collision__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.preparePayload;
+        const collisionId = "sha256:forced-fresh-world-collision";
+        H2KContentRepository.preparePayload = async (payload, encoding, digest) => {
+            const prepared = await originalPrepare.call(H2KContentRepository, payload, encoding, digest);
+            if (payload === "collision-first" || payload === "collision-second") {
+                prepared.contentId = collisionId;
+            }
+            return prepared;
+        };
+        const make = (nodeID, content) => {
+            const fs = new FileSystem(nodeID);
+            fs.root.files["value.txt"] = {
+                type: "file", name: "value.txt", owner: 0, extension: "txt",
+                size: content.length, attributes: {}, permissions: {}, content
+            };
+            return fs;
+        };
+        try {
+            await FileSystem.saveMany([make("fast-collision-a", "collision-first")]);
+            await FileSystem.saveMany([make("fast-collision-b", "collision-second")]);
+            const loaded = await FileSystem.loadMany(["fast-collision-a", "fast-collision-b"]);
+            return loaded.map(fs => ({
+                content: fs.root.files["value.txt"].content,
+                contentId: fs.root.files["value.txt"].contentId
+            }));
+        } finally {
+            H2KContentRepository.preparePayload = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.map(item => item.content)).toEqual(["collision-first", "collision-second"]);
+    expect(result[0].contentId).toBe("sha256:forced-fresh-world-collision");
+    expect(result[1].contentId).toBe("sha256:forced-fresh-world-collision~1");
+});
+
 test("production batch save atomically persists 50 filesystems and deduplicates content across nodes", async ({ page }) => {
     const dbName = "__h2k_production_content_batch_save__";
     await installTemporaryFilesystemDatabase(page, dbName);
