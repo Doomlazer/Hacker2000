@@ -535,12 +535,12 @@ The initial reset-path audit found two whole-database deletion paths: `DELETEALL
 - PR [#60](https://github.com/Doomlazer/Hacker2000/pull/60) squash-merged as `242c7878ffa2f2e9349a0ea08a2d2ef3fcb27c51` from tested head `b179d61ac57b9942e49bbbc682100fca211fdf9d`.
 - Full browser regression passed in [Actions run #548](https://github.com/Doomlazer/Hacker2000/actions/runs/52663627548). The filesystem restore performance ceiling is now 5,000 ms rather than 3,000 ms; this accommodates observed runner variance while still requiring restoration of all 10,000 filesystems.
 - `H2KContentReferenceScanner.scanFilesystemSnapshots()` is **AUTOMATED-VERIFIED** for legacy inline, v1 implicit legacy references, and v2 direct legacy/pack locators, including malformed structures and conflicting reference metadata. The scanner is pure and non-mutating; it performs no IndexedDB access, payload/index validation, or deletion.
-- GC itself remains **PROPOSED — NOT IMPLEMENTED**. The four catastrophic game-over database-deletion paths still require a shared reset barrier, and cross-tab reset/maintenance admission remains unresolved. No sweep, schema change, migration, or automatic scheduling is authorized by this scanner milestone.
+- GC itself remains **PROPOSED — NOT IMPLEMENTED**. The four catastrophic game-over database-deletion paths now use the shared same-tab reset barrier (PR #61); cross-tab reset/maintenance admission remains unresolved. No sweep, schema change, migration, or automatic scheduling is authorized by this scanner milestone.
 
 
 ## Same-tab reset/maintenance barrier — design checkpoint
 
-**Status: DESIGN DEFINED — NOT IMPLEMENTED.** This is a same-realm lifecycle barrier only; it does not claim cross-tab reset safety.
+**Status: IMPLEMENTED — AUTOMATED-VERIFIED (PR #61, merged).** This is a same-realm lifecycle barrier only; it does not claim cross-tab reset safety.
 
 - Add a small shared maintenance-admission coordinator with synchronous `tryAcquire()` semantics. An admitted maintenance operation receives an idempotent release function; admission fails once reset closes the coordinator. GC must acquire before opening IndexedDB and release in `finally` on every outcome.
 - Reset must synchronously close both the existing persistence gate (`H2K_PERSISTENCE_DISABLED`) and maintenance admission before its first `await`. It then drains `FileSystem.drainPersistence()`, the existing brute-force checkpoint promise, and the coordinator's admitted-operation drain before requesting database deletion.
@@ -551,3 +551,12 @@ The initial reset-path audit found two whole-database deletion paths: `DELETEALL
 - This design only closes the same-tab gap. IndexedDB transaction serialization continues to protect GC against concurrent save/delete transactions across connections. A durable cross-tab reset/maintenance lease and prevention of later database recreation remain unresolved and must be addressed or explicitly accepted/tested before GC is exposed beyond developer-only maintenance.
 
 No runtime code, gameplay, schema, migration, or GC deletion behavior is implemented by this design checkpoint.
+
+
+## Same-tab reset/maintenance barrier — PR #61 — VERIFIED / MERGED
+
+- **PR:** [#61 — Add same-tab reset maintenance barrier](https://github.com/Doomlazer/Hacker2000/pull/61), squash merge `ab02f37b014afd4d70621f6953a0ee1796ddfbca`.
+- **Verification:** full browser regression passed in GitHub Actions [run #552](https://github.com/Doomlazer/Hacker2000/actions/runs/52667668020) on tested head `158598f09b8b1eacd30c61a87258f9f829aabe47` (29 tests; 28 passed, one initial test-harness timing failure corrected and rerun successfully).
+- `H2KMaintenanceBarrier` provides synchronous admission closure, idempotent release handles, and an active-work drain. `H2K_resetGameData()` is the single-flight reset entry point: it closes persistence and maintenance admission synchronously, disables/clears brute-force checkpoint scheduling, drains filesystem persistence, the brute-force checkpoint promise, and admitted maintenance work, then requests deletion using `H2KIndexedDB.DB_NAME`.
+- `DELETEALL` and all four catastrophic game-over deletion callsites now use the shared reset. A rejected drain aborts before deletion. Existing user-facing terminal outcomes and game-over alerts are retained; game-over reload follows reset completion.
+- **Boundary:** this is same-tab/same-realm coordination only. It is not a cross-tab lease and does not prevent another tab from opening/recreating the database. The maintenance barrier is currently a primitive for future GC integration; the GC scanner/sweep remains separate, and GC remains **PROPOSED — NOT IMPLEMENTED**. The current tests do not yet exercise a production GC operation acquiring/releasing the barrier or all game-over routes individually; those remain integration coverage to add with GC.
