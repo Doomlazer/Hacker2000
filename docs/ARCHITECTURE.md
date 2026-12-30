@@ -520,3 +520,11 @@ The overlapping transaction scope serializes GC against production content saves
 ### GC reset-path audit finding
 
 The initial reset-path audit found two whole-database deletion paths: `DELETEALL` in `js/computer/computerCommands.js` and a direct `indexedDB.deleteDatabase("VirtualFileSystemDB")` in the catastrophic game-over path in `js/draw.js`, followed by immediate reload. GC admission/drain must coordinate with both without changing gameplay. Same-tab coordination is required before GC implementation. Cross-tab reset/maintenance admission remains an existing gap: IndexedDB transaction conflicts serialize GC against saves/deletes, but a pending database deletion plus a later database open is not covered by a durable cross-tab lease. GC must remain manual/developer-only and unscheduled until this is addressed or explicitly accepted and tested.
+
+
+## Content GC source audit and scanner checkpoint
+
+- **Writer audit COMPLETE (source-level):** production filesystem/content reachability writes are confined to `FileSystem.save()` / `FileSystem.delete()`. Save commits filesystem snapshot, immutable packs, and index mappings in one transaction across the four stores; delete only removes a filesystem snapshot. ArrayStorage writers affect only `arrays` and honor the persistence-disable gate.
+- **Reset gap:** `DELETEALL` has a same-tab persistence gate and drains filesystem queues plus brute-force checkpoint work. Four direct catastrophic-game-over deletions in `js/draw.js` bypass that barrier and reload immediately. A shared reset admission/drain path must cover all four before GC ships.
+- `H2KContentReferenceScanner` is a pure, non-mutating snapshot-format scanner, currently **IMPLEMENTED — UNVERIFIED** on branch `maintenance/content-gc-reference-scanner`. It returns reachability metadata for inline legacy, v1 legacy-reference, and v2 direct-locator snapshots. It performs no IndexedDB reads/writes and cannot sweep content.
+- Cross-tab reset/maintenance admission remains unresolved; do not expose or schedule GC until separately designed and tested.

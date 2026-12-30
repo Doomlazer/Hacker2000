@@ -435,3 +435,12 @@ This is a **design proposal only**: no runtime code, schema, scheduling, or data
 
 
 Follow-up source audit found a second whole-database reset path: the catastrophic game-over flow in `js/draw.js` calls `indexedDB.deleteDatabase("VirtualFileSystemDB")` directly and reloads. The GC design was updated so both this path and `DELETEALL` must coordinate with GC admission/drain. Cross-tab reset/maintenance admission remains unresolved; no runtime changes were made.
+
+
+## 2026-12-30 — GC writer audit and pure reference scanner
+
+**Source audit COMPLETE; scanner IMPLEMENTED — UNVERIFIED.** Audited current production persistence paths on main `ffde5218a1c0790a1f9954b0fe625c75c4f27445`. Filesystem/content reachability writes are confined to `FileSystem.save()` and `FileSystem.delete()`; content save writes the filesystem snapshot, immutable packs, and content index atomically across the four stores. ArrayStorage writes only `arrays` and checks the global persistence-disable gate.
+
+The audit found four direct catastrophic-game-over database deletion callsites in `js/draw.js` (one world-destruction path and three player-death paths). Unlike `DELETEALL`, they bypass the persistence/maintenance drain and reload immediately. They must use a common reset barrier before GC can ship. Cross-tab reset admission remains unresolved.
+
+Added `js/computer/contentGcScanner.js` with a pure, non-mutating scanner for legacy inline, v1, and v2 filesystem snapshots, plus focused Playwright coverage. The scanner returns reference metadata only; it does not inspect IndexedDB payloads/indexes or delete content. No production save behavior, schema, reset behavior, or saved data changed.
