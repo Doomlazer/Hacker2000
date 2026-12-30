@@ -1491,7 +1491,6 @@ class FileSystem {
             resolveCompletion = resolve;
             rejectCompletion = reject;
         });
-        const readyPlans = [];
         const readyPromises = [];
         const operations = entries.map(entry => {
             let resolveReady;
@@ -1516,7 +1515,6 @@ class FileSystem {
                         preparedEntries: prepared.preparedEntries,
                         buildSnapshot: prepared.buildSnapshot
                     };
-                    readyPlans.push(plan);
                     resolveReady(plan);
                     await completion;
                 } catch (error) {
@@ -1528,12 +1526,12 @@ class FileSystem {
             return operation;
         });
 
-        Promise.all(readyPromises).then(() => {
+        Promise.all(readyPromises).then(plans => {
             if (H2K_PERSISTENCE_DISABLED) {
                 throw new Error("Persistence is disabled because DELETEALL is in progress.");
             }
             return H2KContentRepository.commitPreparedFilesystemBatchUnqueued(
-                readyPlans,
+                plans,
                 () => FileSystem.openDatabase()
             );
         }).then(resolveCompletion, rejectCompletion);
