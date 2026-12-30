@@ -241,7 +241,7 @@ class H2KContentRepository {
      * Validate and defensively copy a stored immutable-content record.
      * The digest is metadata for identity/deduplication, not authentication.
      */
-    static validateRecord(record, expectedContentId = null) {
+    static validateRecord(record, expectedContentId = null, options = {}) {
         if (!record || typeof record !== "object" ||
             record.recordVersion !== H2KContentRepository.RECORD_VERSION) {
             throw new Error("Unsupported or malformed content record version.");
@@ -254,6 +254,8 @@ class H2KContentRepository {
             throw new Error("Content record has an unsupported encoding.");
         }
 
+        const verifyPayloadLength = options.verifyPayloadLength !== false;
+        const cloneBinaryPayload = options.cloneBinaryPayload !== false;
         let payload;
         let actualByteLength;
         if (record.encoding === "utf8") {
@@ -261,12 +263,16 @@ class H2KContentRepository {
                 throw new Error("UTF-8 content record payload is malformed.");
             }
             payload = record.payload;
-            actualByteLength = new TextEncoder().encode(payload).byteLength;
+            // Immutable UTF-8 strings can trust the byte length recorded at
+            // commit during bulk hydration. Strict callers retain full checking.
+            actualByteLength = verifyPayloadLength
+                ? new TextEncoder().encode(payload).byteLength
+                : record.byteLength;
         } else {
             if (!(record.payload instanceof Uint8Array)) {
                 throw new Error("Binary content record payload is malformed.");
             }
-            payload = new Uint8Array(record.payload);
+            payload = cloneBinaryPayload ? new Uint8Array(record.payload) : record.payload;
             actualByteLength = payload.byteLength;
         }
 
@@ -473,57 +479,91 @@ class H2KContentRepository {
             visit(snapshot.root);
         }
 
-        const contentIds = Array.from(new Set(files.map(file => file.contentId)));
-        if (contentIds.length === 0) return hydratedSnapshots;
+        const contentIds = new Set(files.map(file => file.contentId));
+        if (contentIds.size === 0) return hydratedSnapshots;
 
+        const profileEnabled = typeof H2K_TEST_MODE !== "undefined" && H2K_TEST_MODE;
+        const profileStarted = profileEnabled ? performance.now() : 0;
         return H2KIndexedDB.withTransactionStores(
             ["contents"], "readonly",
             (stores, transaction, setResult, fail) => {
-                // Fetch only referenced keys. IndexedDB key lookups avoid a
-                // full cursor scan of the shared-content store during world restore.
-                const records = new Map();
-                let completed = 0;
-                const finishIfReady = () => {
-                    if (completed !== contentIds.length) return;
+                // A single bulk read avoids scheduling hundreds of thousands
+                // of individual IndexedDB requests during the 10,000-node restore.
+                const valuesRequest = stores.contents.getAll();
+                const keysRequest = stores.contents.getAllKeys();
+                let values;
+                let keys;
+                let valuesReady = false;
+                let keysReady = false;
+                const finish = () => {
+                    if (!valuesReady || !keysReady) return;
                     try {
+                        const records = new Map();
+                        const validationStarted = profileEnabled ? performance.now() : 0;
+                        for (let index = 0; index < keys.length; index++) {
+                            const contentId = keys[index];
+                            if (!contentIds.has(contentId)) continue;
+                            const record = H2KContentRepository.validateRecord(
+                                values[index],
+                                contentId,
+                                { verifyPayloadLength: false, cloneBinaryPayload: false }
+                            );
+                            records.set(contentId, record);
+                        }
+                        const validationElapsedMs = profileEnabled
+                            ? performance.now() - validationStarted
+                            : 0;
+
+                        for (const contentId of contentIds) {
+                            if (!records.has(contentId)) {
+                                throw new Error("Content record not found: " + contentId);
+                            }
+                        }
+
+                        const hydrationStarted = profileEnabled ? performance.now() : 0;
                         for (const file of files) {
                             const record = records.get(file.contentId);
                             if (!record || record.encoding !== file.contentEncoding) {
                                 throw new Error("Content reference encoding mismatch: " + file.contentId);
                             }
+                            // Strings are immutable and safely shared. Binary
+                            // payloads are copied per entry to preserve COW isolation.
                             file.content = record.encoding === "bytes"
                                 ? new Uint8Array(record.payload)
                                 : record.payload;
                             delete file.contentId;
                             delete file.contentEncoding;
                         }
+                        const hydrationElapsedMs = profileEnabled
+                            ? performance.now() - hydrationStarted
+                            : 0;
+                        if (profileEnabled) {
+                            console.info("[H2K CONTENT HYDRATION PROFILE]", JSON.stringify({
+                                fileEntryCount: files.length,
+                                uniqueContentCount: contentIds.size,
+                                storedContentCount: keys.length,
+                                bulkReadElapsedMs: Math.round(performance.now() - profileStarted),
+                                validationElapsedMs: Math.round(validationElapsedMs),
+                                hydrationElapsedMs: Math.round(hydrationElapsedMs)
+                            }));
+                        }
                         setResult(hydratedSnapshots);
                     } catch (error) {
                         fail(error);
                     }
                 };
-
-                for (const contentId of contentIds) {
-                    const request = stores.contents.get(contentId);
-                    request.onerror = () => fail(
-                        request.error || new Error("Content lookup failed: " + contentId)
-                    );
-                    request.onsuccess = () => {
-                        try {
-                            if (request.result === undefined) {
-                                throw new Error("Content record not found: " + contentId);
-                            }
-                            records.set(
-                                contentId,
-                                H2KContentRepository.validateRecord(request.result, contentId)
-                            );
-                            completed++;
-                            finishIfReady();
-                        } catch (error) {
-                            fail(error);
-                        }
-                    };
-                }
+                valuesRequest.onsuccess = () => {
+                    values = valuesRequest.result;
+                    valuesReady = true;
+                    finish();
+                };
+                keysRequest.onsuccess = () => {
+                    keys = keysRequest.result;
+                    keysReady = true;
+                    finish();
+                };
+                valuesRequest.onerror = () => fail(valuesRequest.error || new Error("Content bulk read failed."));
+                keysRequest.onerror = () => fail(keysRequest.error || new Error("Content key bulk read failed."));
             },
             openDatabase
         );
