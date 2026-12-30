@@ -118,14 +118,14 @@ test("fresh-world content saves avoid per-payload index and legacy reads", async
     await cleanupTemporaryFilesystemDatabase(page, dbName);
 
     expect(result.firstSaveReads).toEqual({ contentIndex: 0, contents: 0 });
-    expect(result.secondSaveReads).toEqual({ contentIndex: 1, contents: 0 });
+    expect(result.secondSaveReads).toEqual({ contentIndex: 0, contents: 0 });
     expect(result.contents).toEqual(["same immutable payload", "same immutable payload"]);
     expect(result.contentIds[0]).toBe(result.contentIds[1]);
     expect(result.packCount).toBe(1);
     expect(result.storedPayloadCount).toBe(1);
 });
 
-test("fresh-world add-first resolution retains full-payload collision handling", async ({ page }) => {
+test("fresh-world pack-index resolution retains full-payload collision handling", async ({ page }) => {
     const dbName = "__h2k_fresh_world_index_collision__";
     await installTemporaryFilesystemDatabase(page, dbName);
     const result = await page.evaluate(async () => {
@@ -260,7 +260,7 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
     expect(result.timing.transaction.preparedEntryCount).toBe(200);
     expect(result.timing.transaction.payloadGroupCount).toBe(151);
     expect(result.timing.transaction.contentIndexLookupCount).toBe(151);
-    expect(result.timing.transaction.contentIndexWriteCount).toBe(151);
+    expect(result.timing.transaction.contentIndexWriteCount).toBe(0);
     expect(result.timing.transaction.packWriteCount).toBeGreaterThan(1);
     expect(result.timing.transaction.filesystemPutCount).toBe(50);
     expect(result.timing.transaction.databaseOpenMs).toBeGreaterThanOrEqual(0);
@@ -953,22 +953,20 @@ test("new immutable content packs stay within entry and byte limits", async ({ p
     expect(result.largeBBytes).toBe(400 * 1024);
 });
 
-test("malformed content index records reject saves without damaging prior snapshots", async ({ page }) => {
-    const dbName = "__h2k_malformed_content_index__";
+test("malformed packed content records reject saves without damaging prior snapshots", async ({ page }) => {
+    const dbName = "__h2k_malformed_content_pack__";
     await installTemporaryFilesystemDatabase(page, dbName);
     const results = await page.evaluate(async () => {
         const cases = [
-            { name: "null-locator", corrupt: record => Object.assign({}, record, { locator: null }) },
             { name: "wrong-content-id", corrupt: record => Object.assign({}, record, { contentId: "wrong-content-id" }) },
-            { name: "negative-pack-index", corrupt: record => Object.assign({}, record, {
-                locator: { kind: "pack", packId: record.locator.packId, entryIndex: -1 }
-            }) },
             { name: "invalid-encoding", corrupt: record => Object.assign({}, record, { encoding: "binary" }) },
-            { name: "negative-byte-length", corrupt: record => Object.assign({}, record, { byteLength: -1 }) }
+            { name: "negative-byte-length", corrupt: record => Object.assign({}, record, { byteLength: -1 }) },
+            { name: "unsupported-version", corrupt: record => Object.assign({}, record, { recordVersion: 99 }) },
+            { name: "malformed-payload", corrupt: record => Object.assign({}, record, { payload: 42 }) }
         ];
         const outcomes = [];
         for (const item of cases) {
-            const nodeID = "corrupt-index-" + item.name;
+            const nodeID = "corrupt-pack-" + item.name;
             const content = "payload-" + item.name;
             const original = new FileSystem(nodeID);
             original.root.files["value.txt"] = {
@@ -985,14 +983,16 @@ test("malformed content index records reject saves without damaging prior snapsh
                 },
                 () => FileSystem.openDatabase()
             );
-            const contentId = before.root.files["value.txt"].contentId;
+            const locator = before.root.files["value.txt"].contentLocator;
             await H2KIndexedDB.withTransactionStores(
-                ["contentIndex"], "readwrite",
+                ["contentPacks"], "readwrite",
                 (stores, transaction, setResult, fail) => {
-                    const request = stores.contentIndex.get(contentId);
+                    const request = stores.contentPacks.get(locator.packId);
                     request.onsuccess = () => {
-                        if (!request.result) { fail(new Error("Expected content index record.")); return; }
-                        const put = stores.contentIndex.put(item.corrupt(request.result), contentId);
+                        if (!request.result) { fail(new Error("Expected content pack.")); return; }
+                        const pack = request.result;
+                        pack.entries[locator.entryIndex] = item.corrupt(pack.entries[locator.entryIndex]);
+                        const put = stores.contentPacks.put(pack, locator.packId);
                         put.onsuccess = () => setResult(true);
                         put.onerror = () => fail(put.error);
                     };
@@ -1015,14 +1015,12 @@ test("malformed content index records reject saves without damaging prior snapsh
                 },
                 () => FileSystem.openDatabase()
             );
-            const loaded = await FileSystem.load(nodeID);
             outcomes.push({
                 name: item.name,
                 rejected,
                 snapshotUnchanged: after.root.files["value.txt"].contentLocator.packId ===
                     before.root.files["value.txt"].contentLocator.packId &&
-                    after.root.files["value.txt"].contentId === before.root.files["value.txt"].contentId,
-                oldPayloadReadable: loaded.root.files["value.txt"].content === content
+                    after.root.files["value.txt"].contentId === before.root.files["value.txt"].contentId
             });
         }
         return outcomes;
@@ -1033,6 +1031,5 @@ test("malformed content index records reject saves without damaging prior snapsh
     for (const result of results) {
         expect(result.rejected, result.name).toBe(true);
         expect(result.snapshotUnchanged, result.name).toBe(true);
-        expect(result.oldPayloadReadable, result.name).toBe(true);
     }
 });
