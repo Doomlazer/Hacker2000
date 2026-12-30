@@ -266,7 +266,7 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
     expect(result.timing.transaction).not.toBeNull();
     expect(result.timing.transaction.preparedEntryCount).toBe(200);
     expect(result.timing.transaction.payloadGroupCount).toBe(151);
-    expect(result.timing.transaction.contentIndexLookupCount).toBe(151);
+    expect(result.timing.transaction.contentIndexLookupCount).toBe(0);
     expect(result.timing.transaction.contentIndexWriteCount).toBe(0);
     expect(result.timing.transaction.packWriteCount).toBeGreaterThan(1);
     expect(result.timing.transaction.filesystemPutCount).toBe(50);
