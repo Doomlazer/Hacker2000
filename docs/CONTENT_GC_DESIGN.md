@@ -53,6 +53,14 @@ Do not rely on the in-memory per-node queue as a cross-tab lock. The IndexedDB t
 
 The implementation should use cursors rather than `getAll()` for the filesystem and content stores to avoid materializing the entire world and all payload bytes at once. Keep only reference metadata/sets in memory. Avoid loading payload bytes when validating pack metadata if the integrity contract can be satisfied from stored record fields; otherwise measure the cost and document it.
 
+## Reset and database-deletion coordination
+
+`DELETEALL` is not the only whole-database deletion path. Source inspection also found a catastrophic game-over path in `js/draw.js` that calls `indexedDB.deleteDatabase("VirtualFileSystemDB")` directly and reloads immediately. The GC implementation must account for both paths without changing their gameplay semantics as part of this design task.
+
+In the same tab, GC must register as an admitted maintenance operation before opening IndexedDB. `DELETEALL` must close the shared persistence/maintenance admission gate and drain both per-node filesystem work and any admitted GC operation before requesting database deletion. GC must reject admission once reset begins. The catastrophic game-over deletion path must use the same barrier before requesting deletion, or GC must be provably unavailable during that terminal path. This coordination is a prerequisite, not an optional cleanup.
+
+Across tabs, the existing project does not have a complete reset/maintenance admission protocol. IndexedDB transaction conflicts protect a GC transaction against concurrent save/delete transactions, and a pending `deleteDatabase()` request waits for open connections, but this alone does not establish a durable cross-tab maintenance lease or prevent a later open from recreating the database. Do not claim cross-tab reset safety until that is separately designed and tested. The initial GC must not be exposed as a normal player action or automatically scheduled.
+
 ## Crash and recovery behavior
 
 All marking and deletion occur in one atomic IndexedDB transaction. A tab close, browser crash, quota failure, or explicit abort before commit must leave the pre-GC database intact. A completed transaction leaves the fully swept state. There is no persistent “GC in progress” marker, no partial-sweep recovery, and no cleanup of half-written packs because production saves already commit pack/index/snapshot atomically.
@@ -87,8 +95,8 @@ Measure transaction duration, peak memory, and UI responsiveness on a representa
 - No cross-tab in-memory mutex or claim that per-node queues coordinate tabs.
 - No quota-pressure-triggered or startup GC until performance and scheduling are separately approved.
 - No change to `DB_VERSION` or object-store schema for this initial single-transaction design.
-- `DELETEALL` remains its own whole-database reset path: close persistence admission, drain admitted filesystem work and brute-force checkpoint work, then request database deletion. GC must not race or run concurrently with reset; the implementation must check the reset gate before opening and again before beginning the transaction, and reset must not start while a GC transaction is active. This requires an explicit same-realm maintenance-operation coordination seam; IndexedDB transaction conflicts alone do not order the reset request against database deletion.
-- Cross-tab `DELETEALL` coordination remains outside the existing guarantees and must not be overstated.
+- `DELETEALL` and the direct catastrophic game-over database deletion in `js/draw.js` are both reset paths. Both must close maintenance admission and drain admitted GC before requesting deletion; preserve the existing gameplay outcome.
+- Cross-tab reset/maintenance coordination is not currently guaranteed. A pending `deleteDatabase()` waits for open connections, but that alone is not a durable cross-tab lease and does not prevent a later open from recreating the database. Keep GC unavailable to normal players and unscheduled until this is addressed or the cross-tab limitation is explicitly accepted and tested.
 
 ## Recommended implementation sequence
 
