@@ -244,7 +244,7 @@ test("GC rejects a conflicting live index mapping and preserves all records", as
         indexedDB.deleteDatabase(name);
         return { error, rows };
     }, setup);
-    expect(result.error).toContain("Live content index conflicts");
+    expect(result.error).toContain("Legacy content index identity mismatch");
     expect(result.rows).toHaveLength(2);
 });
 
