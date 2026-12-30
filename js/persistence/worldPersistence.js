@@ -9,6 +9,27 @@
  * scripts. Its functions intentionally share the legacy runtime's globals.
  */
 
+function closeBruteForceWindows() {
+    const windows = new Set();
+    if (player && Array.isArray(player.bruteWindow)) {
+        for (const window of player.bruteWindow) windows.add(window);
+    }
+    if (Array.isArray(cast)) {
+        for (const window of cast) {
+            if (window?.type === "brute") windows.add(window);
+        }
+    }
+
+    for (const window of windows) {
+        window.delete = true;
+        window.toOpen = false;
+        const castIndex = cast.indexOf(window);
+        if (castIndex !== -1) cast.splice(castIndex, 1);
+    }
+    if (player) player.bruteWindow = [];
+    return Array.from(windows);
+}
+
 function restoreBruteForceWindows() {
     if (!Array.isArray(player.bruteWindow)) player.bruteWindow = [];
 
@@ -16,7 +37,13 @@ function restoreBruteForceWindows() {
     const restoredWindows = [];
     let invalidTypeCount = 0;
     let invalidTargetCount = 0;
+    let closedWindowCount = 0;
     for (const savedWindow of player.bruteWindow) {
+        if (savedWindow?.type === "brute" &&
+            (savedWindow.delete === true || savedWindow.toOpen === false)) {
+            closedWindowCount++;
+            continue;
+        }
         if (!savedWindow || typeof savedWindow !== "object" || savedWindow.type !== "brute") {
             invalidTypeCount++;
             continue;
@@ -35,6 +62,9 @@ function restoreBruteForceWindows() {
             continue;
         }
 
+        savedWindow.displayLines = Array.isArray(savedWindow.displayLines)
+            ? savedWindow.displayLines.filter(line => typeof line === "string")
+            : [];
         Object.setPrototypeOf(savedWindow, aniRect.prototype);
         restoredWindows.push(savedWindow);
         cast.push(savedWindow);
@@ -52,8 +82,10 @@ function restoreBruteForceWindows() {
             savedCount,
             restoredCount: restoredWindows.length,
             invalidTypeCount,
-            invalidTargetCount
+            invalidTargetCount,
+            closedWindowCount
         });
+        persistBruteJobs(true);
     }
 }
 let H2K_BRUTE_SAVE_PROMISE = Promise.resolve();
@@ -90,11 +122,11 @@ function H2K_resetGameData() {
     H2K_PERSISTENCE_DISABLED = true;
     const maintenanceDrain = H2KMaintenanceBarrier.close();
     H2K_BRUTE_SAVE_DISABLED = true;
-    if (player && Array.isArray(player.bruteWindow)) player.bruteWindow = [];
+    closeBruteForceWindows();
     const operation = (async () => {
         await Promise.all([
             FileSystem.drainPersistence(),
-            H2K_BRUTE_SAVE_PROMISE,
+            H2K_BRUTE_SAVE_PROMISE.catch(() => {}),
             maintenanceDrain
         ]);
         return await new Promise((resolve, reject) => {
@@ -110,6 +142,15 @@ function H2K_resetGameData() {
         });
     })();
     H2K_RESET_GAME_DATA_PROMISE = operation;
+    operation.then(result => {
+        if (result.status !== "deleted" && H2K_RESET_GAME_DATA_PROMISE === operation) {
+            H2K_RESET_GAME_DATA_PROMISE = null;
+        }
+    }, () => {
+        if (H2K_RESET_GAME_DATA_PROMISE === operation) {
+            H2K_RESET_GAME_DATA_PROMISE = null;
+        }
+    });
     return operation;
 }
 
