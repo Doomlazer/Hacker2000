@@ -234,3 +234,12 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 
 
 **Merge status update (2026-12-30):** PR #62 merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a`. Remaining validation is still open: deterministic two-connection save/GC and delete/GC race tests, plus representative large-world GC performance measurements. No automatic/player-facing GC until separately validated and reviewed.
+
+
+## Fresh-world filesystem persistence regression — PR #64 (2026-12-30)
+
+- **Implemented and automated-verified; draft/unmerged.** PR [#64](https://github.com/Doomlazer/Hacker2000/pull/64), corrected head `33950a6923ff86216aee579e7bffac535f40a5b5`; successful full browser regression and three headed-Edge fresh-world repetitions in [Actions run #603](https://github.com/Doomlazer/Hacker2000/actions/runs/52686141872).
+- Corrected `createAllFS()` timing callback wiring to pass `{ onTiming }` to `FileSystem.saveMany()`. The prior #595 run passed correctness but its new phase metrics were not populated; do not use its zero values.
+- Latest 3 repetitions (9,986 filesystems, 200 batches of 50): generation 4.161/3.619/3.557s; persistence 20.265/15.683/14.646s; preparation wall 2.201/1.842/1.778s; transaction 17.276/13.169/12.233s; filesystem total 24.447/19.313/18.215s. Median persistence 15.683s and transaction 13.169s.
+- Compared with the post-PR #58 59–72s persistence range, this is about 66–80% lower. It remains about 6.3x the pre-PR #58 ~2.5s baseline; performance is improved but not resolved.
+- **Next:** profile transaction-internal lookup, validation, pack staging/writes and commit completion. Do not increase batch size or change transaction structure without evidence and checks for memory, abort behavior, per-node ordering, reset drain, COW and GC liveness. PR remains draft/unmerged.
