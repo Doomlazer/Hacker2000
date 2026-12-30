@@ -6,7 +6,7 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ### Fresh-world filesystem persistence regression — PR #64
 
-- **Status:** implemented and verified on draft PR #64; further profiling/performance work remains before merge.
+- **Status:** batch implementation verified on draft PR #64; profiling instrumentation added, updated measurements pending before further optimization/merge.
 - Actions #595 passed the full Playwright regression (40/40) and three additional headed-Edge fresh-world runs. The repeated runs generated 9,986 filesystems in 3.96–4.75s and persisted them in 19.89–27.19s (median 22.63s). The full-suite startup test measured 23.68s persistence.
 - This is a substantial reduction from the 59–72s post-PR #58 persistence regression, but still roughly 8–11x the pre-PR #58 baseline (~2.5s). Each fresh world still commits 200 batches of 50 filesystems; profile preparation and transaction phases before choosing another optimization.
 - The atomic batch transaction spans `filesystems`, `contents`, `contentIndex`, and `contentPacks`; production `saveMany()` reserves existing per-node queue lanes through commit/abort, preserving ordering and reset draining.
