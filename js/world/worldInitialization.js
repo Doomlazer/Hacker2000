@@ -177,9 +177,9 @@ async function createAllFS() {
 
         let batchSaveMetrics = null;
         if (filesystemsToSave.length > 0) {
-            await FileSystem.saveMany(filesystemsToSave, metrics => {
+            await FileSystem.saveMany(filesystemsToSave, { onTiming: metrics => {
                 batchSaveMetrics = metrics;
-            });
+            } });
         }
         const batchSaveMs = performance.now() - batchSaveStartedAt;
         if (batchSaveMetrics) {
