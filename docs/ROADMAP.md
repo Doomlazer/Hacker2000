@@ -181,3 +181,11 @@ Next gate: implement the proposed immutable content-pack layout described in `do
 - **Reset coordination remains a blocker:** four catastrophic-game-over deletion callsites in `js/draw.js` bypass the `DELETEALL` drain barrier. Unify same-tab reset admission/drain before implementing deletion.
 - **IMPLEMENTED — UNVERIFIED:** pure `H2KContentReferenceScanner` added on `maintenance/content-gc-reference-scanner` for legacy inline, v1, and v2 snapshots. Focused browser tests added. No GC deletion, payload validation transaction, or automatic scheduling.
 - Next: run focused scanner tests, correct any failures, then full regression at the PR boundary. Only after scanner verification implement payload/index/pack validation and single-transaction sweep. Reset barrier and cross-tab limitations remain mandatory gates.
+
+
+## Pure content-reference scanner — PR #60 — VERIFIED / MERGED
+
+- PR [#60](https://github.com/Doomlazer/Hacker2000/pull/60) squash-merged as `242c7878ffa2f2e9349a0ea08a2d2ef3fcb27c51` from tested head `b179d61ac57b9942e49bbbc682100fca211fdf9d`.
+- Full browser regression passed in [Actions run #548](https://github.com/Doomlazer/Hacker2000/actions/runs/52663627548). The filesystem restore performance ceiling is now 5,000 ms rather than 3,000 ms; this accommodates observed runner variance while still requiring restoration of all 10,000 filesystems.
+- `H2KContentReferenceScanner.scanFilesystemSnapshots()` is **AUTOMATED-VERIFIED** for legacy inline, v1 implicit legacy references, and v2 direct legacy/pack locators, including malformed structures and conflicting reference metadata. The scanner is pure and non-mutating; it performs no IndexedDB access, payload/index validation, or deletion.
+- GC itself remains **PROPOSED — NOT IMPLEMENTED**. The four catastrophic game-over database-deletion paths still require a shared reset barrier, and cross-tab reset/maintenance admission remains unresolved. No sweep, schema change, migration, or automatic scheduling is authorized by this scanner milestone.
