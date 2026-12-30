@@ -189,3 +189,13 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - Added tests/e2e/production-content-filesystem-persistence.spec.js: save/load format, legacy reads, cross-computer and same-computer copy-on-write isolation, sparse mixed-format loadMany(), async same-node save ordering, and DELETEALL drain during preparation.
 - Important boundaries: no GC, bulk migration, migration metadata/recovery flow, quota-exhaustion test, cross-tab logical ordering, or multi-node transaction semantics. The isolated H2KContentSaveCoordinator remains unused by production; the existing FileSystem._enqueueNodePersistence is the production ordering authority.
 - Next: run the full headed-Edge Playwright regression on PR #58. Fix failures before merge; on success merge, then update this handoff and the architecture/roadmap/development log with exact run and merge evidence.
+
+
+## PR #58 — paused; do not test/merge the current layout
+
+- Current PR #58 is open/unmerged. Run #525 failed 16/18; 10,000-filesystem restore was 7,446 ms against the unchanged <3,000-ms requirement. The current branch performs one IndexedDB get per distinct content ID. Earlier bulk-read variant was ~4.72 s and also failed the target.
+- Corpus observation: ~209,500 file entries, ~207,400 distinct content records, ~15.5 MB payload. Generated per-computer gibberish is intentionally distinct; do not canonicalize command files or dedupe by filename/role.
+- **Important correction:** the supposed hydration profiling was removed in commit `56702a1` while the test flag was enabled. Run #525 contains no valid stage-level hydration profile.
+- Mixed `loadMany()` failure is not yet root-caused. The temporary test DB helper patches `FileSystem.openDatabase` after full-game startup without draining already-admitted persistence work, and cleanup restores the real opener before draining. This can route queued writes to the wrong database. Replace the helper with a persistence-only page, not another timing workaround.
+- Proposed durable solution: `docs/PACKED_CONTENT_STORAGE_DESIGN.md`. Immutable per-save content packs plus a write-time contentId index; snapshots store direct pack locators; restore fetches packs, never the index; schema v4 adds stores without destructive migration; legacy inline and v1 records remain readable. Preserve synchronous `file.content`, per-entry metadata, COW, atomic saves and DELETEALL drain.
+- Next: implement the proposed pack repository and schema in a controlled sequence, add persistence-only test fixture, then run focused tests and a representative 10,000-filesystem benchmark. Do not run full regression or merge until focused correctness passes and restore is <3 seconds. No threshold relaxation.
