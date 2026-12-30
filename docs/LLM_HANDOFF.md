@@ -1,24 +1,34 @@
-## Current pickup — 2026-12-30 (after PR #61)
+## Current pickup — 2026-12-30 (PR #64 fresh-world persistence batching)
 
-**This section supersedes all older pickup sections below.** Read `DOCUMENTATION_STRATEGY.md`, then this section, `ARCHITECTURE.md`, `ROADMAP.md`, and `CONTENT_GC_DESIGN.md`.
+**This pickup supersedes older pickup sections below.** Read `DOCUMENTATION_STRATEGY.md`, this section, `ARCHITECTURE.md`, `ROADMAP.md`, and `CONTENT_GC_DESIGN.md`. Older sections are historical evidence and may describe superseded states.
 
 ### Repository state
 - Repository: `Doomlazer/Hacker2000`; default branch: `main`.
-- PR #60 (pure content-reference scanner) merged as `242c7878ffa2f2e9349a0ea08a2d2ef3fcb27c51`; full browser regression [run #548](https://github.com/Doomlazer/Hacker2000/actions/runs/52663627548) passed.
-- PR #61 (same-tab reset/maintenance barrier) merged as `ab02f37b014afd4d70621f6953a0ee1796ddfbca`; full browser regression [run #552](https://github.com/Doomlazer/Hacker2000/actions/runs/52667668020) passed 29/29 after correcting a test-harness timing race.
-- Latest docs-only updates after PR #61: architecture `ae513511d4ff14e5b2743deb5a818805dab6b2c7`, development log `32aaf0928ebefb276f5a67b0e60bd1813cec8358`, roadmap `209f241050517e0bcade2e00a7755e2cf33a71cc`, handoff `971f05fbba88ba14661321885bc6580cbf191032`, GC design `7996b9cd483261c10fa15595d52e09208053adae`. Inspect live `main` before creating a branch; these SHAs are documentation checkpoints, not a substitute for checking the current ref.
+- Main HEAD at the start of this investigation: `ebf848755b5af82f697777420756c4dc152428f3`.
+- PR #62 conservative content GC is merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a`; it remains developer-invoked only.
+- PR #63 remains open/unmerged and contains temporary brute-force scan-window restoration diagnostics. Keep it separate from the current fresh-world persistence investigation.
+- PR [#64](https://github.com/Doomlazer/Hacker2000/pull/64) is open/draft on `maintenance/restore-world-generation-save-performance`, targeting `main`. Latest branch HEAD at this documentation update: `385172d652baae5f2af168d1ae668f763bfb60e0` (runtime/test changes are in the preceding branch commits; later commits here update documentation). Do not merge or deploy yet.
 
-### Current state — content garbage collection
-- **PROPOSED — NOT IMPLEMENTED.** No GC sweep, deletion, schema change, migration, or automatic scheduling exists.
-- The pure `H2KContentReferenceScanner.scanFilesystemSnapshots()` is **IMPLEMENTED — AUTOMATED-VERIFIED** by PR #60. It validates supported legacy-inline, v1 implicit legacy-reference, and v2 direct legacy/pack snapshot structures. It does not access IndexedDB, validate stored payload/index records, or delete data.
-- The shared `H2KMaintenanceBarrier` and `H2K_resetGameData()` are **IMPLEMENTED — AUTOMATED-VERIFIED** by PR #61. `DELETEALL` and all four catastrophic game-over database-deletion paths use the same reset entry point.
-- The barrier is same-tab/same-realm only. It is not a cross-tab lease and does not prevent another tab from opening or recreating the database. Do not claim cross-tab reset safety.
-- Existing scanner/reset tests do not yet cover a production GC operation acquiring/releasing the barrier or individually exercising all four game-over routes. Add those integration tests with GC.
-- Preserve the proposed single readwrite transaction across `filesystems`, `contents`, `contentIndex`, and `contentPacks`; validate all roots and payload references before sweeping; use cursors; never partially sweep; retain partially live packs intact; keep invocation manual/developer-only.
-- The production-writer audit is complete at source level. Filesystem reachability changes use `FileSystem.save()` or `FileSystem.delete()`; saves atomically cover all four stores, deletes cover `filesystems`. This is not a concurrency test.
+### Current issue and diagnosis
+- Owner reports fresh-world generation is slow on deployed `main` after `DELETEALL`, repeatedly in Safari and Chromium. There are no meaningful saved-world saves; old/corrupt save state is not a plausible explanation for this fresh-world path.
+- Measured CI checkpoints isolate the regression to persistence, not filesystem generation: pre-PR #58 generation/persistence about 3.0/2.5 seconds; post-PR #58 about 3.4/59.3 seconds; later main about 4.5/72–73 seconds. PR #64's first lookup-parallelization pass measured 3.82 seconds generation, 20.86 seconds persistence, 24.69 seconds combined. This is a large improvement but still materially slower than baseline.
+- Root cause of the remaining overhead: `createAllFS()` saves each 50-filesystem group through 50 separate overlapping readwrite transactions against the same IndexedDB stores, which serialize into transaction waves.
 
-### Next recommended step
-Implement the single-transaction GC engine on a feature branch, starting with the transaction/cursor orchestration and injected database opener. Reuse the verified scanner and acquire the maintenance barrier before opening IndexedDB; release it on every success/failure/abort path. Add payload/index integrity validation and atomic sweep tests, then two-connection save/delete race and abort tests. Integrate reset-path coverage, run the full headed-Edge browser regression, and benchmark representative plus deliberately large worlds before any merge. If a single transaction is impractical, stop and propose a resumable epoch design rather than weakening atomicity.
+### PR #64 implementation now on branch
+- Added `H2KContentRepository.commitPreparedFilesystemBatchUnqueued(plans)`: all prepared payloads across a batch share one transaction over `filesystems`, `contents`, `contentIndex`, and `contentPacks`. Content deduplication crosses filesystem boundaries; reference keys are namespaced; true collision suffixes follow deterministic plan order; legacy reuse, validation, and pack limits remain in the same resolution path. Every filesystem snapshot is written in that transaction.
+- Added production `FileSystem.saveMany(filesystems)`: validate and snapshot synchronously; reserve each existing per-node queue lane; prepare inside each reserved lane; hold every lane until the shared transaction commits or aborts. This preserves older-save-before-batch and batch-before-later-save ordering, and makes the batch visible to `FileSystem.drainPersistence()`.
+- `createAllFS()` now calls `FileSystem.saveMany()` once for each existing group of up to 50 generated filesystems. No generated content, schema version, restore flow, GC invocation policy, or gameplay behavior is intended to change.
+- Added focused tests for 50 filesystem save/load, cross-node deduplication, pack limits across nodes, GC retention, legacy reuse, true hash collisions, atomic rollback on snapshot-builder failure, per-node queue ordering, and DELETEALL drain/admission.
+
+### Verification status and next action
+- **No successful full browser regression has completed for the current batch implementation.** Intermediate Actions runs #585 and #587 were cancelled by subsequent pushes; they are not evidence of a pass. No post-batching fresh-world performance timing exists.
+- Next: obtain a completed full Playwright browser regression on the final runtime/test head; fix any failures; then run repeated fresh-world startup diagnostics and compare generation versus persistence to the pre-PR #58 baseline. Do not merge PR #64 until correctness passes and the speed improvement is material.
+- Keep the persistence/GC invariants intact: immutable shared payloads with per-computer copy-on-write; atomic content/index/pack/filesystem writes; reset-barrier admission and drain ordering; all live snapshot references visible to GC; conservative GC validation/abort behavior; no automatic GC.
+- Known remaining GC validation gaps: deterministic two-connection save/GC and delete/GC race tests, plus representative large-world GC duration/peak-memory/UI-responsiveness measurements. Do not claim those as tested.
+
+### Separate brute-force restore report
+- Owner also reported reload appears unusually fast and only one brute scan window was restored. Treat this as a separate saved-world restoration/checkpoint issue; do not conflate it with fresh-world generation or infer that filesystem restore was skipped.
+- PR #63 diagnostics are unmerged. Investigate `js/computer/bruteForce.js`, checkpoint persistence, `ArrayStorage`, and window restoration after the persistence regression is resolved. Existing filesystem restore timing is not evidence about brute-window restoration.
 
 # LLM Handoff — Hacker2000
 
