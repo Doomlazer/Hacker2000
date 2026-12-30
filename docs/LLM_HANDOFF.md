@@ -321,3 +321,8 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 - 10,000-filesystem restore measurements were 2,343 ms and 3,873 ms, within the 5,000 ms observation target. These are not GC benchmarks.
 - **Known verification gaps:** no deterministic two-connection save/GC or delete/GC race tests; no large-world GC duration, peak-memory, or UI-responsiveness benchmark. Do not claim these as verified. Keep GC developer-invoked only.
 - Next: review whether dedicated concurrency and performance validation is required before merge. If not feasible, preserve the explicit limitations in the final PR/docs and retain manual-only scope; do not silently claim full race/performance coverage.
+
+
+## PR #62 merge completion (2026-12-30)
+
+PR #62 was squash-merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a` after full Playwright run #565 passed 35/35 on tested head `fbbd51768cf512c8a9ad69f1b56388d2fcf85d25`. The known gaps remain: deterministic two-connection save/GC and delete/GC race tests, and large-world GC duration/peak-memory/UI-responsiveness measurements. Do not describe these as verified. GC remains developer-invoked only.
