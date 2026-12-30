@@ -55,9 +55,9 @@ The implementation should use cursors rather than `getAll()` for the filesystem 
 
 ## Reset and database-deletion coordination
 
-`DELETEALL` is not the only whole-database deletion path. Source inspection also found a catastrophic game-over path in `js/draw.js` that calls `indexedDB.deleteDatabase("VirtualFileSystemDB")` directly and reloads immediately. The GC implementation must account for both paths without changing their gameplay semantics as part of this design task.
+`DELETEALL` is not the only whole-database deletion path. Source inspection also found a catastrophic game-over path in `js/draw.js` that calls `indexedDB.deleteDatabase("VirtualFileSystemDB")` directly and reloads immediately. The GC implementation must account for all four direct catastrophic-game-over deletion callsites in `js/draw.js` (one uninhabitable-world path and three player-death paths) without changing their gameplay semantics.
 
-In the same tab, GC must register as an admitted maintenance operation before opening IndexedDB. `DELETEALL` must close the shared persistence/maintenance admission gate and drain both per-node filesystem work and any admitted GC operation before requesting database deletion. GC must reject admission once reset begins. The catastrophic game-over deletion path must use the same barrier before requesting deletion, or GC must be provably unavailable during that terminal path. This coordination is a prerequisite, not an optional cleanup.
+In the same tab, GC must register as an admitted maintenance operation before opening IndexedDB. `DELETEALL` must close the shared persistence/maintenance admission gate and drain both per-node filesystem work and any admitted GC operation before requesting database deletion. GC must reject admission once reset begins. All four catastrophic game-over deletion callsites must use the same barrier before requesting deletion, or GC must be provably unavailable during those terminal paths. This coordination is a prerequisite, not an optional cleanup.
 
 Across tabs, the existing project does not have a complete reset/maintenance admission protocol. IndexedDB transaction conflicts protect a GC transaction against concurrent save/delete transactions, and a pending `deleteDatabase()` request waits for open connections, but this alone does not establish a durable cross-tab maintenance lease or prevent a later open from recreating the database. Do not claim cross-tab reset safety until that is separately designed and tested. The initial GC must not be exposed as a normal player action or automatically scheduled.
 
@@ -95,7 +95,7 @@ Measure transaction duration, peak memory, and UI responsiveness on a representa
 - No cross-tab in-memory mutex or claim that per-node queues coordinate tabs.
 - No quota-pressure-triggered or startup GC until performance and scheduling are separately approved.
 - No change to `DB_VERSION` or object-store schema for this initial single-transaction design.
-- `DELETEALL` and the direct catastrophic game-over database deletion in `js/draw.js` are both reset paths. Both must close maintenance admission and drain admitted GC before requesting deletion; preserve the existing gameplay outcome.
+- `DELETEALL` and four direct catastrophic game-over database deletion callsites in `js/draw.js` are reset paths. All must close maintenance admission and drain admitted GC before requesting deletion; preserve the existing gameplay outcome.
 - Cross-tab reset/maintenance coordination is not currently guaranteed. A pending `deleteDatabase()` waits for open connections, but that alone is not a durable cross-tab lease and does not prevent a later open from recreating the database. Keep GC unavailable to normal players and unscheduled until this is addressed or the cross-tab limitation is explicitly accepted and tested.
 
 ## Recommended implementation sequence
@@ -106,3 +106,17 @@ Measure transaction duration, peak memory, and UI responsiveness on a representa
 4. Add two-connection race/abort tests and run the full browser regression.
 5. Benchmark a representative world and stress filesystem; if transaction duration or memory is unacceptable, stop and propose a resumable epoch design rather than weakening safety.
 6. Keep invocation manual/maintenance-only until a separately approved scheduling policy exists.
+
+
+## Production writer audit and pure scanner checkpoint
+
+**Source audit: COMPLETE against current `main` at `ffde5218a1c0790a1f9954b0fe625c75c4f27445`.** This is a source-level audit, not a concurrency test.
+
+- Every production write/delete affecting filesystem reachability uses `FileSystem.save()` or `FileSystem.delete()`. `save()` reaches `H2KContentRepository.commitPreparedBatchUnqueued()`, whose single readwrite transaction spans `filesystems`, `contents`, `contentIndex`, and `contentPacks`. `delete()` writes only `filesystems`. No other production writer to those four stores was found.
+- `ArrayStorage.save()`, `saveMany()`, and `delete()` write only `arrays`. They check `H2K_PERSISTENCE_DISABLED` both before opening a transaction and again in its callback. Array records are not current content roots.
+- The production filesystem-save call sites include terminal/file operations, SSH and authentication/session logs (including chained SSH hops), brute-force logs, log grooming, email read-state, compatibility setup, and world initialization/generation. They all call `FileSystem.save()`; no separate content-store write path was found.
+- `DELETEALL` closes `H2K_PERSISTENCE_DISABLED` and `H2K_BRUTE_SAVE_DISABLED`, drains per-node filesystem persistence and the brute-force checkpoint promise, then requests database deletion.
+- **Reset gap confirmed:** `js/draw.js` has four direct `indexedDB.deleteDatabase("VirtualFileSystemDB")` callsites (one world-destruction path and three player-death paths). They do not close admission, drain filesystem/GC work, or wait for deletion before reloading. All four must be routed through a shared reset barrier before GC can ship. Preserve their existing game-over outcomes and messages.
+- IndexedDB conflict serialization remains the GC/save/delete correctness boundary. It does not solve cross-tab reset admission or prevent a later tab from reopening/recreating the database. Keep GC manual and unavailable to normal players until that separate limitation is addressed and tested.
+
+**Pure scanner: IMPLEMENTED — UNVERIFIED.** `js/computer/contentGcScanner.js` adds `H2KContentReferenceScanner.scanFilesystemSnapshots()`. It has no IndexedDB access and does not mutate snapshots. It validates inline legacy trees, v1 implicit legacy locators, v2 explicit legacy/pack locators, duplicate references, content-ID/locator/encoding consistency, and pack-entry uniqueness. It returns only reference metadata and live-ID/pack sets; it does not inspect payload records, index records, or delete anything. A focused Playwright suite covers valid and malformed shapes. No GC transaction or reset-coordinator runtime behavior is implemented.
