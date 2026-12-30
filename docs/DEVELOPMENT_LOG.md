@@ -550,3 +550,6 @@ The previous reload-resume test was invalid as a regression test: it created a s
 The replacement E2E path executes `BRUTE SCAN` through the terminal's real Enter-key/command-handler path, verifies that multiple queued targets become live windows, allows the normal frame loop to cross the production one-second autosave cadence, reads the stored checkpoint without forcing a save, reloads, and compares every restored window's password index, loop count, and cracked state. It also verifies that restored jobs continue running. The test now fails if progress remains at the initial checkpoint or if any scan target is missing.
 
 Implementation and browser verification are pending; do not describe the corrected regression as passing until Actions completes.
+
+
+The runtime correction also makes the dedicated `bruteJobs` checkpoint the sole current persistence source: `saveAllArrays()` now omits `player.bruteWindow` from the `gUsers` snapshot, and reload uses the dedicated record (with a one-time legacy migration for older saves). This removes the silent fallback to a stale whole-world copy. The new E2E assertion verifies that `gUsers` no longer contains a duplicate brute-job snapshot. Verification remains pending.
