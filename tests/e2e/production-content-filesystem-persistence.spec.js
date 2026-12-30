@@ -140,6 +140,68 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
     expect(result.localContents).toBe(true);
 });
 
+test("batch save preserves legacy reuse and resolves true hash collisions across nodes", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_collisions__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.preparePayload;
+        const legacyPrepared = await originalPrepare.call(H2KContentRepository, "legacy-payload", "utf8");
+        const legacyId = "sha256:legacy-reuse";
+        const collisionId = "sha256:forced-batch-collision";
+        await H2KIndexedDB.withTransactionStores(
+            ["contents"], "readwrite",
+            (stores, transaction, setResult, fail) => {
+                const request = stores.contents.put(
+                    Object.assign({}, legacyPrepared.record, { contentId: legacyId }),
+                    legacyId
+                );
+                request.onsuccess = () => setResult(true);
+                request.onerror = () => fail(request.error);
+            },
+            () => FileSystem.openDatabase()
+        );
+        H2KContentRepository.preparePayload = async (payload, encoding, digest) => {
+            const prepared = await originalPrepare.call(H2KContentRepository, payload, encoding, digest);
+            if (payload === "legacy-payload") prepared.contentId = legacyId;
+            if (payload === "collision-a" || payload === "collision-b") prepared.contentId = collisionId;
+            return prepared;
+        };
+        try {
+            const filesystems = [
+                ["legacy-batch-node", "legacy-payload"],
+                ["collision-batch-a", "collision-a"],
+                ["collision-batch-b", "collision-b"],
+                ["collision-batch-c", "collision-b"]
+            ].map(([nodeID, content]) => {
+                const fs = new FileSystem(nodeID);
+                fs.root.files["value.txt"] = {
+                    type: "file", name: "value.txt", owner: 0, extension: "txt",
+                    size: content.length, attributes: {}, permissions: {}, content
+                };
+                return fs;
+            });
+            await FileSystem.saveMany(filesystems);
+            const loaded = await FileSystem.loadMany(filesystems.map(fs => fs.nodeID));
+            return {
+                contents: loaded.map(fs => fs.root.files["value.txt"].content),
+                contentIds: loaded.map(fs => fs.root.files["value.txt"].contentId),
+                locatorKinds: loaded.map(fs => fs.root.files["value.txt"].contentLocator.kind)
+            };
+        } finally {
+            H2KContentRepository.preparePayload = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.contents).toEqual(["legacy-payload", "collision-a", "collision-b", "collision-b"]);
+    expect(result.contentIds[0]).toBe("sha256:legacy-reuse");
+    expect(result.locatorKinds[0]).toBe("legacy");
+    expect(result.contentIds[1]).toBe("sha256:forced-batch-collision");
+    expect(result.contentIds[2]).toBe("sha256:forced-batch-collision~1");
+    expect(result.contentIds[3]).toBe(result.contentIds[2]);
+    expect(result.locatorKinds.slice(1)).toEqual(["pack", "pack", "pack"]);
+});
+
 test("production batch save aborts all filesystem and content writes when one snapshot fails", async ({ page }) => {
     const dbName = "__h2k_production_content_batch_atomicity__";
     await installTemporaryFilesystemDatabase(page, dbName);
