@@ -124,7 +124,7 @@ class aniRect {
         }
         
         // add the input prompt
-        if (prompt) {
+        if (prompt && typeof this.promptChar === "string") {
             this.displayLines.push(this.promptChar);
         }
         if (this.type == "none") {

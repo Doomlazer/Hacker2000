@@ -827,6 +827,9 @@ function doKeyDown(e) {
                 s[0].authKeyHandler(e);
             } else {
                 s[0].keyHandler(e);
+                if (s[0].type === "none" && e.key !== "Enter") {
+                    scheduleTerminalStateSave(s[0]);
+                }
             }
             return;
         }
