@@ -216,7 +216,7 @@ test("loadMany hydrates referenced and legacy filesystems in requested sparse or
             (stores, transaction, setResult, fail) => {
                 const snapshots = {};
                 const contentRecords = {};
-                let pending = 4;
+                let pending = 3;
                 const finish = () => { if (--pending === 0) setResult({ snapshots, contentRecords }); };
                 for (const nodeID of [2, 8]) {
                     const request = stores.filesystems.get(nodeID);

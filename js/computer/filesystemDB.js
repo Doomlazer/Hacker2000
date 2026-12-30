@@ -482,7 +482,7 @@ class H2KContentRepository {
         const contentIds = new Set(files.map(file => file.contentId));
         if (contentIds.size === 0) return hydratedSnapshots;
 
-        const profileEnabled = typeof H2K_TEST_MODE !== "undefined" && H2K_TEST_MODE;
+        const profileEnabled = typeof H2K_CONTENT_PROFILE_ENABLED !== "undefined" && H2K_CONTENT_PROFILE_ENABLED;
         const profileStarted = profileEnabled ? performance.now() : 0;
         return H2KIndexedDB.withTransactionStores(
             ["contents"], "readonly",
