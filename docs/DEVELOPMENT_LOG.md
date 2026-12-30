@@ -533,3 +533,11 @@ This is roughly 66–80% lower persistence than the post-PR #58 59–72s range, 
 - Root cause: `spawnBruteWin()` issued a separate fire-and-forget forced IndexedDB checkpoint for every result in a `brute scan`. The command handler did not await those writes. A reload could therefore interrupt the queued writes after only an early snapshot had committed, leaving only a subset of the newly opened windows to restore.
 - Correction: window creation now only updates in-memory state. The `brute` command dispatcher waits for one forced checkpoint after the entire command has created its windows. `commandHandler()` already awaits its command work, so the checkpoint completes before the command handler returns. Per-frame progress checkpoints and deletion checkpoints remain unchanged.
 - No test, benchmark, workflow, or CI action was run, per the explicit instruction. The fix is source-reviewed but awaits user-authorized validation.
+
+
+## Brute-window lifecycle and reset recovery — source correction
+
+- `BRUTE QUIT` now removes brute windows immediately from both the player job list and live window stack, so its awaited checkpoint records an empty job list rather than pending animation flags.
+- Reload restoration discards already-closed brute windows and cleans legacy non-string display lines. Brute windows no longer append the terminal prompt field, which could render as an undefined/null line.
+- `DELETEALL` waits for any brute checkpoint to settle but does not let a failed progress checkpoint veto the destructive reset. The single-flight reset promise is released after blocked/error outcomes or rejection so a later attempt can retry.
+- Added focused regression cases for immediate quit cleanup, failed-checkpoint reset, and retry after a rejected delete request. Not run; no tests or CI were started.
