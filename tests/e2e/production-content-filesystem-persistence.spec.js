@@ -149,9 +149,24 @@ test("fresh-world add-first resolution retains full-payload collision handling",
             await FileSystem.saveMany([make("fast-collision-a", "collision-first")]);
             await FileSystem.saveMany([make("fast-collision-b", "collision-second")]);
             const loaded = await FileSystem.loadMany(["fast-collision-a", "fast-collision-b"]);
-            return loaded.map(fs => ({
+            const snapshots = await H2KIndexedDB.withTransactionStores(
+                ["filesystems"], "readonly",
+                (stores, transaction, setResult, fail) => {
+                    const first = stores.filesystems.get("fast-collision-a");
+                    const second = stores.filesystems.get("fast-collision-b");
+                    first.onerror = () => fail(first.error);
+                    second.onerror = () => fail(second.error);
+                    let pending = 2;
+                    const values = [];
+                    const finish = () => { if (--pending === 0) setResult(values); };
+                    first.onsuccess = () => { values[0] = first.result; finish(); };
+                    second.onsuccess = () => { values[1] = second.result; finish(); };
+                },
+                () => FileSystem.openDatabase()
+            );
+            return loaded.map((fs, index) => ({
                 content: fs.root.files["value.txt"].content,
-                contentId: fs.root.files["value.txt"].contentId
+                contentId: snapshots[index].root.files["value.txt"].contentId
             }));
         } finally {
             H2KContentRepository.preparePayload = originalPrepare;
