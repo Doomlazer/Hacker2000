@@ -172,6 +172,10 @@ async function commandHandler(win, mal = false) {
                     break;
                 case 'brute':
                     brutecCommand(win, command);
+                    // A SCAN can create many windows synchronously. Commit one
+                    // complete snapshot and await it before the command finishes,
+                    // rather than fire-and-forget one IndexedDB write per window.
+                    await persistBruteJobs(true);
                     break;
                 case 'dnslookup':
                     lookupDNSCommand(win, command);
