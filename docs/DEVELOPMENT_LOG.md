@@ -406,3 +406,13 @@ Replaced the full-game temporary-DB test setup with a persistence-only fixture a
 Full browser regression run #535 passed 18/18 on PR head `1e32d19ca5473cc280e8dbb9e2351f0cef1a210e`: https://github.com/Doomlazer/Hacker2000/actions/runs/52652188481. The 10,000-filesystem restore benchmark measured 1,714 ms on first reload and 1,679 ms on second reload, below the unchanged 3,000-ms limit. Earlier run #534 also measured 2,050/1,938 ms, but #535 is the final corrected-head evidence. No runtime changes after the tested head are intended.
 
 Deferred: bulk migration, recovery metadata, garbage collection, quota stress, cross-tab logical ordering, and multi-node transaction semantics. PR #58 remains unmerged at this log entry; merge only the exact verified head after GitHub mergeability checks.
+
+## 2026-12-30 — packed content persistence hardening
+
+Started maintenance branch `maintenance/packed-content-hardening` from main `884cedd7a83af9e111004b51d03a1c7ec10e3474`, following the post-PR #58 lifecycle audit.
+
+Implemented bounded pack construction: at most 128 entries and at most 1 MiB of aggregate payload bytes per newly created pack. If the next entry would exceed either limit, the active pack is finalized and a new pack is created. A single payload exceeding 1 MiB is allowed in a pack by itself, preserving existing save semantics. The transaction writes all new packs, index mappings, and the filesystem snapshot atomically; snapshot locators retain direct pack ID / entry index references.
+
+Added strict validation of write-time content-index records before following locators, including content ID, encoding, byte length, locator kind, and locator-specific identity/index constraints. After reading the referenced payload, encoding and byte length are compared with the index metadata. Malformed index records fail closed and preserve the previous filesystem snapshot.
+
+Added E2E cases for entry-count and byte-size pack splitting, hydration across multiple packs, malformed index metadata, and prior-snapshot readability after rejected saves. Verification pending; no runtime claim is considered automated-verified until browser Actions complete.
