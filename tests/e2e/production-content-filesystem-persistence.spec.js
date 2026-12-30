@@ -37,9 +37,20 @@ async function cleanupTemporaryFilesystemDatabase(page, dbName) {
         window.__h2kTemporaryDatabaseConnections?.clear();
         await new Promise((resolve, reject) => {
             const request = indexedDB.deleteDatabase(name);
-            request.onsuccess = resolve;
-            request.onerror = () => reject(request.error);
-            request.onblocked = () => reject(new Error("Temporary filesystem database deletion was blocked."));
+            const timeout = setTimeout(() => reject(new Error(
+                "Timed out deleting temporary filesystem database; a connection remained open."
+            )), 10000);
+            request.onsuccess = () => {
+                clearTimeout(timeout);
+                resolve();
+            };
+            request.onerror = () => {
+                clearTimeout(timeout);
+                reject(request.error);
+            };
+            // A blocked notification is advisory: close() may still be waiting
+            // for an already-running transaction. Keep waiting for success.
+            request.onblocked = () => {};
         });
     }, dbName);
 }
