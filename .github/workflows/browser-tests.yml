@@ -17,7 +17,7 @@ on:
   # Same-repository branch updates are also covered by the push trigger.
   # PR path filtering evaluates the complete PR diff when it is opened/reopened.
   pull_request:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, edited]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
