@@ -569,3 +569,6 @@ The developer-invoked `H2KContentGarbageCollector.collect()` is implemented on d
 The collector acquires the same-tab maintenance barrier before opening IndexedDB and uses one readwrite transaction across `filesystems`, `contents`, `contentIndex`, and `contentPacks`. Filesystem snapshots are the only roots; `contentIndex` is not a root. Partially live packs are retained whole. There is no automatic invocation, player control, migration, schema change, or compaction.
 
 **Not verified:** dedicated deterministic two-connection save/GC and delete/GC race orderings, and large-world GC transaction-duration/peak-memory/UI-responsiveness measurements. IndexedDB transaction serialization is the correctness design, but no test evidence for those race orderings is claimed. The 10,000-filesystem restore measurements (2,343 ms and 3,873 ms) are not GC benchmarks. Keep the feature developer-invoked only until the remaining validation scope is reviewed. PR #62 remains draft and unmerged.
+
+
+**Merge status update (2026-12-30):** PR #62 was squash-merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a` after the 35/35 full browser regression passed. Dedicated two-connection race ordering and large-world GC performance remain unverified; no automatic invocation is enabled.
