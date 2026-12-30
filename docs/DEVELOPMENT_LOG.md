@@ -386,3 +386,12 @@ PR #56 merged as `cfc0e438c1fbb67e4680956be3d261a6741017cd`. Browser regression 
 - Added E2E coverage for production save/load, legacy compatibility, per-entry copy-on-write isolation, mixed-format sparse loadMany(), same-node ordering across delayed preparation, and reset during preparation.
 - Failure semantics remain fail-closed: preparation or transaction errors reject; the previous filesystem snapshot is not replaced by an inline fallback. Deletes do not eagerly remove shared content.
 - Deferred: bulk migration/recovery metadata, GC, quota-exhaustion testing, cross-tab logical ordering, and multi-node operation atomicity. Full Playwright regression and merge evidence pending.
+
+
+## 2026-12-29/30 — PR #58 regression audit and packed-storage redesign proposal
+
+PR #58 remains open and unmerged. Run #525 failed 16/18: first restore of 10,000 filesystems took 7,446 ms (target remains <3,000 ms), and the mixed-format `loadMany()` test failed. The current branch at head `56702a1` issues one IndexedDB `get()` per distinct content ID. The previous bulk `getAll()`/`getAllKeys()` variant was about 4.72 seconds and also missed target. The corpus has approximately 209,500 file entries, 207,400 distinct content records, and 15.5 MB payload data; per-computer random gibberish means these payloads are mostly genuinely unique. Do not change generated command/file contents to manufacture deduplication.
+
+Audit found a second issue: the temporary-database test helper starts the full game, replaces `FileSystem.openDatabase`, and does not first close/drain work already admitted by startup. Queued operations resolve the static opener when they commit, so earlier game saves can be redirected into the temporary database. Cleanup restores the real opener before draining, creating the inverse redirection risk. Replace this with a dedicated persistence-only page and isolated database lifecycle.
+
+The claimed hydration profile in run #525 was not actually emitted: commit `56702a1` removed the profile instrumentation while setting the test flag. Correct the record; stage timings remain unknown. A detailed proposed packed immutable content design and verification gates are in `docs/PACKED_CONTENT_STORAGE_DESIGN.md`. No tests were rerun for this checkpoint; no implementation or merge claim is made.
