@@ -178,3 +178,40 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 ## IndexedDB version 3 — contents-store capability
 
 **Status: AUTOMATED-VERIFIED — PR #57 merged.** Schema v3 and the empty `contents` store are verified by the full Playwright browser regression in [Actions run #513](https://github.com/Doomlazer/Hacker2000/actions/runs/52640577437), on tested PR head `73ccb163fe5d53a264aa628a7a8ab672fbd7ba67`; squash merge commit `686b1701a9f6a761d8975a09e8065391f0a5ebf3`. The database schema version is now 3. The upgrade creates an empty `contents` object store if absent and leaves existing `filesystems` and `arrays` stores and records untouched. Version-2 inline filesystem snapshots remain valid and continue to load through the existing legacy path. This is only the storage capability prerequisite: it does not migrate existing snapshots, write content records, change FileSystem save/load, or alter DELETEALL. Production content persistence must not be enabled until the content-aware load/save integration is implemented and tested together.
+
+
+## Current active work — production content-aware filesystem persistence (PR #58)
+
+- Branch: feature/production-content-filesystem-persistence, based on main 76d3e6fb745b2912561a93ece7f782a7ab882704.
+- **IMPLEMENTED — AWAITING FULL BROWSER REGRESSION.** Production FileSystem.save() now snapshots synchronously and enters the existing per-node persistence queue before asynchronous preparation. It commits immutable content records and the referencing filesystem snapshot in one multi-store transaction.
+- FileSystem.load() and loadMany() hydrate content-reference snapshots. Legacy inline snapshots remain readable; a legacy filesystem converts lazily on its next successful save. No bulk migration is performed.
+- DELETEALL closes persistence admission, drains the filesystem per-node queues, awaits the brute-force checkpoint, then requests database deletion.
+- Added tests/e2e/production-content-filesystem-persistence.spec.js: save/load format, legacy reads, cross-computer and same-computer copy-on-write isolation, sparse mixed-format loadMany(), async same-node save ordering, and DELETEALL drain during preparation.
+- Important boundaries: no GC, bulk migration, migration metadata/recovery flow, quota-exhaustion test, cross-tab logical ordering, or multi-node transaction semantics. The isolated H2KContentSaveCoordinator remains unused by production; the existing FileSystem._enqueueNodePersistence is the production ordering authority.
+- Next: run the full headed-Edge Playwright regression on PR #58. Fix failures before merge; on success merge, then update this handoff and the architecture/roadmap/development log with exact run and merge evidence.
+
+
+## PR #58 — paused; do not test/merge the current layout
+
+- Current PR #58 is open/unmerged. Run #525 failed 16/18; 10,000-filesystem restore was 7,446 ms against the unchanged <3,000-ms requirement. The current branch performs one IndexedDB get per distinct content ID. Earlier bulk-read variant was ~4.72 s and also failed the target.
+- Corpus observation: ~209,500 file entries, ~207,400 distinct content records, ~15.5 MB payload. Generated per-computer gibberish is intentionally distinct; do not canonicalize command files or dedupe by filename/role.
+- **Important correction:** the supposed hydration profiling was removed in commit `56702a1` while the test flag was enabled. Run #525 contains no valid stage-level hydration profile.
+- Mixed `loadMany()` failure is not yet root-caused. The temporary test DB helper patches `FileSystem.openDatabase` after full-game startup without draining already-admitted persistence work, and cleanup restores the real opener before draining. This can route queued writes to the wrong database. Replace the helper with a persistence-only page, not another timing workaround.
+- Proposed durable solution: `docs/PACKED_CONTENT_STORAGE_DESIGN.md`. Immutable per-save content packs plus a write-time contentId index; snapshots store direct pack locators; restore fetches packs, never the index; schema v4 adds stores without destructive migration; legacy inline and v1 records remain readable. Preserve synchronous `file.content`, per-entry metadata, COW, atomic saves and DELETEALL drain.
+- Next: implement the proposed pack repository and schema in a controlled sequence, add persistence-only test fixture, then run focused tests and a representative 10,000-filesystem benchmark. Do not run full regression or merge until focused correctness passes and restore is <3 seconds. No threshold relaxation.
+
+
+
+## PR #58 — packed immutable content persistence verified
+
+- Branch: `feature/production-content-filesystem-persistence`.
+- Verified head: `1e32d19ca5473cc280e8dbb9e2351f0cef1a210e`.
+- **AUTOMATED-VERIFIED:** full browser regression #535 passed 18/18: https://github.com/Doomlazer/Hacker2000/actions/runs/52652188481.
+- Schema v4 additively adds `contentPacks` and `contentIndex`; v2 filesystem snapshots store direct pack locators. The index is write-time only and is not loaded on restore.
+- Inline legacy and v1 content-reference snapshots remain readable. Successful saves lazily convert only the filesystem being saved.
+- Immutable packs preserve copy-on-write and independent per-entry metadata. No generated command content was canonicalized.
+- Persistence E2E tests now use `tests/fixtures/persistence.html`, without game startup or periodic persistence.
+- Restore benchmark for 10,000 filesystems: 1,714 ms first reload; 1,679 ms second reload (<3,000-ms requirement).
+- All 18 tests passed, including schema v4 preservation, adapter, production save/load, COW, sparse mixed-format loadMany, per-node order, DELETEALL drain, and world restore.
+- Deferred: GC, bulk migration/recovery, quota stress, cross-tab logical ordering, multi-node atomicity.
+- Next: confirm PR mergeability and merge the exact verified head. After merge, record merge SHA and update main-branch handoff/status. Do not add runtime changes without rerunning the full regression.

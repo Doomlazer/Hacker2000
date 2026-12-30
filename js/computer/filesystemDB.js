@@ -1,12 +1,12 @@
 var H2K_PERSISTENCE_DISABLED = false;
 
 /**
- * Shared IndexedDB boundary for the game's existing persistence stores.
- * Database name, version, object stores and stored value formats are unchanged.
+ * Shared IndexedDB boundary for the game's persistence stores.
+ * Schema v4 retains legacy filesystem/content records and adds immutable content packs plus a write-time index.
  */
 class H2KIndexedDB {
     static DB_NAME = "VirtualFileSystemDB";
-    static DB_VERSION = 3;
+    static DB_VERSION = 4;
 
     static openDatabase() {
         return new Promise((resolve, reject) => {
@@ -16,6 +16,8 @@ class H2KIndexedDB {
                 if (!db.objectStoreNames.contains("filesystems")) db.createObjectStore("filesystems");
                 if (!db.objectStoreNames.contains("arrays")) db.createObjectStore("arrays");
                 if (!db.objectStoreNames.contains("contents")) db.createObjectStore("contents");
+                if (!db.objectStoreNames.contains("contentPacks")) db.createObjectStore("contentPacks");
+                if (!db.objectStoreNames.contains("contentIndex")) db.createObjectStore("contentIndex");
             };
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
@@ -154,10 +156,9 @@ class H2KIndexedDB {
 /**
  * Isolated immutable-content repository primitives.
  *
- * These helpers deliberately do not create an object store, change the
- * database version, or participate in FileSystem save/load yet. Callers must
- * prepare payloads before opening a transaction, then call putPrepared()
- * from an active contents-store request callback chain.
+ * The repository supports both isolated test primitives and the production
+ * FileSystem save/load path. Payloads are prepared before opening a transaction;
+ * putPrepared() is called only from an active contents-store request callback chain.
  */
 class H2KContentRepository {
     static RECORD_VERSION = 1;
@@ -352,23 +353,19 @@ class H2KContentRepository {
         if (!root || typeof root !== "object" || root.type !== "folder") {
             throw new TypeError("A filesystem root folder is required.");
         }
-
         const detachedRoot = structuredClone(root);
         const preparedEntries = [];
         const fileEntries = [];
         const visited = new WeakSet();
-
-        const visit = folder => {
+        // Keep traversal deterministic and await all digest preparation before
+        // opening IndexedDB; recursion is walked synchronously below.
+        const collect = folder => {
             if (!folder || typeof folder !== "object" || folder.type !== "folder" ||
                 !folder.folders || typeof folder.folders !== "object" ||
-                !folder.files || typeof folder.files !== "object") {
-                throw new TypeError("Filesystem snapshot contains a malformed folder.");
-            }
-            if (visited.has(folder)) {
-                throw new Error("Filesystem snapshot contains a repeated or cyclic folder.");
+                !folder.files || typeof folder.files !== "object" || visited.has(folder)) {
+                throw new TypeError("Filesystem snapshot contains a malformed or repeated folder.");
             }
             visited.add(folder);
-
             for (const name of Object.keys(folder.files)) {
                 const file = folder.files[name];
                 if (!file || typeof file !== "object" || file.type !== "file" ||
@@ -376,48 +373,43 @@ class H2KContentRepository {
                     throw new TypeError("Filesystem snapshot contains a malformed file: " + name);
                 }
                 const encoding = file.content instanceof Uint8Array ? "bytes" : "utf8";
-                const payload = file.content;
-                if (encoding === "utf8" && typeof payload !== "string") {
+                if (encoding === "utf8" && typeof file.content !== "string") {
                     throw new TypeError("Filesystem file content must be a string or Uint8Array: " + name);
                 }
-
                 const referenceKey = "file-" + preparedEntries.length;
-                fileEntries.push({ file, referenceKey, encoding });
-                preparedEntries.push({ referenceKey, payload, encoding });
+                fileEntries.push({ referenceKey, encoding });
+                preparedEntries.push({ referenceKey, payload: file.content, encoding });
             }
-
-            for (const name of Object.keys(folder.folders)) {
-                visit(folder.folders[name]);
-            }
+            for (const name of Object.keys(folder.folders)) collect(folder.folders[name]);
         };
-
-        visit(detachedRoot);
+        collect(detachedRoot);
         const resolvedEntries = await Promise.all(preparedEntries.map(async entry => ({
             referenceKey: entry.referenceKey,
             prepared: await H2KContentRepository.preparePayload(entry.payload, entry.encoding)
         })));
-
         return {
             preparedEntries: resolvedEntries,
-            buildSnapshot(contentIds) {
+            buildSnapshot(references) {
                 const persistedRoot = structuredClone(detachedRoot);
                 let fileIndex = 0;
                 const encode = folder => {
                     for (const name of Object.keys(folder.files)) {
                         const file = folder.files[name];
-                        const reference = fileEntries[fileIndex++];
-                        const contentId = contentIds[reference.referenceKey];
-                        if (typeof contentId !== "string" || contentId.length === 0) {
-                            throw new Error("Missing resolved content reference: " + reference.referenceKey);
+                        const metadata = fileEntries[fileIndex++];
+                        const reference = references[metadata.referenceKey];
+                        if (!reference || typeof reference.contentId !== "string" ||
+                            !reference.locator || reference.encoding !== metadata.encoding) {
+                            throw new Error("Missing resolved content locator: " + metadata.referenceKey);
                         }
                         delete file.content;
-                        file.contentId = contentId;
+                        file.contentId = reference.contentId;
                         file.contentEncoding = reference.encoding;
+                        file.contentLocator = structuredClone(reference.locator);
                     }
                     for (const name of Object.keys(folder.folders)) encode(folder.folders[name]);
                 };
                 encode(persistedRoot);
-                return { contentFormatVersion: 1, root: persistedRoot };
+                return { contentFormatVersion: 2, root: persistedRoot };
             }
         };
     }
@@ -427,92 +419,135 @@ class H2KContentRepository {
      * tree. Legacy inline-content snapshots are cloned and returned unchanged.
      * Every file receives its own payload object, even when references dedupe.
      */
+    static async hydrateFilesystemSnapshots(
+        snapshots,
+        openDatabase = () => H2KIndexedDB.openDatabase(),
+        cloneSnapshots = true
+    ) {
+        if (!Array.isArray(snapshots)) throw new TypeError("Filesystem snapshots must be provided as an array.");
+        const hydratedSnapshots = snapshots.map(snapshot => {
+            if (!snapshot || typeof snapshot !== "object") throw new TypeError("A filesystem snapshot object is required.");
+            if (snapshot.contentFormatVersion === undefined) return cloneSnapshots ? structuredClone(snapshot) : snapshot;
+            if (![1, 2].includes(snapshot.contentFormatVersion) || !snapshot.root ||
+                typeof snapshot.root !== "object" || snapshot.root.type !== "folder") {
+                throw new Error("Unsupported or malformed content filesystem snapshot.");
+            }
+            return cloneSnapshots ? structuredClone(snapshot) : snapshot;
+        });
+        const references = [];
+        const packIds = new Set();
+        const legacyIds = new Set();
+        for (const snapshot of hydratedSnapshots) {
+            if (snapshot.contentFormatVersion === undefined) continue;
+            const version = snapshot.contentFormatVersion;
+            const visited = new WeakSet();
+            const visit = folder => {
+                if (!folder || typeof folder !== "object" || folder.type !== "folder" ||
+                    !folder.folders || typeof folder.folders !== "object" ||
+                    !folder.files || typeof folder.files !== "object" || visited.has(folder)) {
+                    throw new Error("Content filesystem snapshot contains a malformed folder tree.");
+                }
+                visited.add(folder);
+                for (const name of Object.keys(folder.files)) {
+                    const file = folder.files[name];
+                    if (!file || typeof file !== "object" ||
+                        typeof file.contentId !== "string" || !file.contentId ||
+                        (file.contentEncoding !== "utf8" && file.contentEncoding !== "bytes") ||
+                        Object.prototype.hasOwnProperty.call(file, "content")) {
+                        throw new Error("Content filesystem snapshot contains a malformed file reference: " + name);
+                    }
+                    let locator;
+                    if (version === 1) {
+                        locator = { kind: "legacy", contentId: file.contentId };
+                        legacyIds.add(file.contentId);
+                    } else {
+                        locator = file.contentLocator;
+                        if (!locator || typeof locator !== "object") {
+                            throw new Error("Version-2 content reference is missing its storage locator.");
+                        }
+                        if (locator.kind === "legacy" && typeof locator.contentId === "string") {
+                            legacyIds.add(locator.contentId);
+                        } else if (locator.kind === "pack" && typeof locator.packId === "string" &&
+                                   Number.isSafeInteger(locator.entryIndex) && locator.entryIndex >= 0) {
+                            packIds.add(locator.packId);
+                        } else {
+                            throw new Error("Version-2 content locator is malformed.");
+                        }
+                    }
+                    references.push({ file, locator, contentId: file.contentId, encoding: file.contentEncoding });
+                }
+                for (const name of Object.keys(folder.folders)) visit(folder.folders[name]);
+            };
+            visit(snapshot.root);
+        }
+        if (references.length === 0) return hydratedSnapshots;
+        return H2KIndexedDB.withTransactionStores(
+            ["contents", "contentPacks"], "readonly",
+            (stores, transaction, setResult, fail) => {
+                const legacyRecords = new Map();
+                const packs = new Map();
+                let pending = legacyIds.size + packIds.size;
+                const finish = () => {
+                    if (pending !== 0) return;
+                    try {
+                        for (const ref of references) {
+                            let record;
+                            if (ref.locator.kind === "legacy") {
+                                record = legacyRecords.get(ref.locator.contentId);
+                            } else {
+                                const pack = packs.get(ref.locator.packId);
+                                const entry = pack?.entries?.[ref.locator.entryIndex];
+                                if (!pack || pack.packVersion !== 1 || !entry ||
+                                    entry.contentId !== ref.contentId) {
+                                    throw new Error("Content pack locator is missing or invalid: " + ref.contentId);
+                                }
+                                record = entry;
+                            }
+                            const validated = H2KContentRepository.validateRecord(record, ref.contentId);
+                            if (validated.encoding !== ref.encoding) {
+                                throw new Error("Content reference encoding mismatch: " + ref.contentId);
+                            }
+                            ref.file.content = validated.encoding === "bytes"
+                                ? new Uint8Array(validated.payload) : validated.payload;
+                            delete ref.file.contentId;
+                            delete ref.file.contentEncoding;
+                            delete ref.file.contentLocator;
+                        }
+                        setResult(hydratedSnapshots);
+                    } catch (error) { fail(error); }
+                };
+                for (const id of legacyIds) {
+                    const request = stores.contents.get(id);
+                    request.onerror = () => fail(request.error || new Error("Legacy content lookup failed: " + id));
+                    request.onsuccess = () => {
+                        if (request.result === undefined) { fail(new Error("Legacy content record not found: " + id)); return; }
+                        legacyRecords.set(id, request.result);
+                        pending--;
+                        finish();
+                    };
+                }
+                for (const id of packIds) {
+                    const request = stores.contentPacks.get(id);
+                    request.onerror = () => fail(request.error || new Error("Content pack lookup failed: " + id));
+                    request.onsuccess = () => {
+                        if (request.result === undefined) { fail(new Error("Content pack not found: " + id)); return; }
+                        packs.set(id, request.result);
+                        pending--;
+                        finish();
+                    };
+                }
+            },
+            openDatabase
+        );
+    }
+
     static async hydrateFilesystemSnapshot(
         snapshot,
         openDatabase = () => H2KIndexedDB.openDatabase()
     ) {
-        if (!snapshot || typeof snapshot !== "object") {
-            throw new TypeError("A filesystem snapshot object is required.");
-        }
-        if (snapshot.contentFormatVersion === undefined) {
-            return structuredClone(snapshot);
-        }
-        if (snapshot.contentFormatVersion !== 1 || !snapshot.root ||
-            typeof snapshot.root !== "object" || snapshot.root.type !== "folder") {
-            throw new Error("Unsupported or malformed content filesystem snapshot.");
-        }
-
-        const hydratedSnapshot = structuredClone(snapshot);
-        const files = [];
-        const visited = new WeakSet();
-        const visit = folder => {
-            if (!folder || typeof folder !== "object" || folder.type !== "folder" ||
-                !folder.folders || typeof folder.folders !== "object" ||
-                !folder.files || typeof folder.files !== "object" || visited.has(folder)) {
-                throw new Error("Content filesystem snapshot contains a malformed folder tree.");
-            }
-            visited.add(folder);
-            for (const name of Object.keys(folder.files)) {
-                const file = folder.files[name];
-                if (!file || typeof file !== "object" ||
-                    typeof file.contentId !== "string" || file.contentId.length === 0 ||
-                    (file.contentEncoding !== "utf8" && file.contentEncoding !== "bytes") ||
-                    Object.prototype.hasOwnProperty.call(file, "content")) {
-                    throw new Error("Content filesystem snapshot contains a malformed file reference: " + name);
-                }
-                files.push(file);
-            }
-            for (const name of Object.keys(folder.folders)) visit(folder.folders[name]);
-        };
-        visit(hydratedSnapshot.root);
-
-        if (files.length === 0) return { root: hydratedSnapshot.root };
-
-        return H2KIndexedDB.withTransactionStores(
-            ["contents"], "readonly",
-            (stores, transaction, setResult, fail) => {
-                const records = new Map();
-                let index = 0;
-                const readNext = () => {
-                    if (index >= files.length) {
-                        try {
-                            for (const file of files) {
-                                const record = records.get(file.contentId);
-                                if (!record || record.encoding !== file.contentEncoding) {
-                                    throw new Error("Content reference encoding mismatch: " + file.contentId);
-                                }
-                                const hydrated = H2KContentRepository.hydrateEntry(file, record);
-                                delete hydrated.contentId;
-                                delete hydrated.contentEncoding;
-                                Object.assign(file, hydrated);
-                                delete file.contentId;
-                                delete file.contentEncoding;
-                            }
-                            setResult({ root: hydratedSnapshot.root });
-                        } catch (error) {
-                            fail(error);
-                        }
-                        return;
-                    }
-                    const file = files[index++];
-                    if (records.has(file.contentId)) {
-                        readNext();
-                        return;
-                    }
-                    H2KContentRepository.readPrepared(
-                        stores.contents,
-                        file.contentId,
-                        record => {
-                            records.set(file.contentId, record);
-                            readNext();
-                        },
-                        fail
-                    );
-                };
-                readNext();
-            },
-            openDatabase
-        );
+        return (await H2KContentRepository.hydrateFilesystemSnapshots(
+            [snapshot], openDatabase
+        ))[0];
     }
 
     /**
@@ -633,54 +668,108 @@ class H2KContentRepository {
         buildSnapshot,
         openDatabase = () => H2KIndexedDB.openDatabase()
     ) {
-        const validationError = H2KContentRepository._validateBatch(
-            nodeID, preparedEntries, buildSnapshot
-        );
+        const validationError = H2KContentRepository._validateBatch(nodeID, preparedEntries, buildSnapshot);
         if (validationError) return Promise.reject(validationError);
-
         return H2KIndexedDB.withTransactionStores(
-            ["filesystems", "contents"], "readwrite",
+            ["filesystems", "contents", "contentIndex", "contentPacks"], "readwrite",
             (stores, transaction, setResult, fail) => {
                 const resolved = Object.create(null);
+                const inBatch = new Map();
+                const newPackEntries = [];
+                const packId = "pack:" + (globalThis.crypto?.randomUUID
+                    ? globalThis.crypto.randomUUID()
+                    : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
                 let index = 0;
+                const readLocatorRecord = (locator, callback) => {
+                    if (locator.kind === "legacy") {
+                        const request = stores.contents.get(locator.contentId);
+                        request.onerror = () => fail(request.error || new Error("Legacy content lookup failed."));
+                        request.onsuccess = () => callback(request.result);
+                    } else if (locator.kind === "pack") {
+                        const request = stores.contentPacks.get(locator.packId);
+                        request.onerror = () => fail(request.error || new Error("Content pack lookup failed."));
+                        request.onsuccess = () => callback(request.result?.entries?.[locator.entryIndex]);
+                    } else fail(new Error("Unknown content index locator."));
+                };
+                const resolveEntry = (entry, candidate, collision) => {
+                    const prepared = entry.prepared;
+                    const batched = inBatch.get(candidate);
+                    if (batched) {
+                        if (H2KContentRepository._payloadsEqual(batched.record, prepared.record)) {
+                            resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator: batched.locator };
+                            insertNext();
+                        } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
+                        return;
+                    }
+                    const indexRequest = stores.contentIndex.get(candidate);
+                    indexRequest.onerror = () => fail(indexRequest.error || new Error("Content index lookup failed."));
+                    indexRequest.onsuccess = () => {
+                        const indexed = indexRequest.result;
+                        const compareExisting = locator => readLocatorRecord(locator, record => {
+                            try {
+                                if (!record) throw new Error("Indexed content locator points to a missing payload: " + candidate);
+                                const validated = H2KContentRepository.validateRecord(record, candidate);
+                                if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
+                                    resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator };
+                                    insertNext();
+                                } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
+                            } catch (error) { fail(error); }
+                        });
+                        if (indexed) { compareExisting(indexed.locator); return; }
+                        const legacyRequest = stores.contents.get(candidate);
+                        legacyRequest.onerror = () => fail(legacyRequest.error || new Error("Legacy content lookup failed."));
+                        legacyRequest.onsuccess = () => {
+                            const legacy = legacyRequest.result;
+                            if (legacy !== undefined) {
+                                if (H2KContentRepository._payloadsEqual(legacy, prepared.record)) {
+                                    const locator = { kind: "legacy", contentId: candidate };
+                                    const putIndex = stores.contentIndex.put({
+                                        contentId: candidate, locator, encoding: prepared.record.encoding,
+                                        byteLength: prepared.record.byteLength
+                                    }, candidate);
+                                    putIndex.onerror = () => fail(putIndex.error || new Error("Content index write failed."));
+                                    putIndex.onsuccess = () => {
+                                        resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator };
+                                        insertNext();
+                                    };
+                                } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
+                                return;
+                            }
+                            const locator = { kind: "pack", packId, entryIndex: newPackEntries.length };
+                            const record = Object.assign({}, prepared.record, { contentId: candidate });
+                            newPackEntries.push(record);
+                            inBatch.set(candidate, { record, locator });
+                            const putIndex = stores.contentIndex.put({
+                                contentId: candidate, locator, encoding: record.encoding, byteLength: record.byteLength
+                            }, candidate);
+                            putIndex.onerror = () => fail(putIndex.error || new Error("Content index write failed."));
+                            putIndex.onsuccess = () => {
+                                resolved[entry.referenceKey] = { contentId: candidate, encoding: record.encoding, locator };
+                                insertNext();
+                            };
+                        };
+                    };
+                };
                 const insertNext = () => {
                     if (index >= preparedEntries.length) {
-                        let snapshot;
-                        try {
-                            snapshot = buildSnapshot(Object.assign({}, resolved));
-                            if (snapshot === undefined) {
-                                throw new TypeError("The filesystem snapshot builder returned undefined.");
-                            }
-                        } catch (error) {
-                            fail(error);
-                            return;
-                        }
-                        let request;
-                        try {
-                            request = stores.filesystems.put(snapshot, nodeID);
-                        } catch (error) {
-                            fail(error);
-                            return;
-                        }
-                        request.onerror = () => fail(
-                            request.error || new Error("Filesystem snapshot write failed.")
-                        );
-                        request.onsuccess = () => setResult({
-                            nodeID,
-                            contentIds: Object.assign({}, resolved)
-                        });
+                        const writeFilesystem = () => {
+                            let snapshot;
+                            try { snapshot = buildSnapshot(Object.assign({}, resolved)); }
+                            catch (error) { fail(error); return; }
+                            const request = stores.filesystems.put(snapshot, nodeID);
+                            request.onerror = () => fail(request.error || new Error("Filesystem snapshot write failed."));
+                            request.onsuccess = () => setResult({ nodeID, references: Object.assign({}, resolved) });
+                        };
+                        if (newPackEntries.length === 0) { writeFilesystem(); return; }
+                        const request = stores.contentPacks.add({
+                            packVersion: 1, packId, entries: newPackEntries
+                        }, packId);
+                        request.onerror = () => fail(request.error || new Error("Content pack insertion failed."));
+                        request.onsuccess = writeFilesystem;
                         return;
                     }
                     const entry = preparedEntries[index++];
-                    H2KContentRepository.putPrepared(
-                        stores.contents,
-                        entry.prepared,
-                        contentId => {
-                            resolved[entry.referenceKey] = contentId;
-                            insertNext();
-                        },
-                        fail
-                    );
+                    resolveEntry(entry, entry.prepared.contentId, 0);
                 };
                 insertNext();
             },
@@ -955,7 +1044,12 @@ class FileSystem {
         });
 
         fs.existsOnDisk = !!data;
-        if (data) fs.root = data.root;
+        if (data) {
+            const hydrated = await H2KContentRepository.hydrateFilesystemSnapshot(
+                data, () => FileSystem.openDatabase(), false
+            );
+            fs.root = hydrated.root;
+        }
         fs.loaded = true;
         return fs;
     }
@@ -1002,11 +1096,30 @@ class FileSystem {
             savedRecords.keys.map((nodeID, index) => [nodeID, savedRecords.values[index]])
         );
 
-        return nodeIDs.map(nodeID => {
+        const selectedRecords = nodeIDs.map(nodeID => recordsByNode.get(nodeID) || null);
+        const presentIndexes = [];
+        const presentRecords = [];
+        selectedRecords.forEach((record, index) => {
+            if (record) {
+                presentIndexes.push(index);
+                presentRecords.push(record);
+            }
+        });
+        const hydrated = await H2KContentRepository.hydrateFilesystemSnapshots(
+            presentRecords,
+            () => FileSystem.openDatabase(),
+            false
+        );
+        const hydratedByRequestedIndex = new Map();
+        presentIndexes.forEach((requestedIndex, hydratedIndex) => {
+            hydratedByRequestedIndex.set(requestedIndex, hydrated[hydratedIndex]);
+        });
+
+        return nodeIDs.map((nodeID, index) => {
             const fs = new FileSystem(nodeID);
-            const data = recordsByNode.get(nodeID) || null;
+            const data = selectedRecords[index];
             fs.existsOnDisk = !!data;
-            if (data) fs.root = data.root;
+            if (data) fs.root = hydratedByRequestedIndex.get(index).root;
             fs.loaded = true;
             return fs;
         });
@@ -1024,24 +1137,35 @@ class FileSystem {
         // Snapshot immediately so later mutations cannot alter this queued save.
         const snapshot = structuredClone({ root: this.root });
 
-        // Queue by node ID so distinct FileSystem instances cannot overwrite
-        // one another out of invocation order within this JavaScript realm.
+        // Queue immediately after the synchronous snapshot so async content
+        // preparation cannot reorder saves from separate FileSystem instances.
         const nodeID = this.nodeID;
         const operation = FileSystem._enqueueNodePersistence(nodeID, async () => {
             if (H2K_PERSISTENCE_DISABLED) {
                 throw new Error("Persistence is disabled because DELETEALL is in progress.");
             }
-            await FileSystem.withTransaction("readwrite", (store, transaction, setResult, fail) => {
-                if (H2K_PERSISTENCE_DISABLED) {
-                    fail(new Error("Persistence is disabled because DELETEALL is in progress."));
-                    return;
-                }
-                store.put(snapshot, nodeID);
-            });
+            const plan = await H2KContentRepository.prepareFilesystemSnapshot(snapshot.root);
+            if (H2K_PERSISTENCE_DISABLED) {
+                throw new Error("Persistence is disabled because DELETEALL is in progress.");
+            }
+            await H2KContentRepository.commitPreparedBatchUnqueued(
+                nodeID,
+                plan.preparedEntries,
+                plan.buildSnapshot,
+                () => FileSystem.openDatabase()
+            );
         });
 
         this._savePromise = operation;
         return operation;
+    }
+
+    // Close the persistence gate before calling this method. Since save/delete
+    // admission checks that gate synchronously, this snapshot covers all work
+    // that could have been admitted before shutdown.
+    static async drainPersistence() {
+        const pending = Array.from(FileSystem._nodePersistenceQueues.values());
+        await Promise.allSettled(pending);
     }
 
     //=====================================================

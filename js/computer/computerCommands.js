@@ -55,8 +55,10 @@ async function commandHandler(win, mal = false) {
                     if (player && Array.isArray(player.bruteWindow)) {
                         player.bruteWindow = [];
                     }
-                    // Drain any checkpoint write that was already queued before
-                    // requesting deletion of the entire IndexedDB database.
+                    // Drain admitted filesystem/content saves before deleting the
+                    // database. The persistence gate was closed synchronously above,
+                    // so no new filesystem operation can enter after this snapshot.
+                    await FileSystem.drainPersistence();
                     await H2K_BRUTE_SAVE_PROMISE.catch(() => {});
                     const request = indexedDB.deleteDatabase("VirtualFileSystemDB");
                     request.onsuccess = () => {

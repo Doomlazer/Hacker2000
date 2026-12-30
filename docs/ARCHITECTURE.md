@@ -454,3 +454,37 @@ E2E coverage added for same-node order, mutation-after-invocation snapshot isola
 ## IndexedDB version 3 — contents-store capability
 
 **Status: AUTOMATED-VERIFIED — PR #57 merged.** Schema v3 and the empty `contents` store are verified by the full Playwright browser regression in [Actions run #513](https://github.com/Doomlazer/Hacker2000/actions/runs/52640577437), on tested PR head `73ccb163fe5d53a264aa628a7a8ab672fbd7ba67`; squash merge commit `686b1701a9f6a761d8975a09e8065391f0a5ebf3`. The database schema version is now 3. The upgrade creates an empty `contents` object store if absent and leaves existing `filesystems` and `arrays` stores and records untouched. Version-2 inline filesystem snapshots remain valid and continue to load through the existing legacy path. This is only the storage capability prerequisite: it does not migrate existing snapshots, write content records, change FileSystem save/load, or alter DELETEALL. Production content persistence must not be enabled until the content-aware load/save integration is implemented and tested together.
+
+
+## Production content-aware filesystem persistence — PR #58 checkpoint
+
+**Status: IMPLEMENTED — AWAITING FULL BROWSER REGRESSION.** This change wires the existing immutable-content primitives into production FileSystem persistence without a bulk migration.
+
+- FileSystem.save() still captures a detached root synchronously and immediately enters the existing shared per-node _nodePersistenceQueues lane. Async payload preparation happens inside that lane; the content records and version-1 filesystem reference snapshot are committed together in one filesystems + contents readwrite transaction.
+- FileSystem.load() hydrates both legacy inline snapshots and version-1 content-reference snapshots. FileSystem.loadMany() retains its single filesystem-record scan and hydrates all selected referenced snapshots using one readonly contents transaction with one lookup per distinct content ID, preserving requested sparse-node order.
+- Legacy saves are retained as-is until that computer's next successful save. That save atomically replaces only that node's inline snapshot with a content-reference snapshot. This is lazy per-filesystem conversion, not a bulk migration; a failed content commit leaves the previous snapshot readable.
+- FileSystem.delete() continues to remove only the node's filesystem record; it never eagerly deletes shared content. Unreferenced content reclamation remains deferred to a separately designed mark-and-sweep GC.
+- DELETEALL closes the existing persistence gate synchronously, drains the shared filesystem save/delete queues, awaits the brute-force checkpoint, then requests database deletion. Preparation is inside the queued operation, so a save still preparing when reset starts is drained and cannot begin its commit after the gate closes.
+- The isolated H2KContentSaveCoordinator remains a test primitive; production uses the existing FileSystem._enqueueNodePersistence queue as the sole per-node ordering authority.
+
+**New E2E coverage:** production reference-format save/load, legacy read compatibility, copy-on-write isolation across two computers and duplicate entries on one computer, mixed legacy/reference loadMany() ordering, same-node ordering across delayed preparation, and DELETEALL drain during preparation.
+
+**Boundaries:** this does not bulk-migrate all saved filesystems, add migration metadata, garbage-collect orphan content, guarantee cross-tab invocation ordering, or make multi-node SSH/logging workflows one atomic transaction. Quota exhaustion and production-scale content-repository memory/performance remain follow-up verification targets. The browser regression result and merge SHA will be recorded after CI.
+
+
+## Packed immutable content storage — proposed correction to PR #58
+
+**Status: PROPOSED — NOT IMPLEMENTED.** PR #58's one-record-per-payload layout is not acceptable at production scale. The 10,000-filesystem corpus contains about 209,500 file entries, 207,400 distinct payload records and 15.5 MB of payload data. Run #525 measured 7,446 ms restore; the under-3,000-ms limit remains unchanged. The latest branch uses one IndexedDB get per distinct content ID; the earlier bulk-read implementation was faster but still over target. The durable proposal is documented in `docs/PACKED_CONTENT_STORAGE_DESIGN.md`: immutable save-batch content packs, a write-time contentId-to-locator index not loaded during restore, version-2 file references carrying direct pack locators, schema v4 additive stores, and continued support for inline and v1 records. Preserve per-entry metadata and copy-on-write. No command canonicalization or payload changes. Do not merge or run another full regression until this design is implemented and focused verification demonstrates the restore target.
+
+**Audit correction:** commit `56702a1` set a test profiling flag but removed the hydration profiling code; run #525 did not produce stage timings. Do not cite it as profiled.
+
+
+## Packed immutable content storage — PR #58 verified
+
+**Status: AUTOMATED-VERIFIED on PR head `1e32d19ca5473cc280e8dbb9e2351f0cef1a210e`; full browser regression #535 passed (18/18): https://github.com/Doomlazer/Hacker2000/actions/runs/52652188481.** The previous one-record-per-payload layout was replaced with immutable save-batch packs and a write-time `contentIndex`. IndexedDB schema v4 adds `contentPacks` and `contentIndex` while retaining v3 `contents`. Version-2 filesystem snapshots store direct pack locators; restore does not load the index. Inline legacy and v1 content-reference snapshots remain readable.
+
+The persistence-only fixture at `tests/fixtures/persistence.html` prevents game startup/periodic saves from contaminating temporary database tests. Its teardown closes admission, drains queued work, closes tracked connections, and waits for database deletion.
+
+The 10,000-filesystem browser benchmark restored all 10,000 filesystems in **1,714 ms** on first reload and **1,679 ms** on second reload, both below the unchanged 3,000 ms acceptance limit. The run also passed schema-v4 preservation, packed save/load, legacy reads, copy-on-write, sparse mixed-format loadMany, same-node ordering, and DELETEALL drain tests.
+
+The earlier 207,294 distinct-payload count describes the pre-pack corpus; packs group newly unique payloads per save rather than relying on artificial payload deduplication. Generated command placeholders remain untouched. No eager content deletion/GC, bulk migration, cross-tab logical ordering guarantee, quota stress test, or multi-node transaction semantics were added. PR #58 is ready for merge subject to final GitHub mergeability checks.
