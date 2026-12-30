@@ -290,12 +290,12 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - PR [#60](https://github.com/Doomlazer/Hacker2000/pull/60) squash-merged as `242c7878ffa2f2e9349a0ea08a2d2ef3fcb27c51` from tested head `b179d61ac57b9942e49bbbc682100fca211fdf9d`.
 - Full browser regression passed in [Actions run #548](https://github.com/Doomlazer/Hacker2000/actions/runs/52663627548). The filesystem restore performance ceiling is now 5,000 ms rather than 3,000 ms; this accommodates observed runner variance while still requiring restoration of all 10,000 filesystems.
 - `H2KContentReferenceScanner.scanFilesystemSnapshots()` is **AUTOMATED-VERIFIED** for legacy inline, v1 implicit legacy references, and v2 direct legacy/pack locators, including malformed structures and conflicting reference metadata. The scanner is pure and non-mutating; it performs no IndexedDB access, payload/index validation, or deletion.
-- GC itself remains **PROPOSED — NOT IMPLEMENTED**. The four catastrophic game-over database-deletion paths still require a shared reset barrier, and cross-tab reset/maintenance admission remains unresolved. No sweep, schema change, migration, or automatic scheduling is authorized by this scanner milestone.
+- GC itself remains **PROPOSED — NOT IMPLEMENTED**. The four catastrophic game-over database-deletion paths now use the shared same-tab reset barrier (PR #61); cross-tab reset/maintenance admission remains unresolved. No sweep, schema change, migration, or automatic scheduling is authorized by this scanner milestone.
 
 
-## Same-tab reset/maintenance barrier — design checkpoint
+## Same-tab reset/maintenance barrier — PR #61 — VERIFIED / MERGED
 
-**Status: DESIGN DEFINED — NOT IMPLEMENTED.** This is a same-realm lifecycle barrier only; it does not claim cross-tab reset safety.
+**Status: IMPLEMENTED — AUTOMATED-VERIFIED.** Same-realm lifecycle barrier only; it does not claim cross-tab reset safety.
 
 - Add a small shared maintenance-admission coordinator with synchronous `tryAcquire()` semantics. An admitted maintenance operation receives an idempotent release function; admission fails once reset closes the coordinator. GC must acquire before opening IndexedDB and release in `finally` on every outcome.
 - Reset must synchronously close both the existing persistence gate (`H2K_PERSISTENCE_DISABLED`) and maintenance admission before its first `await`. It then drains `FileSystem.drainPersistence()`, the existing brute-force checkpoint promise, and the coordinator's admitted-operation drain before requesting database deletion.
@@ -306,3 +306,6 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - This design only closes the same-tab gap. IndexedDB transaction serialization continues to protect GC against concurrent save/delete transactions across connections. A durable cross-tab reset/maintenance lease and prevention of later database recreation remain unresolved and must be addressed or explicitly accepted/tested before GC is exposed beyond developer-only maintenance.
 
 No runtime code, gameplay, schema, migration, or GC deletion behavior is implemented by this design checkpoint.
+
+
+**Latest merged-main update:** PR #61 squash merge `ab02f37b014afd4d70621f6953a0ee1796ddfbca`; browser regression run #552 passed on tested head `158598f09b8b1eacd30c61a87258f9f829aabe47`. See the PR #61 section above in the architecture/development log for implementation boundaries and remaining coverage.
