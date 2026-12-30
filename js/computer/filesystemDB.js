@@ -750,8 +750,12 @@ class H2KContentRepository {
     // namespaced internally so identical per-filesystem keys remain distinct.
     static commitPreparedFilesystemBatchUnqueued(
         plans,
-        openDatabase = () => H2KIndexedDB.openDatabase()
+        openDatabase = () => H2KIndexedDB.openDatabase(),
+        { onTiming = null } = {}
     ) {
+        if (onTiming !== null && typeof onTiming !== "function") {
+            return Promise.reject(new TypeError("Batch transaction onTiming must be a function."));
+        }
         if (!Array.isArray(plans) || plans.length === 0) {
             return Promise.reject(new TypeError("A non-empty filesystem batch is required."));
         }
@@ -784,9 +788,42 @@ class H2KContentRepository {
             });
         }
 
+        const timingEnabled = typeof onTiming === "function";
+        const timing = timingEnabled ? {
+            filesystemCount: normalizedPlans.length,
+            preparedEntryCount: preparedEntries.length,
+            hashGroupCount: 0,
+            payloadGroupCount: 0,
+            contentIndexLookupCount: 0,
+            legacyLookupCount: 0,
+            locatorLookupCount: 0,
+            contentIndexWriteCount: 0,
+            packWriteCount: 0,
+            filesystemPutCount: 0,
+            groupingMs: 0,
+            payloadResolutionWallMs: 0,
+            packWriteWallMs: 0,
+            snapshotBuildMs: 0,
+            filesystemPutWallMs: 0,
+            databaseOpenMs: 0,
+            transactionWallMs: 0
+        } : null;
+        const transactionStartedAt = timingEnabled ? performance.now() : 0;
+        const timedOpenDatabase = timingEnabled
+            ? async () => {
+                const startedAt = performance.now();
+                try {
+                    return await openDatabase();
+                } finally {
+                    timing.databaseOpenMs += performance.now() - startedAt;
+                }
+            }
+            : openDatabase;
+
         return H2KIndexedDB.withTransactionStores(
             ["filesystems", "contents", "contentIndex", "contentPacks"], "readwrite",
             (stores, transaction, setResult, fail) => {
+                const transactionCallbackStartedAt = timingEnabled ? performance.now() : 0;
                 const resolved = Object.create(null);
                 const newPacks = [];
                 let activePackId = null;
@@ -812,10 +849,12 @@ class H2KContentRepository {
                 };
                 const readLocatorRecord = (locator, callback) => {
                     if (locator.kind === "legacy") {
+                        if (timingEnabled) timing.locatorLookupCount++;
                         const request = stores.contents.get(locator.contentId);
                         request.onerror = () => fail(request.error || new Error("Legacy content lookup failed."));
                         request.onsuccess = () => callback(request.result);
                     } else if (locator.kind === "pack") {
+                        if (timingEnabled) timing.locatorLookupCount++;
                         // New packs are staged in memory until all payload groups
                         // resolve. A collision lookup may point at an earlier entry
                         // from this same transaction, so consult staged entries first.
@@ -842,8 +881,12 @@ class H2KContentRepository {
 
                     const writeFilesystem = () => {
                         const results = [];
+                        const filesystemPutStartedAt = timingEnabled ? performance.now() : 0;
                         const writeAt = planIndex => {
                             if (planIndex >= normalizedPlans.length) {
+                                if (timingEnabled) {
+                                    timing.filesystemPutWallMs = performance.now() - filesystemPutStartedAt;
+                                }
                                 setResult(results);
                                 return;
                             }
@@ -854,7 +897,9 @@ class H2KContentRepository {
                             }
                             let snapshot;
                             try {
+                                const buildStartedAt = timingEnabled ? performance.now() : 0;
                                 snapshot = plan.buildSnapshot(localReferences);
+                                if (timingEnabled) timing.snapshotBuildMs += performance.now() - buildStartedAt;
                                 if (snapshot === undefined) {
                                     throw new TypeError("The filesystem snapshot builder returned undefined.");
                                 }
@@ -863,6 +908,7 @@ class H2KContentRepository {
                                 fail(error);
                                 return;
                             }
+                            if (timingEnabled) timing.filesystemPutCount++;
                             const request = stores.filesystems.put(snapshot, plan.nodeID);
                             request.onerror = () => {
                                 failed = true;
@@ -881,10 +927,14 @@ class H2KContentRepository {
 
                     const writePackAt = packIndex => {
                         if (packIndex >= newPacks.length) {
+                            if (timingEnabled) {
+                                timing.packWriteWallMs = performance.now() - packWriteStartedAt;
+                            }
                             writeFilesystem();
                             return;
                         }
                         const pack = newPacks[packIndex];
+                        if (timingEnabled) timing.packWriteCount++;
                         const request = stores.contentPacks.add(pack, pack.packId);
                         request.onerror = () => {
                             failed = true;
@@ -892,6 +942,7 @@ class H2KContentRepository {
                         };
                         request.onsuccess = () => writePackAt(packIndex + 1);
                     };
+                    const packWriteStartedAt = timingEnabled ? performance.now() : 0;
                     writePackAt(0);
                 };
 
@@ -903,6 +954,7 @@ class H2KContentRepository {
                     if (failed) return;
 
                     const prepared = group.prepared;
+                    if (timingEnabled) timing.contentIndexLookupCount++;
                     const indexRequest = stores.contentIndex.get(candidate);
                     indexRequest.onerror = () => {
                         failed = true;
@@ -913,6 +965,7 @@ class H2KContentRepository {
                         const indexed = indexRequest.result;
 
                         const reuseLegacyOrCreate = () => {
+                            if (timingEnabled) timing.legacyLookupCount++;
                             const legacyRequest = stores.contents.get(candidate);
                             legacyRequest.onerror = () => {
                                 failed = true;
@@ -924,6 +977,7 @@ class H2KContentRepository {
                                 if (legacy !== undefined) {
                                     if (H2KContentRepository._payloadsEqual(legacy, prepared.record)) {
                                         const locator = { kind: "legacy", contentId: candidate };
+                                        if (timingEnabled) timing.contentIndexWriteCount++;
                                         const putIndex = stores.contentIndex.put({
                                             contentId: candidate,
                                             locator,
@@ -960,6 +1014,7 @@ class H2KContentRepository {
                                 const record = Object.assign({}, prepared.record, { contentId: candidate });
                                 activePackEntries.push(record);
                                 activePackBytes += record.byteLength;
+                                if (timingEnabled) timing.contentIndexWriteCount++;
                                 const putIndex = stores.contentIndex.put({
                                     contentId: candidate,
                                     locator,
@@ -1023,6 +1078,7 @@ class H2KContentRepository {
                 // Group equal content IDs before issuing requests. This avoids
                 // duplicate concurrent writes for repeated payloads within one
                 // filesystem while retaining collision-slot handling.
+                const groupingStartedAt = timingEnabled ? performance.now() : 0;
                 const groupsByContentId = new Map();
                 for (const entry of preparedEntries) {
                     let entries = groupsByContentId.get(entry.prepared.contentId);
@@ -1055,8 +1111,16 @@ class H2KContentRepository {
                 // Count payload groups rather than hash groups because a
                 // collision group may contain multiple distinct payloads.
                 const totalPayloadGroups = payloadGroups.reduce((count, group) => count + group.groups.length, 0);
+                if (timingEnabled) {
+                    timing.hashGroupCount = payloadGroups.length;
+                    timing.payloadGroupCount = totalPayloadGroups;
+                    timing.groupingMs = performance.now() - groupingStartedAt;
+                }
                 const finishPayloadGroup = () => {
                     completedGroups++;
+                    if (timingEnabled && completedGroups === payloadGroupsTotal) {
+                        timing.payloadResolutionWallMs = performance.now() - payloadResolutionStartedAt;
+                    }
                     finish();
                 };
 
@@ -1076,11 +1140,25 @@ class H2KContentRepository {
                 // Replace the finish target with the exact number of distinct
                 // payload groups and launch each hash group concurrently.
                 payloadGroupsTotal = totalPayloadGroups;
+                const payloadResolutionStartedAt = timingEnabled ? performance.now() : 0;
+                if (timingEnabled) {
+                    timing.transactionCallbackSetupMs = payloadResolutionStartedAt - transactionCallbackStartedAt;
+                }
                 for (const hashGroup of payloadGroups) resolveHashGroup(hashGroup);
                 if (payloadGroupsTotal === 0) finish();
             },
-            openDatabase
-        );
+            timedOpenDatabase
+        ).then(result => {
+            if (timingEnabled) {
+                timing.transactionWallMs = performance.now() - transactionStartedAt;
+                try {
+                    onTiming(Object.assign({}, timing));
+                } catch (error) {
+                    console.warn("Filesystem batch transaction timing callback failed:", error);
+                }
+            }
+            return result;
+        });
     }
 
 }
@@ -1561,9 +1639,11 @@ class FileSystem {
                 throw new Error("Persistence is disabled because DELETEALL is in progress.");
             }
             const transactionStartedAt = performance.now();
+            let transactionStages = null;
             return H2KContentRepository.commitPreparedFilesystemBatchUnqueued(
                 plans,
-                () => FileSystem.openDatabase()
+                () => FileSystem.openDatabase(),
+                onTiming ? { onTiming: metrics => { transactionStages = metrics; } } : undefined
             ).then(results => {
                 if (onTiming) {
                     try {
@@ -1574,7 +1654,8 @@ class FileSystem {
                                 lastPreparationCompletedAt === null
                                 ? 0 : lastPreparationCompletedAt - firstPreparationStartedAt,
                             transactionMs: performance.now() - transactionStartedAt,
-                            totalMs: performance.now() - batchStartedAt
+                            totalMs: performance.now() - batchStartedAt,
+                            transaction: transactionStages
                         });
                     } catch (error) {
                         console.warn("Filesystem batch timing callback failed:", error);
