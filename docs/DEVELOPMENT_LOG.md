@@ -541,3 +541,18 @@ This is roughly 66–80% lower persistence than the post-PR #58 59–72s range, 
 - Reload restoration discards already-closed brute windows and cleans legacy non-string display lines. Brute windows no longer append the terminal prompt field, which could render as an undefined/null line.
 - `DELETEALL` waits for any brute checkpoint to settle but does not let a failed progress checkpoint veto the destructive reset. The single-flight reset promise is released after blocked/error outcomes or rejection so a later attempt can retry.
 - Added focused regression cases for immediate quit cleanup, failed-checkpoint reset, and retry after a rejected delete request. Not run; no tests or CI were started.
+
+
+## Brute-scan progress resume regression coverage — correction in progress
+
+The previous reload-resume test was invalid as a regression test: it created a synthetic paused window, manually set its password index, and forced `persistBruteJobs(true)` immediately before reload. It proved only serialization/rehydration of an explicitly saved object, not automatic progress persistence from a real multi-target `BRUTE SCAN`.
+
+The replacement E2E path executes `BRUTE SCAN` through the terminal's real Enter-key/command-handler path, verifies that multiple queued targets become live windows, allows the normal frame loop to cross the production one-second autosave cadence, reads the stored checkpoint without forcing a save, reloads, and compares every restored window's password index, loop count, and cracked state. It also verifies that restored jobs continue running. The test now fails if progress remains at the initial checkpoint or if any scan target is missing.
+
+Implementation and browser verification are pending; do not describe the corrected regression as passing until Actions completes.
+
+
+The runtime correction also makes the dedicated `bruteJobs` checkpoint the sole current persistence source: `saveAllArrays()` now omits `player.bruteWindow` from the `gUsers` snapshot, and reload uses the dedicated record (with a one-time legacy migration for older saves). This removes the silent fallback to a stale whole-world copy. The new E2E assertion verifies that `gUsers` no longer contains a duplicate brute-job snapshot. Verification remains pending.
+
+
+The first full-browser run exercised the real scan and reload path successfully: three targets were checkpointed and all three were restored. Its only failure was an overly strict equality assertion: a target advanced from password index 60 at the captured checkpoint to 112 by the time reload restoration completed. The test now compares monotonic search progress (loop count × password-list length + password index), accepts further progress or a completed crack, and still fails if any target resumes behind its captured checkpoint. This is an assertion correction, not a production behavior change.

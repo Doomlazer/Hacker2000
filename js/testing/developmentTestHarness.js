@@ -429,83 +429,98 @@ function installDevelopmentTestBridge() {
         },
         saveWorld: async () => await saveAllArrays(),
         verifyWorldInitializationFailurePropagation,
-        async createBruteResumeProbe() {
-            const node = nodes[3];
-            const account = node?.accounts?.[1];
-            if (!node || !account) throw new Error("QA brute-resume target is unavailable.");
-            if (player.bruteWindow.some(win => win.qaResumeProbe)) {
-                throw new Error("QA brute-resume probe already exists.");
+        prepareBruteScanResumeProbe() {
+            const targets = nodes.slice(1).filter(node => {
+                const root = node.accounts?.find(account => account.user === "root");
+                // Keep this short resume test focused on progress persistence,
+                // not successful authentication side effects.
+                return !node.nuked && root && !passwords.includes(root.pwd);
+            }).slice(0, 3);
+            if (targets.length < 2) {
+                throw new Error("QA brute-scan resume requires at least two valid root targets.");
             }
-
-            spawnBruteWin(cast[0], ["brute", account.user + "@" + node.ip_address],
-                node.ip_address, account.user, node);
-            const win = player.bruteWindow[player.bruteWindow.length - 1];
-            if (!win) throw new Error("Could not create the QA brute-resume job.");
-
-            win.qaResumeProbe = true;
-            win.qaResumePaused = true;
-            win.tryAuthPwd = Math.min(137, passwords.length - 1);
-            win.loops = 4;
-            win.cracked = false;
-            await persistBruteJobs(true);
-            return {
-                nodeId: node.id,
-                ip: win.ip,
-                username: win.user,
-                accountIndex: win.authAccountIndex,
-                tryAuthPwd: win.tryAuthPwd,
-                loops: win.loops
-            };
+            if (player.bruteWindow.length !== 0) {
+                throw new Error("QA brute-scan resume requires an empty active-job list.");
+            }
+            const targetIps = targets.map(node => node.ip_address);
+            player.lastScanIP = [...targetIps];
+            return { targetIps };
         },
-        async checkpointBruteResumeProbe() {
-            await persistBruteJobs(true);
+        async checkpointBruteResumeProbe(expected) {
+            // Let the real frame loop cross the production one-second autosave
+            // cadence. Do not force a checkpoint here: that would hide a broken
+            // progress-persistence path.
+            await new Promise(resolve => setTimeout(resolve, 1300));
+            await H2K_BRUTE_SAVE_PROMISE;
             const savedJobs = await ArrayStorage.load("bruteJobs");
-            const savedProbe = Array.isArray(savedJobs)
-                ? savedJobs.find(entry => entry.qaResumeProbe)
-                : null;
-            if (!savedProbe) throw new Error("Could not read the saved QA brute-force checkpoint.");
-            return {
-                tryAuthPwd: savedProbe.tryAuthPwd,
-                loops: savedProbe.loops
-            };
+            if (!Array.isArray(savedJobs)) {
+                throw new Error("The production brute-progress autosave did not create a job snapshot.");
+            }
+            const savedUsers = await ArrayStorage.load("gUsers");
+            if (Object.hasOwn(savedUsers?.[0] || {}, "bruteWindow")) {
+                throw new Error("Whole-world gUsers snapshot still duplicates brute jobs instead of using the dedicated checkpoint.");
+            }
+            const jobs = expected.targetIps.map(ip => {
+                const job = savedJobs.find(entry => entry.ip === ip);
+                if (!job) throw new Error("Autosaved brute scan is missing target " + ip + ".");
+                if (!job.cracked && job.tryAuthPwd === 0 && job.loops === 0) {
+                    throw new Error("Brute scan did not autosave advancing password progress for " + ip + ".");
+                }
+                return {
+                    ip: job.ip,
+                    tryAuthPwd: job.tryAuthPwd,
+                    loops: job.loops,
+                    cracked: !!job.cracked
+                };
+            });
+            return { jobs, passwordCount: passwords.length };
         },
         verifyBruteResumeProbe(expected) {
-            const win = player.bruteWindow.find(entry => entry.qaResumeProbe);
-            if (!win) throw new Error("The saved QA brute-force job was not restored.");
-            const restoredAsAniRect = win instanceof aniRect &&
-                typeof win.setText === "function" &&
-                cast.includes(win);
-            if (!restoredAsAniRect) {
-                throw new Error("The QA brute-force window was not rehydrated into the live window list.");
+            if (!expected || !Array.isArray(expected.jobs) || expected.jobs.length < 2) {
+                throw new Error("Expected multi-target brute-scan checkpoints were not supplied.");
+            }
+            const restoredJobs = expected.jobs.map(saved => {
+                const win = player.bruteWindow.find(entry => entry.ip === saved.ip);
+                if (!win) throw new Error("Saved brute-scan target was not restored: " + saved.ip);
+                if (!(win instanceof aniRect) || typeof win.setText !== "function" || !cast.includes(win)) {
+                    throw new Error("Restored brute-scan window is not attached to the live window stack: " + saved.ip);
+                }
+                const restored = {
+                    ip: win.ip,
+                    tryAuthPwd: win.tryAuthPwd,
+                    loops: win.loops,
+                    cracked: !!win.cracked
+                };
+                const savedProgress = saved.loops * expected.passwordCount + saved.tryAuthPwd;
+                const restoredProgress = restored.loops * expected.passwordCount + restored.tryAuthPwd;
+                if ((saved.cracked && !restored.cracked) ||
+                    (!restored.cracked && restoredProgress < savedProgress)) {
+                    throw new Error("Brute scan resumed behind its saved checkpoint: " +
+                        JSON.stringify({ expected: saved, restored }));
+                }
+                return restored;
+            });
+            if (player.bruteWindow.length !== expected.jobs.length) {
+                throw new Error("Reload restored a different number of brute-scan windows: " +
+                    player.bruteWindow.length + " vs " + expected.jobs.length);
             }
 
-            const restoredProgress = {
-                tryAuthPwd: win.tryAuthPwd,
-                loops: win.loops
-            };
-            if (!expected ||
-                restoredProgress.tryAuthPwd !== expected.tryAuthPwd ||
-                restoredProgress.loops !== expected.loops) {
-                throw new Error("Brute-force search resumed at the wrong checkpoint: " +
-                    JSON.stringify({ expected, restored: restoredProgress }));
-            }
-
-            // Exercise a prototype method and one real simulation step only
-            // after proving that the saved password index and loop count match.
-            win.setText("QA brute-force window restored", false);
-            win.qaResumePaused = false;
-            const before = { tryAuthPwd: win.tryAuthPwd, loops: win.loops };
-            doBrute();
-            const progressed = win.tryAuthPwd !== before.tryAuthPwd || win.loops !== before.loops;
-            if (!progressed && !win.cracked) {
-                throw new Error("The restored brute-force job did not continue its password search.");
+            const resumable = player.bruteWindow.filter(win => !win.cracked);
+            const before = resumable.map(win => ({
+                ip: win.ip, tryAuthPwd: win.tryAuthPwd, loops: win.loops
+            }));
+            if (resumable.length) doBrute();
+            const progressed = resumable.length === 0 || resumable.every((win, index) =>
+                win.cracked || win.tryAuthPwd !== before[index].tryAuthPwd ||
+                win.loops !== before[index].loops
+            );
+            if (resumable.length && !progressed) {
+                throw new Error("Restored brute-scan jobs did not continue from their saved progress.");
             }
             return {
-                restoredAsAniRect,
-                attachedToCast: cast.includes(win),
-                restoredProgress,
-                before,
-                after: { tryAuthPwd: win.tryAuthPwd, loops: win.loops },
+                restoredCount: restoredJobs.length,
+                restoredJobs,
+                notRegressed: true,
                 progressed
             };
         },
