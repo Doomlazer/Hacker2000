@@ -1,12 +1,13 @@
 const { test, expect } = require("@playwright/test");
 
 async function installTemporaryFilesystemDatabase(page, dbName) {
-    await page.goto("/");
+    await page.goto("/tests/fixtures/persistence.html");
     await page.waitForFunction(() => typeof FileSystem !== "undefined" &&
         typeof H2KContentRepository !== "undefined");
     return page.evaluate(async name => {
         const originalOpenDatabase = FileSystem.openDatabase;
         const originalGate = H2K_PERSISTENCE_DISABLED;
+        window.__h2kOriginalPersistenceState = { originalOpenDatabase, originalGate };
         window.__h2kTemporaryDatabaseConnections = new Set();
         const openTestDatabase = () => new Promise((resolve, reject) => {
             const request = indexedDB.open(name, 1);
@@ -24,14 +25,14 @@ async function installTemporaryFilesystemDatabase(page, dbName) {
         });
         FileSystem.openDatabase = openTestDatabase;
         H2K_PERSISTENCE_DISABLED = false;
-        return { originalOpenDatabase: String(originalOpenDatabase), originalGate };
+        return { isolated: true };
     }, dbName);
 }
 
 async function cleanupTemporaryFilesystemDatabase(page, dbName) {
     await page.evaluate(async name => {
-        H2K_PERSISTENCE_DISABLED = false;
-        FileSystem.openDatabase = H2KIndexedDB.openDatabase;
+        // Close admission before draining so no late test save can race teardown.
+        H2K_PERSISTENCE_DISABLED = true;
         await FileSystem.drainPersistence();
         for (const db of window.__h2kTemporaryDatabaseConnections || []) db.close();
         window.__h2kTemporaryDatabaseConnections?.clear();
@@ -52,6 +53,12 @@ async function cleanupTemporaryFilesystemDatabase(page, dbName) {
             // for an already-running transaction. Keep waiting for success.
             request.onblocked = () => {};
         });
+        const original = window.__h2kOriginalPersistenceState;
+        if (original) {
+            FileSystem.openDatabase = original.originalOpenDatabase;
+            H2K_PERSISTENCE_DISABLED = original.originalGate;
+            delete window.__h2kOriginalPersistenceState;
+        }
     }, dbName);
 }
 
