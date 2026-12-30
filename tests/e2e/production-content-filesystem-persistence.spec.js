@@ -72,7 +72,7 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
             const fs = new FileSystem("batch-node-" + index);
             fs.root.files["shared.txt"] = {
                 type: "file", name: "shared.txt", owner: 0, extension: "txt",
-                size: 15, attributes: {}, permissions: {}, content: "shared-payload"
+                size: 14, attributes: {}, permissions: {}, content: "shared-payload"
             };
             fs.root.files["local.txt"] = {
                 type: "file", name: "local.txt", owner: 0, extension: "txt",
