@@ -589,3 +589,22 @@ The current PR #64 implementation adds `H2KContentRepository.commitPreparedFiles
 Focused E2E coverage has been added for a 50-filesystem batch, cross-node content deduplication, pack limits across nodes, GC retention of all batch references, legacy reuse, true hash collisions, all-or-nothing rollback when a snapshot builder fails, ordering against earlier/later saves, and DELETEALL drain/admission. Actions run #595 passed the full Playwright suite (40/40) and all three additional headed-Edge fresh-world repetitions. Across the three repetitions, 9,986 filesystems took 3.96–4.75 seconds to generate and 19.89–27.19 seconds to persist (median persistence 22.63 seconds); the separate startup test within the full suite measured 23.68 seconds persistence. This is substantially better than the 59–72 second post-PR #58 measurements, but still about 8–11 times the pre-PR #58 persistence baseline (~2.5 seconds). Keep PR #64 open and unmerged. Temporary startup diagnostics now split each batch into aggregate snapshot-preparation work, preparation wall time, and shared IndexedDB transaction time; they also report these phases at sampled batch intervals and in the filesystem-generation completion event. The next step is to collect these measurements in a fresh CI run and identify the remaining cost before optimizing. Do not increase batch size or otherwise optimize without evidence.
 
 Separate outstanding boundaries remain: deterministic two-connection save/GC and delete/GC race tests, and representative large-world GC duration/peak-memory/UI-responsiveness measurements. GC remains developer-invoked only.
+
+
+## PR #64 — corrected batch phase profiling (2026-12-30)
+
+**Status: IMPLEMENTED — AUTOMATED-VERIFIED; PERFORMANCE STILL UNDER INVESTIGATION.** The callback wiring was corrected in commit `33950a6923ff86216aee579e7bffac535f40a5b5` so `createAllFS()` passes the timing callback through `{ onTiming }`, matching `FileSystem.saveMany(filesystems, options)`. The latest PR-triggered Actions [run #603](https://github.com/Doomlazer/Hacker2000/actions/runs/52686141872) completed successfully on the corrected PR head; the full browser regression step and all three additional headed-Edge fresh-world repetitions succeeded. No page errors were reported in the repeated diagnostics.
+
+Each repetition generated and persisted 9,986 filesystems in 200 batches of 50:
+
+| Run | Generation | Persistence | Preparation work (summed) | Preparation wall | IndexedDB transaction | Filesystem phase total |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 4.161s | 20.265s | 63.340s | 2.201s | 17.276s | 24.447s |
+| 2 | 3.619s | 15.683s | 53.429s | 1.842s | 13.169s | 19.313s |
+| 3 | 3.557s | 14.646s | 51.881s | 1.778s | 12.233s | 18.215s |
+
+Medians: 3.619s generation, 15.683s persistence, 1.842s preparation wall time, 13.169s transaction time, and 19.313s filesystem phase total. The summed preparation-work metric is CPU/work across filesystem plans and is not elapsed wall time; the concurrent batch preparation wall time is much lower. The shared IndexedDB transaction remains the largest measured component (about 84% of median persistence time). This points to transaction-internal work as the next profiling target; it does not justify increasing batch size or changing transaction structure without more evidence.
+
+The first repetition was slower than the latter two, consistent with run-to-run variation; do not tune to a single repetition. Compared with the post-PR #58 persistence range of roughly 59–72s, these runs are about 66–80% lower. The median is still about 6.3 times the pre-PR #58 persistence baseline (~2.5s), so the regression is improved but not resolved. Full first-frame readiness across the three repetitions was 26.92s, 21.06s, and 19.73s; email population/persistence and other startup phases remain separate from the filesystem phase.
+
+PR #64 remains draft and unmerged. Preserve the current atomic four-store batch commit, per-node queue reservations through commit/abort, reset-drain visibility, COW semantics, and conservative GC invariants. Next: inspect and instrument transaction-internal stages (existing pack/index lookups, validation, writes, and commit completion) before considering any algorithm or batch-size change. GC remains developer-invoked only; its separate two-connection race and large-world performance gaps remain open.
