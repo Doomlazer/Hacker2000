@@ -732,6 +732,7 @@ class H2KContentRepository {
 
     // Transaction body with no queue of its own. The caller must provide
     // ordering and ensure preparation is complete before calling this method.
+    // Preserve the historical single-filesystem result shape for existing callers.
     static commitPreparedBatchUnqueued(
         nodeID,
         preparedEntries,
@@ -740,6 +741,48 @@ class H2KContentRepository {
     ) {
         const validationError = H2KContentRepository._validateBatch(nodeID, preparedEntries, buildSnapshot);
         if (validationError) return Promise.reject(validationError);
+        return H2KContentRepository.commitPreparedFilesystemBatchUnqueued(
+            [{ nodeID, preparedEntries, buildSnapshot }], openDatabase
+        ).then(results => results[0]);
+    }
+
+    // One atomic transaction for multiple filesystems. Reference keys are
+    // namespaced internally so identical per-filesystem keys remain distinct.
+    static commitPreparedFilesystemBatchUnqueued(
+        plans,
+        openDatabase = () => H2KIndexedDB.openDatabase()
+    ) {
+        if (!Array.isArray(plans) || plans.length === 0) {
+            return Promise.reject(new TypeError("A non-empty filesystem batch is required."));
+        }
+        const seenNodeIDs = new Set();
+        const normalizedPlans = [];
+        const preparedEntries = [];
+        for (let planIndex = 0; planIndex < plans.length; planIndex++) {
+            const plan = plans[planIndex];
+            if (!plan || seenNodeIDs.has(plan.nodeID)) {
+                return Promise.reject(new TypeError("Filesystem batch node IDs must be unique."));
+            }
+            seenNodeIDs.add(plan.nodeID);
+            const validationError = H2KContentRepository._validateBatch(
+                plan.nodeID, plan.preparedEntries, plan.buildSnapshot
+            );
+            if (validationError) return Promise.reject(validationError);
+            const normalizedEntries = plan.preparedEntries.map(entry => {
+                const normalized = {
+                    referenceKey: "filesystem-" + planIndex + "-" + entry.referenceKey,
+                    localReferenceKey: entry.referenceKey,
+                    prepared: entry.prepared
+                };
+                preparedEntries.push(normalized);
+                return normalized;
+            });
+            normalizedPlans.push({
+                nodeID: plan.nodeID,
+                buildSnapshot: plan.buildSnapshot,
+                preparedEntries: normalizedEntries
+            });
+        }
 
         return H2KIndexedDB.withTransactionStores(
             ["filesystems", "contents", "contentIndex", "contentPacks"], "readwrite",
@@ -786,26 +829,42 @@ class H2KContentRepository {
                     finishActivePack();
 
                     const writeFilesystem = () => {
-                        let snapshot;
-                        try {
-                            snapshot = buildSnapshot(Object.assign({}, resolved));
-                            if (snapshot === undefined) {
-                                throw new TypeError("The filesystem snapshot builder returned undefined.");
+                        const results = [];
+                        const writeAt = planIndex => {
+                            if (planIndex >= normalizedPlans.length) {
+                                setResult(results);
+                                return;
                             }
-                        } catch (error) {
-                            failed = true;
-                            fail(error);
-                            return;
-                        }
-                        const request = stores.filesystems.put(snapshot, nodeID);
-                        request.onerror = () => {
-                            failed = true;
-                            fail(request.error || new Error("Filesystem snapshot write failed."));
+                            const plan = normalizedPlans[planIndex];
+                            const localReferences = Object.create(null);
+                            for (const entry of plan.preparedEntries) {
+                                localReferences[entry.localReferenceKey] = resolved[entry.referenceKey];
+                            }
+                            let snapshot;
+                            try {
+                                snapshot = plan.buildSnapshot(localReferences);
+                                if (snapshot === undefined) {
+                                    throw new TypeError("The filesystem snapshot builder returned undefined.");
+                                }
+                            } catch (error) {
+                                failed = true;
+                                fail(error);
+                                return;
+                            }
+                            const request = stores.filesystems.put(snapshot, plan.nodeID);
+                            request.onerror = () => {
+                                failed = true;
+                                fail(request.error || new Error("Filesystem snapshot write failed."));
+                            };
+                            request.onsuccess = () => {
+                                results.push({
+                                    nodeID: plan.nodeID,
+                                    references: Object.assign({}, localReferences)
+                                });
+                                writeAt(planIndex + 1);
+                            };
                         };
-                        request.onsuccess = () => setResult({
-                            nodeID,
-                            references: Object.assign({}, resolved)
-                        });
+                        writeAt(0);
                     };
 
                     const writePackAt = packIndex => {
@@ -1011,6 +1070,8 @@ class H2KContentRepository {
             openDatabase
         );
     }
+    }
+
 }
 
 
@@ -1392,6 +1453,93 @@ class FileSystem {
 
         this._savePromise = operation;
         return operation;
+    }
+
+    // Capture and queue every filesystem before preparing any payload. Each node
+    // lane remains occupied until the shared atomic IndexedDB transaction settles.
+    static saveMany(filesystems) {
+        if (H2K_PERSISTENCE_DISABLED) {
+            return Promise.reject(new Error("Persistence is disabled because DELETEALL is in progress."));
+        }
+        if (!Array.isArray(filesystems) || filesystems.length === 0) {
+            return Promise.reject(new TypeError("FileSystem.saveMany requires at least one filesystem."));
+        }
+
+        let entries;
+        try {
+            const seenNodeIDs = new Set();
+            entries = filesystems.map(fs => {
+                if (!(fs instanceof FileSystem)) {
+                    throw new TypeError("FileSystem.saveMany entries must be FileSystem instances.");
+                }
+                if (seenNodeIDs.has(fs.nodeID)) {
+                    throw new TypeError("FileSystem.saveMany node IDs must be unique.");
+                }
+                seenNodeIDs.add(fs.nodeID);
+                return {
+                    fs,
+                    nodeID: fs.nodeID,
+                    snapshot: structuredClone({ root: fs.root })
+                };
+            });
+        } catch (error) {
+            return Promise.reject(error);
+        }
+
+        let resolveCompletion;
+        let rejectCompletion;
+        const completion = new Promise((resolve, reject) => {
+            resolveCompletion = resolve;
+            rejectCompletion = reject;
+        });
+        const readyPlans = [];
+        const readyPromises = [];
+        const operations = entries.map(entry => {
+            let resolveReady;
+            let rejectReady;
+            const ready = new Promise((resolve, reject) => {
+                resolveReady = resolve;
+                rejectReady = reject;
+            });
+            readyPromises.push(ready);
+
+            const operation = FileSystem._enqueueNodePersistence(entry.nodeID, async () => {
+                try {
+                    if (H2K_PERSISTENCE_DISABLED) {
+                        throw new Error("Persistence is disabled because DELETEALL is in progress.");
+                    }
+                    const prepared = await H2KContentRepository.prepareFilesystemSnapshot(entry.snapshot.root);
+                    if (H2K_PERSISTENCE_DISABLED) {
+                        throw new Error("Persistence is disabled because DELETEALL is in progress.");
+                    }
+                    const plan = {
+                        nodeID: entry.nodeID,
+                        preparedEntries: prepared.preparedEntries,
+                        buildSnapshot: prepared.buildSnapshot
+                    };
+                    readyPlans.push(plan);
+                    resolveReady(plan);
+                    await completion;
+                } catch (error) {
+                    rejectReady(error);
+                    throw error;
+                }
+            });
+            entry.fs._savePromise = operation;
+            return operation;
+        });
+
+        Promise.all(readyPromises).then(() => {
+            if (H2K_PERSISTENCE_DISABLED) {
+                throw new Error("Persistence is disabled because DELETEALL is in progress.");
+            }
+            return H2KContentRepository.commitPreparedFilesystemBatchUnqueued(
+                readyPlans,
+                () => FileSystem.openDatabase()
+            );
+        }).then(resolveCompletion, rejectCompletion);
+
+        return Promise.all(operations);
     }
 
     // Close the persistence gate before calling this method. Since save/delete
