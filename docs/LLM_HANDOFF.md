@@ -7,7 +7,7 @@
 - Main HEAD at the start of this investigation: `ebf848755b5af82f697777420756c4dc152428f3`.
 - PR #62 conservative content GC is merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a`; it remains developer-invoked only.
 - PR #63 remains open/unmerged and contains temporary brute-force scan-window restoration diagnostics. Keep it separate from the current fresh-world persistence investigation.
-- PR [#64](https://github.com/Doomlazer/Hacker2000/pull/64) is open/draft on `maintenance/restore-world-generation-save-performance`, targeting `main`. Verified batch runtime/test commit: `6d1e86a052430ec02539aeb63c88d4031f47b6df`. Follow-up phase-timing instrumentation is on current branch head `93209d6e5f85d0b3341153bad841425b0d054225`; it has not yet been exercised by CI. Documentation commits follow that runtime head. Do not merge or deploy yet.
+- PR [#64](https://github.com/Doomlazer/Hacker2000/pull/64) is open/draft on `maintenance/restore-world-generation-save-performance`, targeting `main`. Verified batch runtime/test commit: `6d1e86a052430ec02539aeb63c88d4031f47b6df`. Follow-up phase-timing instrumentation and callback-safety fix are included on the current branch at `93209d6e5f85d0b3341153bad841425b0d054225`; workflow event update is `fd45c64a07ae7cefdc8a31635d699ec68ac91238`. The new instrumentation has not yet been exercised by CI. Do not merge or deploy yet.
 
 ### Current issue and diagnosis
 - Owner reports fresh-world generation is slow on deployed `main` after `DELETEALL`, repeatedly in Safari and Chromium. There are no meaningful saved-world saves; old/corrupt save state is not a plausible explanation for this fresh-world path.
