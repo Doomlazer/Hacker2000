@@ -43,3 +43,10 @@ jobs:
           H2K_BROWSER_CHANNEL: msedge
           H2K_HEADLESS: "0"
         run: npm run test:e2e
+      - name: Measure fresh-world startup performance (PR #64 only)
+        if: github.ref_name == 'maintenance/restore-world-generation-save-performance' || github.event.pull_request.head.ref == 'maintenance/restore-world-generation-save-performance'
+        shell: cmd
+        env:
+          H2K_BROWSER_CHANNEL: msedge
+          H2K_HEADLESS: "0"
+        run: npx playwright test tests/e2e/startup-performance.spec.js --repeat-each=3
