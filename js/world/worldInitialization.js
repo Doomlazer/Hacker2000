@@ -148,6 +148,7 @@ async function createAllFS() {
     let totalPreparationWorkMs = 0;
     let totalPreparationWallMs = 0;
     let totalTransactionMs = 0;
+    const totalTransactionStages = Object.create(null);
     h2kStartupMark("filesystem-generation-start", { computerCount: locations.length, batchSize: concurrency });
 
     for (let i = 0; i < locations.length; i += concurrency) {
@@ -186,6 +187,11 @@ async function createAllFS() {
             totalPreparationWorkMs += batchSaveMetrics.preparationTotalMs;
             totalPreparationWallMs += batchSaveMetrics.preparationWallMs;
             totalTransactionMs += batchSaveMetrics.transactionMs;
+            for (const [key, value] of Object.entries(batchSaveMetrics.transaction || {})) {
+                if (typeof value === "number" && Number.isFinite(value)) {
+                    totalTransactionStages[key] = (totalTransactionStages[key] || 0) + value;
+                }
+            }
         }
         totalGenerationMs += batchGenerationMs;
         totalPersistenceMs += batchSaveMs;
@@ -199,6 +205,7 @@ async function createAllFS() {
                 preparationWorkMs: Math.round(batchSaveMetrics?.preparationTotalMs || 0),
                 preparationWallMs: Math.round(batchSaveMetrics?.preparationWallMs || 0),
                 transactionMs: Math.round(batchSaveMetrics?.transactionMs || 0),
+                transactionStages: batchSaveMetrics?.transaction || null,
                 newlySavedFilesystems: filesystemsToSave.length
             });
         }
@@ -214,6 +221,9 @@ async function createAllFS() {
         preparationWorkMs: Math.round(totalPreparationWorkMs),
         preparationWallMs: Math.round(totalPreparationWallMs),
         transactionMs: Math.round(totalTransactionMs),
+        transactionStages: Object.fromEntries(
+            Object.entries(totalTransactionStages).map(([key, value]) => [key, Math.round(value)])
+        ),
         elapsedMs: Math.round(performance.now() - filesystemGenerationStartedAt)
     });
     console.log("ALL FILESYSTEMS CREATED");
