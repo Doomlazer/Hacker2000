@@ -31,7 +31,7 @@ class H2KMaintenanceBarrier {
 
 /**
  * Shared IndexedDB boundary for the game's persistence stores.
- * Schema v4 retains legacy filesystem/content records and adds immutable content packs plus a write-time index.
+ * Schema v5 retains legacy filesystem/content records and indexes immutable pack entries by content ID.
  */
 class H2KIndexedDB {
     static DB_NAME = "VirtualFileSystemDB";
@@ -1100,6 +1100,28 @@ class H2KContentRepository {
                 const resolvePayloadGroupFast = (group, candidate, collision, onResolved) => {
                     if (failed) return;
                     const prepared = group.prepared;
+                    const createPackEntry = () => {
+                        if (activePackEntries.length > 0 &&
+                            (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
+                             activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
+                            finishActivePack();
+                        }
+                        if (!activePackId) activePackId = createPackId();
+                        const locator = {
+                            kind: "pack",
+                            packId: activePackId,
+                            entryIndex: activePackEntries.length
+                        };
+                        const record = Object.assign({}, prepared.record, { contentId: candidate });
+                        activePackEntries.push(record);
+                        activePackBytes += record.byteLength;
+                        stagedContentById.set(candidate, { record, locator });
+                        onResolved({
+                            contentId: candidate,
+                            encoding: record.encoding,
+                            locator
+                        });
+                    };
                     const staged = stagedContentById.get(candidate);
                     if (staged) {
                         const existing = staged.record;
@@ -1153,8 +1175,13 @@ class H2KContentRepository {
                             return;
                         }
 
-                        // Backward compatibility for v4 packs and legacy content:
-                        // those records already have a direct contentIndex entry.
+                        // Only query the compatibility index when this database
+                        // already contains v4/legacy mappings. Fresh v5 worlds do
+                        // one multi-entry lookup and no per-payload object-store read.
+                        if (!hasLegacyIndexRecords) {
+                            createPackEntry();
+                            return;
+                        }
                         if (timingEnabled) timing.contentIndexLookupCount++;
                         const oldIndexRequest = stores.contentIndex.get(candidate);
                         oldIndexRequest.onerror = () => {
@@ -1202,26 +1229,7 @@ class H2KContentRepository {
                                 return;
                             }
 
-                            if (activePackEntries.length > 0 &&
-                                (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
-                                 activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
-                                finishActivePack();
-                            }
-                            if (!activePackId) activePackId = createPackId();
-                            const locator = {
-                                kind: "pack",
-                                packId: activePackId,
-                                entryIndex: activePackEntries.length
-                            };
-                            const record = Object.assign({}, prepared.record, { contentId: candidate });
-                            activePackEntries.push(record);
-                            activePackBytes += record.byteLength;
-                            stagedContentById.set(candidate, { record, locator });
-                            onResolved({
-                                contentId: candidate,
-                                encoding: record.encoding,
-                                locator
-                            });
+                            createPackEntry();
                         };
                     };
                 };
@@ -1276,6 +1284,7 @@ class H2KContentRepository {
                 };
 
                 let hasLegacyRecords = true;
+                let hasLegacyIndexRecords = true;
                 const resolveHashGroup = (hashGroup, groupIndex = 0) => {
                     if (failed) return;
                     if (groupIndex >= hashGroup.groups.length) return;
@@ -1299,16 +1308,25 @@ class H2KContentRepository {
                     timing.transactionCallbackSetupMs = payloadResolutionStartedAt - transactionCallbackStartedAt;
                 }
                 const legacyCountRequest = stores.contents.count();
+                const legacyIndexCountRequest = stores.contentIndex.count();
+                let pendingStoreCounts = 2;
+                const finishStoreCounts = () => {
+                    if (--pendingStoreCounts !== 0 || failed) return;
+                    hasLegacyRecords = legacyCountRequest.result > 0;
+                    hasLegacyIndexRecords = legacyIndexCountRequest.result > 0;
+                    for (const hashGroup of payloadGroups) resolveHashGroup(hashGroup);
+                    if (payloadGroupsTotal === 0) finish();
+                };
                 legacyCountRequest.onerror = () => {
                     failed = true;
                     fail(legacyCountRequest.error || new Error("Legacy content count failed."));
                 };
-                legacyCountRequest.onsuccess = () => {
-                    if (failed) return;
-                    hasLegacyRecords = legacyCountRequest.result > 0;
-                    for (const hashGroup of payloadGroups) resolveHashGroup(hashGroup);
-                    if (payloadGroupsTotal === 0) finish();
+                legacyIndexCountRequest.onerror = () => {
+                    failed = true;
+                    fail(legacyIndexCountRequest.error || new Error("Legacy content index count failed."));
                 };
+                legacyCountRequest.onsuccess = finishStoreCounts;
+                legacyIndexCountRequest.onsuccess = finishStoreCounts;
             },
             timedOpenDatabase
         ).then(result => {
