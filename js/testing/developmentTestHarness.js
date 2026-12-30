@@ -430,10 +430,12 @@ function installDevelopmentTestBridge() {
         saveWorld: async () => await saveAllArrays(),
         verifyWorldInitializationFailurePropagation,
         prepareBruteScanResumeProbe() {
-            const targets = nodes.slice(1).filter(node =>
-                !node.nuked &&
-                node.accounts?.some(account => account.user === "root")
-            ).slice(0, 3);
+            const targets = nodes.slice(1).filter(node => {
+                const root = node.accounts?.find(account => account.user === "root");
+                // Keep this short resume test focused on progress persistence,
+                // not successful authentication side effects.
+                return !node.nuked && root && !passwords.includes(root.pwd);
+            }).slice(0, 3);
             if (targets.length < 2) {
                 throw new Error("QA brute-scan resume requires at least two valid root targets.");
             }
