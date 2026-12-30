@@ -268,3 +268,8 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 - Added save-time validation of content-index records and cross-checks against referenced payload metadata; malformed state fails closed and leaves the prior snapshot intact.
 - Schema v4, existing pack format, restore behavior, and gameplay remain unchanged.
 - Next recommended step: design (not yet implement) conservative content garbage collection, including reachability across legacy inline snapshots, v1 references, v2 pack locators, active writes, and crash recovery.
+
+
+### Additional GC audit finding
+- Whole-database deletion occurs through both `DELETEALL` (`js/computer/computerCommands.js`) and the catastrophic game-over path (`js/draw.js`, direct `indexedDB.deleteDatabase()` plus reload). Both must participate in same-tab maintenance admission/drain before GC ships.
+- Cross-tab reset/maintenance admission is not guaranteed by current code. IndexedDB transactions serialize GC against save/delete transactions, but do not establish a durable cross-tab lease for database deletion/reopen. Keep GC manual/developer-only and unscheduled pending a separate decision/test.
