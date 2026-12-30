@@ -93,26 +93,32 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
             ["filesystems", "contentIndex", "contentPacks"], "readonly",
             (stores, transaction, setResult, fail) => {
                 const snapshots = stores.filesystems.getAll();
+                const keys = stores.filesystems.getAllKeys();
                 const indexes = stores.contentIndex.getAll();
                 const packs = stores.contentPacks.getAll();
                 const value = {};
-                let pending = 3;
+                let pending = 4;
                 const finish = () => { if (--pending === 0) setResult(value); };
                 snapshots.onsuccess = () => { value.snapshots = snapshots.result; finish(); };
+                keys.onsuccess = () => { value.keys = keys.result; finish(); };
                 indexes.onsuccess = () => { value.indexes = indexes.result; finish(); };
                 packs.onsuccess = () => { value.packs = packs.result; finish(); };
                 snapshots.onerror = () => fail(snapshots.error);
+                keys.onerror = () => fail(keys.error);
                 indexes.onerror = () => fail(indexes.error);
                 packs.onerror = () => fail(packs.error);
             },
             () => FileSystem.openDatabase()
         );
-        const shared = loaded.map(fs => fs.root.files["shared.txt"]);
+        const snapshotsByNode = new Map(records.keys.map((nodeID, index) =>
+            [nodeID, records.snapshots[index]]
+        ));
+        const shared = filesystems.map(fs => snapshotsByNode.get(fs.nodeID).root.files["shared.txt"]);
         return {
             loadedCount: loaded.length,
             snapshotCount: records.snapshots.length,
             gcStatus: gc.status,
-            sharedContent: shared.every(file => file.content === "shared-payload"),
+            sharedContent: loaded.every(fs => fs.root.files["shared.txt"].content === "shared-payload"),
             sharedContentIds: [...new Set(shared.map(file => file.contentId))].length,
             sharedLocators: [...new Set(shared.map(file =>
                 file.contentLocator.kind === "legacy"
@@ -182,10 +188,26 @@ test("batch save preserves legacy reuse and resolves true hash collisions across
             });
             await FileSystem.saveMany(filesystems);
             const loaded = await FileSystem.loadMany(filesystems.map(fs => fs.nodeID));
+            const stored = await H2KIndexedDB.withTransaction(
+                "readonly",
+                (store, transaction, setResult, fail) => {
+                    const keys = store.getAllKeys();
+                    const values = store.getAll();
+                    let pending = 2;
+                    const result = {};
+                    const finish = () => { if (--pending === 0) setResult(result); };
+                    keys.onsuccess = () => { result.keys = keys.result; finish(); };
+                    values.onsuccess = () => { result.values = values.result; finish(); };
+                    keys.onerror = () => fail(keys.error);
+                    values.onerror = () => fail(values.error);
+                }
+            );
+            const byNode = new Map(stored.keys.map((nodeID, index) => [nodeID, stored.values[index]]));
+            const persistedFiles = filesystems.map(fs => byNode.get(fs.nodeID).root.files["value.txt"]);
             return {
                 contents: loaded.map(fs => fs.root.files["value.txt"].content),
-                contentIds: loaded.map(fs => fs.root.files["value.txt"].contentId),
-                locatorKinds: loaded.map(fs => fs.root.files["value.txt"].contentLocator.kind)
+                contentIds: persistedFiles.map(file => file.contentId),
+                locatorKinds: persistedFiles.map(file => file.contentLocator.kind)
             };
         } finally {
             H2KContentRepository.preparePayload = originalPrepare;
