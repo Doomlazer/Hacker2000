@@ -574,3 +574,17 @@ The first full-browser run exercised the real scan and reload path successfully:
 - Reduced the background brute checkpoint interval from 1000 ms to 250 ms.
 - The brute redraw path calls `setText()` after clearing display lines. Display-only brute windows have no terminal prompt character, so the generic prompt insertion now checks that the prompt is a string; restore also strips the literal legacy `"undefined"` artifact.
 - These are source-level corrections. No browser test or CI result is claimed in this entry.
+
+## PR #68 — terminal draft and brute-force reload persistence — 2026-12-29
+
+**Status: IMPLEMENTED / MERGED; owner-reported manual confirmation that the brute-window restoration problem appears fixed.** PR [#68](https://github.com/Doomlazer/Hacker2000/pull/68) was squash-merged to `main` as `a077d6fda0a4f0da649f240f6185eebc7702bf0d`.
+
+- Terminal state now has a dedicated `terminalState` record containing transcript display lines and the unfinished input string. Keystrokes trigger a debounced IndexedDB save; a synchronous localStorage recovery mirror protects edits if the page reloads before the IndexedDB write completes. Legacy `gUsers[3]` transcript data remains a fallback.
+- Terminal edits and completed non-`DELETEALL` commands force and await a brute-job checkpoint, preventing a command/world save from leaving brute progress behind an older throttled checkpoint.
+- Background brute progress checkpoints run every 250 ms and are mirrored synchronously to localStorage. Startup can recover that checkpoint and migrate it into IndexedDB. An empty checkpoint is persisted as well, so `BRUTE QUIT` clears stale saved jobs.
+- Brute display windows no longer receive an undefined terminal prompt when redrawn. Restore filters the legacy literal `"undefined"` display artifact.
+- A `pagehide` handler attempts to flush terminal and brute state. The synchronous recovery mirrors remain the protection against unload timing where an asynchronous IndexedDB operation cannot be guaranteed to finish.
+- General animation-loop autosave remains disabled; this change uses targeted terminal/brute persistence rather than re-enabling broad autosave.
+- **Verification boundary:** PR #68's changes were source-reviewed and merged. No browser test or CI result is claimed for this PR. The owner subsequently reported that the brute-window problem appears fixed in manual use; this is USER-REPORTED confirmation, not automated verification.
+- **Manual follow-up:** owner will continue testing after reload and report any remaining terminal draft or brute-window issue. Do not reopen the investigation or run additional benchmarks absent a reported failure.
+
