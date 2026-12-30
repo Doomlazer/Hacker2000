@@ -1,6 +1,6 @@
 # Packed immutable content storage — design checkpoint
 
-**Status: PROPOSED — NOT IMPLEMENTED.** This design replaces the current one-IndexedDB-record-per-file-payload layout before production content persistence can be considered complete. PR #58 remains unmerged. No test threshold is to be relaxed.
+**Status: IMPLEMENTED — AUTOMATED-VERIFIED in merged PR #58.** This document preserves the original design rationale and verification gates; the implementation outcome and measured results are recorded at the end. No test threshold was relaxed.
 
 ## Why the current layout is not acceptable
 
