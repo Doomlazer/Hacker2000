@@ -479,40 +479,50 @@ class H2KContentRepository {
             ["contents"], "readonly",
             (stores, transaction, setResult, fail) => {
                 const records = new Map();
-                let index = 0;
-                const readNext = () => {
-                    if (index >= contentIds.length) {
-                        try {
-                            for (const file of files) {
-                                const record = records.get(file.contentId);
-                                if (!record || record.encoding !== file.contentEncoding) {
-                                    throw new Error("Content reference encoding mismatch: " + file.contentId);
-                                }
-                                const hydrated = H2KContentRepository.hydrateEntry(file, record);
-                                delete hydrated.contentId;
-                                delete hydrated.contentEncoding;
-                                Object.assign(file, hydrated);
-                                delete file.contentId;
-                                delete file.contentEncoding;
+                let completedReads = 0;
+                let failed = false;
+                const finish = () => {
+                    if (failed || completedReads !== contentIds.length) return;
+                    try {
+                        for (const file of files) {
+                            const record = records.get(file.contentId);
+                            if (!record || record.encoding !== file.contentEncoding) {
+                                throw new Error("Content reference encoding mismatch: " + file.contentId);
                             }
-                            setResult(hydratedSnapshots);
-                        } catch (error) {
-                            fail(error);
+                            const hydrated = H2KContentRepository.hydrateEntry(file, record);
+                            delete hydrated.contentId;
+                            delete hydrated.contentEncoding;
+                            Object.assign(file, hydrated);
+                            delete file.contentId;
+                            delete file.contentEncoding;
                         }
-                        return;
+                        setResult(hydratedSnapshots);
+                    } catch (error) {
+                        failed = true;
+                        fail(error);
                     }
-                    const contentId = contentIds[index++];
+                };
+
+                // Queue all lookups immediately in the same readonly transaction.
+                // Sequential request chaining adds one event-loop/IDB round trip
+                // per unique payload and makes large-world restore effectively
+                // linear in request latency.
+                for (const contentId of contentIds) {
                     H2KContentRepository.readPrepared(
                         stores.contents,
                         contentId,
                         record => {
                             records.set(contentId, record);
-                            readNext();
+                            completedReads++;
+                            finish();
                         },
-                        fail
+                        error => {
+                            if (failed) return;
+                            failed = true;
+                            fail(error);
+                        }
                     );
-                };
-                readNext();
+                }
             },
             openDatabase
         );
@@ -1020,17 +1030,28 @@ class FileSystem {
         );
 
         const selectedRecords = nodeIDs.map(nodeID => recordsByNode.get(nodeID) || null);
-        const snapshots = await H2KContentRepository.hydrateFilesystemSnapshots(
-            selectedRecords.filter(Boolean),
+        const presentIndexes = [];
+        const presentRecords = [];
+        selectedRecords.forEach((record, index) => {
+            if (record) {
+                presentIndexes.push(index);
+                presentRecords.push(record);
+            }
+        });
+        const hydrated = await H2KContentRepository.hydrateFilesystemSnapshots(
+            presentRecords,
             () => FileSystem.openDatabase()
         );
-        let snapshotIndex = 0;
+        const hydratedByRequestedIndex = new Map();
+        presentIndexes.forEach((requestedIndex, hydratedIndex) => {
+            hydratedByRequestedIndex.set(requestedIndex, hydrated[hydratedIndex]);
+        });
 
         return nodeIDs.map((nodeID, index) => {
             const fs = new FileSystem(nodeID);
             const data = selectedRecords[index];
             fs.existsOnDisk = !!data;
-            if (data) fs.root = snapshots[snapshotIndex++].root;
+            if (data) fs.root = hydratedByRequestedIndex.get(index).root;
             fs.loaded = true;
             return fs;
         });

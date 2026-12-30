@@ -6,19 +6,19 @@ test("filesystem saves and deletes are ordered across instances by node ID", asy
 
     const result = await page.evaluate(async () => {
         const nodeID = 987654321;
-        const original = FileSystem.withTransaction;
+        const originalCommit = H2KContentRepository.commitPreparedBatchUnqueued;
         let releaseFirst;
         let firstEnteredResolve;
         const firstEntered = new Promise(resolve => { firstEnteredResolve = resolve; });
         const gate = new Promise(resolve => { releaseFirst = resolve; });
         let calls = 0;
-        FileSystem.withTransaction = async (...args) => {
+        H2KContentRepository.commitPreparedBatchUnqueued = async (...args) => {
             calls++;
             if (calls === 1) {
                 firstEnteredResolve();
                 await gate;
             }
-            return original.apply(FileSystem, args);
+            return originalCommit.apply(H2KContentRepository, args);
         };
 
         try {
@@ -46,9 +46,9 @@ test("filesystem saves and deletes are ordered across instances by node ID", asy
 
             return { callsBeforeRelease, saveValue, existsAfterDelete: afterDelete.existsOnDisk };
         } finally {
-            FileSystem.withTransaction = original;
+            H2KContentRepository.commitPreparedBatchUnqueued = originalCommit;
             releaseFirst();
-            await original.call(FileSystem, "readwrite", store => store.delete(nodeID));
+            await FileSystem.withTransaction("readwrite", store => store.delete(nodeID));
         }
     });
 
