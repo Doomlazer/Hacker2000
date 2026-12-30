@@ -7,7 +7,7 @@
 - Main HEAD at the start of this investigation: `ebf848755b5af82f697777420756c4dc152428f3`.
 - PR #62 conservative content GC is merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a`; it remains developer-invoked only.
 - PR #63 remains open/unmerged and contains temporary brute-force scan-window restoration diagnostics. Keep it separate from the current fresh-world persistence investigation.
-- PR [#64](https://github.com/Doomlazer/Hacker2000/pull/64) is open/draft on `maintenance/restore-world-generation-save-performance`, targeting `main`. Latest branch HEAD at this documentation update: `a8fd96f4d2f1f1799dcc21b34515f082d21ee5ff` (includes the PR-specific workflow step for three fresh-world performance repetitions after the full browser suite). Do not merge or deploy yet.
+- PR [#64](https://github.com/Doomlazer/Hacker2000/pull/64) is open/draft on `maintenance/restore-world-generation-save-performance`, targeting `main`. Latest runtime/test head: `4652826975d270200be7b4050677702470be2672` (includes staged-pack collision resolution, batch test corrections, and the QA harness update). Workflow commit `a8fd96f4d2f1f1799dcc21b34515f082d21ee5ff` adds three fresh-world performance repetitions after the full browser suite. Later branch commits update documentation only. Do not merge or deploy yet.
 
 ### Current issue and diagnosis
 - Owner reports fresh-world generation is slow on deployed `main` after `DELETEALL`, repeatedly in Safari and Chromium. There are no meaningful saved-world saves; old/corrupt save state is not a plausible explanation for this fresh-world path.
