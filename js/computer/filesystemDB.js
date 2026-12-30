@@ -834,6 +834,8 @@ class H2KContentRepository {
                 const resolved = Object.create(null);
                 const newPacks = [];
                 const stagedContentById = new Map();
+                const packCache = new Map();
+                const pendingPackReads = new Map();
                 let activePackId = null;
                 let activePackEntries = [];
                 let activePackBytes = 0;
@@ -1090,13 +1092,41 @@ class H2KContentRepository {
                     };
                 };
 
-                // Fresh databases have no legacy content records. In that case,
-                // use add() as the existence test instead of issuing a get() for
-                // every new payload. A duplicate-key request is recoverable inside
-                // the transaction: prevent its default abort, read the existing
-                // index entry, and retain the same full-payload collision checks.
-                // A provisional pack slot is retained if the key already exists;
-                // it is a valid but unreferenced immutable record, not a live root.
+                // Fresh v5 databases resolve through the multi-entry pack index.
+                // Existing v4/legacy index mappings remain a compatibility fallback.
+                const readIndexedPack = (packId, callback) => {
+                    const cached = packCache.get(packId);
+                    if (cached) {
+                        callback(cached);
+                        return;
+                    }
+                    const waiters = pendingPackReads.get(packId);
+                    if (waiters) {
+                        waiters.push(callback);
+                        return;
+                    }
+                    pendingPackReads.set(packId, [callback]);
+                    const request = stores.contentPacks.get(packId);
+                    request.onerror = () => {
+                        pendingPackReads.delete(packId);
+                        failed = true;
+                        fail(request.error || new Error("Content pack read failed."));
+                    };
+                    request.onsuccess = () => {
+                        const pack = request.result;
+                        if (!pack) {
+                            pendingPackReads.delete(packId);
+                            failed = true;
+                            fail(new Error("Indexed content pack is missing: " + packId));
+                            return;
+                        }
+                        packCache.set(packId, pack);
+                        const callbacks = pendingPackReads.get(packId) || [];
+                        pendingPackReads.delete(packId);
+                        for (const resolve of callbacks) resolve(pack);
+                    };
+                };
+
                 const resolvePayloadGroupFast = (group, candidate, collision, onResolved) => {
                     if (failed) return;
                     const prepared = group.prepared;
@@ -1138,15 +1168,17 @@ class H2KContentRepository {
                     // IndexedDB maintains these multi-entry entries as part of
                     // the single pack insertion; no per-payload index write.
                     if (timingEnabled) timing.contentIndexLookupCount++;
-                    const packRequest = stores.contentPacks.index("byContentId").get(candidate);
+                    const packRequest = stores.contentPacks.index("byContentId").getKey(candidate);
                     packRequest.onerror = () => {
                         failed = true;
                         fail(packRequest.error || new Error("Packed content lookup failed."));
                     };
                     packRequest.onsuccess = () => {
                         if (failed) return;
-                        const pack = packRequest.result;
-                        if (pack !== undefined) {
+                        const packId = packRequest.result;
+                        if (packId !== undefined) {
+                            readIndexedPack(packId, pack => {
+                                if (failed) return;
                             const entryIndex = pack.entries?.findIndex(entry =>
                                 entry && entry.contentId === candidate
                             ) ?? -1;
@@ -1172,6 +1204,8 @@ class H2KContentRepository {
                                 failed = true;
                                 fail(error);
                             }
+                                return;
+                            });
                             return;
                         }
 
@@ -1299,9 +1333,8 @@ class H2KContentRepository {
                     });
                 };
 
-                // One count per transaction preserves lazy reuse of old v1
-                // records while making the common fresh-world case avoid two
-                // IndexedDB reads per newly-created payload.
+                // One count per store selects the legacy compatibility path once
+                // per transaction; fresh v5 saves avoid per-payload object-store reads.
                 payloadGroupsTotal = totalPayloadGroups;
                 const payloadResolutionStartedAt = timingEnabled ? performance.now() : 0;
                 if (timingEnabled) {
