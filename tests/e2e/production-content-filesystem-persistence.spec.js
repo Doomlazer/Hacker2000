@@ -186,6 +186,7 @@ test("loadMany hydrates referenced and legacy filesystems in requested sparse or
     const dbName = "__h2k_production_content_load_many__";
     await installTemporaryFilesystemDatabase(page, dbName);
     const result = await page.evaluate(async () => {
+        window.H2K_CONTENT_PROFILE_ENABLED = true;
         const make = (id, content) => {
             const fs = new FileSystem(id);
             fs.root.files["value.txt"] = {
