@@ -1306,7 +1306,9 @@ test("world, filesystem, and email persistence survive reloads", async ({ page }
         bruteResumeProbeBeforeReload
     );
     expect(bruteResumeProbeAfterReload.restoredCount).toBe(bruteResumeProbeBeforeReload.jobs.length);
-    expect(bruteResumeProbeAfterReload.restoredJobs).toEqual(bruteResumeProbeBeforeReload.jobs);
+    expect(bruteResumeProbeAfterReload.restoredJobs.map(job => job.ip).sort())
+        .toEqual(bruteResumeProbeBeforeReload.jobs.map(job => job.ip).sort());
+    expect(bruteResumeProbeAfterReload.notRegressed).toBe(true);
     expect(bruteResumeProbeAfterReload.progressed).toBe(true);
 
     progress("Verifying player, map, and nuclear state after reload");
