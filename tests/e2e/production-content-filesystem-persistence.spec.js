@@ -64,6 +64,251 @@ async function cleanupTemporaryFilesystemDatabase(page, dbName) {
     }, dbName);
 }
 
+test("production batch save atomically persists 50 filesystems and deduplicates content across nodes", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_save__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const filesystems = Array.from({ length: 50 }, (_, index) => {
+            const fs = new FileSystem("batch-node-" + index);
+            fs.root.files["shared.txt"] = {
+                type: "file", name: "shared.txt", owner: 0, extension: "txt",
+                size: 15, attributes: {}, permissions: {}, content: "shared-payload"
+            };
+            fs.root.files["local.txt"] = {
+                type: "file", name: "local.txt", owner: 0, extension: "txt",
+                size: ("node-" + index).length, attributes: {}, permissions: {},
+                content: "node-" + index
+            };
+            return fs;
+        });
+        await FileSystem.saveMany(filesystems);
+        const loaded = await FileSystem.loadMany(filesystems.map(fs => fs.nodeID));
+        const records = await H2KIndexedDB.withTransactionStores(
+            ["filesystems", "contentIndex", "contentPacks"], "readonly",
+            (stores, transaction, setResult, fail) => {
+                const snapshots = stores.filesystems.getAll();
+                const indexes = stores.contentIndex.getAll();
+                const packs = stores.contentPacks.getAll();
+                const value = {};
+                let pending = 3;
+                const finish = () => { if (--pending === 0) setResult(value); };
+                snapshots.onsuccess = () => { value.snapshots = snapshots.result; finish(); };
+                indexes.onsuccess = () => { value.indexes = indexes.result; finish(); };
+                packs.onsuccess = () => { value.packs = packs.result; finish(); };
+                snapshots.onerror = () => fail(snapshots.error);
+                indexes.onerror = () => fail(indexes.error);
+                packs.onerror = () => fail(packs.error);
+            },
+            () => FileSystem.openDatabase()
+        );
+        const shared = loaded.map(fs => fs.root.files["shared.txt"]);
+        return {
+            loadedCount: loaded.length,
+            snapshotCount: records.snapshots.length,
+            sharedContent: shared.every(file => file.content === "shared-payload"),
+            sharedContentIds: [...new Set(shared.map(file => file.contentId))].length,
+            sharedLocators: [...new Set(shared.map(file =>
+                file.contentLocator.kind === "legacy"
+                    ? "legacy:" + file.contentLocator.contentId
+                    : file.contentLocator.packId + ":" + file.contentLocator.entryIndex
+            ))].length,
+            localContents: loaded.every((fs, index) =>
+                fs.root.files["local.txt"].content === "node-" + index
+            )
+        };
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.loadedCount).toBe(50);
+    expect(result.snapshotCount).toBe(50);
+    expect(result.sharedContent).toBe(true);
+    expect(result.sharedContentIds).toBe(1);
+    expect(result.sharedLocators).toBe(1);
+    expect(result.localContents).toBe(true);
+});
+
+test("production batch save aborts all filesystem and content writes when one snapshot fails", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_atomicity__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.prepareFilesystemSnapshot;
+        H2KContentRepository.prepareFilesystemSnapshot = async root => {
+            const plan = await originalPrepare.call(H2KContentRepository, root);
+            if (root.name === "reject-this-snapshot") {
+                return {
+                    preparedEntries: plan.preparedEntries,
+                    buildSnapshot() { throw new Error("injected batch snapshot failure"); }
+                };
+            }
+            return plan;
+        };
+        try {
+            const filesystems = ["batch-atomic-a", "batch-atomic-b", "batch-atomic-c"].map((nodeID, index) => {
+                const fs = new FileSystem(nodeID);
+                fs.root.name = index === 1 ? "reject-this-snapshot" : "C:";
+                fs.root.files["value.txt"] = {
+                    type: "file", name: "value.txt", owner: 0, extension: "txt",
+                    size: 10, attributes: {}, permissions: {}, content: "payload-" + index
+                };
+                return fs;
+            });
+            const rejected = await FileSystem.saveMany(filesystems).then(
+                () => false,
+                error => error.message === "injected batch snapshot failure"
+            );
+            const counts = await H2KIndexedDB.withTransactionStores(
+                ["filesystems", "contents", "contentIndex", "contentPacks"], "readonly",
+                (stores, transaction, setResult, fail) => {
+                    const requests = [
+                        stores.filesystems.count(), stores.contents.count(),
+                        stores.contentIndex.count(), stores.contentPacks.count()
+                    ];
+                    const values = [];
+                    let pending = requests.length;
+                    requests.forEach((request, index) => {
+                        request.onsuccess = () => {
+                            values[index] = request.result;
+                            if (--pending === 0) setResult(values);
+                        };
+                        request.onerror = () => fail(request.error);
+                    });
+                },
+                () => FileSystem.openDatabase()
+            );
+            return { rejected, counts };
+        } finally {
+            H2KContentRepository.prepareFilesystemSnapshot = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.rejected).toBe(true);
+    expect(result.counts).toEqual([0, 0, 0, 0]);
+});
+
+test("batch saves hold every node queue lane until the shared transaction completes", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_ordering__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.prepareFilesystemSnapshot;
+        let releaseFirst;
+        let releaseBatch;
+        let firstStartedResolve;
+        let batchStartedResolve;
+        let laterStarted = false;
+        const firstStarted = new Promise(resolve => { firstStartedResolve = resolve; });
+        const batchStarted = new Promise(resolve => { batchStartedResolve = resolve; });
+        const firstGate = new Promise(resolve => { releaseFirst = resolve; });
+        const batchGate = new Promise(resolve => { releaseBatch = resolve; });
+        H2KContentRepository.prepareFilesystemSnapshot = async root => {
+            const content = root.files["value.txt"].content;
+            if (content === "older") {
+                firstStartedResolve();
+                await firstGate;
+            } else if (content === "batch") {
+                batchStartedResolve();
+                await batchGate;
+            } else if (content === "later") {
+                laterStarted = true;
+            }
+            return originalPrepare.call(H2KContentRepository, root);
+        };
+        const make = (nodeID, content) => {
+            const fs = new FileSystem(nodeID);
+            fs.root.files["value.txt"] = {
+                type: "file", name: "value.txt", owner: 0, extension: "txt",
+                size: content.length, attributes: {}, permissions: {}, content
+            };
+            return fs;
+        };
+        try {
+            const older = make("ordered-batch-a", "older");
+            const batchA = make("ordered-batch-a", "batch");
+            const batchB = make("ordered-batch-b", "batch");
+            const firstSave = older.save();
+            await firstStarted;
+            const batchSave = FileSystem.saveMany([batchA, batchB]);
+            releaseFirst();
+            await batchStarted;
+            const later = make("ordered-batch-a", "later");
+            const laterSave = later.save();
+            await Promise.resolve();
+            const laterStartedBeforeBatchCommit = laterStarted;
+            releaseBatch();
+            await Promise.all([firstSave, batchSave, laterSave]);
+            const finalA = await FileSystem.load("ordered-batch-a");
+            const finalB = await FileSystem.load("ordered-batch-b");
+            return {
+                laterStartedBeforeBatchCommit,
+                finalA: finalA.root.files["value.txt"].content,
+                finalB: finalB.root.files["value.txt"].content
+            };
+        } finally {
+            releaseFirst();
+            releaseBatch();
+            H2KContentRepository.prepareFilesystemSnapshot = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.laterStartedBeforeBatchCommit).toBe(false);
+    expect(result.finalA).toBe("later");
+    expect(result.finalB).toBe("batch");
+});
+
+test("DELETEALL drain waits for every admitted batch lane and blocks its transaction", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_deleteall__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.prepareFilesystemSnapshot;
+        let release;
+        let startedResolve;
+        const started = new Promise(resolve => { startedResolve = resolve; });
+        const gate = new Promise(resolve => { release = resolve; });
+        H2KContentRepository.prepareFilesystemSnapshot = async root => {
+            startedResolve();
+            await gate;
+            return originalPrepare.call(H2KContentRepository, root);
+        };
+        try {
+            const filesystems = ["batch-reset-a", "batch-reset-b"].map(nodeID => {
+                const fs = new FileSystem(nodeID);
+                fs.root.files["value.txt"] = {
+                    type: "file", name: "value.txt", owner: 0, extension: "txt",
+                    size: 4, attributes: {}, permissions: {}, content: "data"
+                };
+                return fs;
+            });
+            const save = FileSystem.saveMany(filesystems);
+            await started;
+            H2K_PERSISTENCE_DISABLED = true;
+            let drained = false;
+            const drain = FileSystem.drainPersistence().then(() => { drained = true; });
+            await Promise.resolve();
+            const waitedForPreparation = !drained;
+            release();
+            const rejected = await save.then(() => false, () => true);
+            await drain;
+            const count = await FileSystem.withTransaction("readonly", (store, transaction, setResult, fail) => {
+                const request = store.count();
+                request.onsuccess = () => setResult(request.result);
+                request.onerror = () => fail(request.error);
+            });
+            return { waitedForPreparation, rejected, drained, count };
+        } finally {
+            release();
+            H2K_PERSISTENCE_DISABLED = false;
+            H2KContentRepository.prepareFilesystemSnapshot = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.waitedForPreparation).toBe(true);
+    expect(result.rejected).toBe(true);
+    expect(result.drained).toBe(true);
+    expect(result.count).toBe(0);
+});
+
 test("production FileSystem save and load use content references while retaining legacy reads", async ({ page }) => {
     const dbName = "__h2k_production_content_save_load__";
     await installTemporaryFilesystemDatabase(page, dbName);
