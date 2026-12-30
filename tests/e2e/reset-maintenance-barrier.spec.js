@@ -71,19 +71,46 @@ test("maintenance admission is rejected after reset begins", async ({ page }) =>
     expect(result).toEqual({ acquired: false, active: 0 });
 });
 
-test("a failed reset drain prevents database deletion", async ({ page }) => {
+test("a failed brute checkpoint does not prevent destructive reset", async ({ page }) => {
     await loadPersistence(page);
     const result = await page.evaluate(async () => {
         let deleteCalls = 0;
-        indexedDB.deleteDatabase = () => { deleteCalls++; return {}; };
+        indexedDB.deleteDatabase = () => {
+            deleteCalls++;
+            const request = {};
+            queueMicrotask(() => request.onsuccess?.());
+            return request;
+        };
         window.player = { bruteWindow: [] };
         H2K_BRUTE_SAVE_PROMISE = Promise.reject(new Error("checkpoint failure"));
-        try {
-            await H2K_resetGameData();
-            return { rejected: false, deleteCalls };
-        } catch (error) {
-            return { rejected: error.message === "checkpoint failure", deleteCalls };
-        }
+        const outcome = await H2K_resetGameData();
+        return { status: outcome.status, deleteCalls };
     });
-    expect(result).toEqual({ rejected: true, deleteCalls: 0 });
+    expect(result).toEqual({ status: "deleted", deleteCalls: 1 });
+});
+
+test("a rejected reset can be retried instead of reusing a poisoned promise", async ({ page }) => {
+    await loadPersistence(page);
+    const result = await page.evaluate(async () => {
+        let deleteCalls = 0;
+        indexedDB.deleteDatabase = () => {
+            deleteCalls++;
+            if (deleteCalls === 1) throw new Error("temporary delete failure");
+            const request = {};
+            queueMicrotask(() => request.onsuccess?.());
+            return request;
+        };
+        window.player = { bruteWindow: [] };
+        H2K_BRUTE_SAVE_PROMISE = Promise.resolve();
+        let firstRejected = false;
+        try { await H2K_resetGameData(); }
+        catch (error) { firstRejected = error.message === "temporary delete failure"; }
+        const second = await H2K_resetGameData();
+        return { firstRejected, secondStatus: second.status, deleteCalls };
+    });
+    expect(result).toEqual({
+        firstRejected: true,
+        secondStatus: "deleted",
+        deleteCalls: 2
+    });
 });
