@@ -313,7 +313,7 @@ test("filesystem content adapter round-trips a detached tree and preserves local
         const dbName = "__h2k_filesystem_adapter_test__";
         const openTestDatabase = () => new Promise((resolve, reject) => {
             const request = indexedDB.open(dbName, 1);
-            request.onupgradeneeded = () => { request.result.createObjectStore("contents"); request.result.createObjectStore("filesystems"); };
+            request.onupgradeneeded = () => { request.result.createObjectStore("contents"); request.result.createObjectStore("filesystems"); request.result.createObjectStore("contentPacks"); request.result.createObjectStore("contentIndex"); };
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
         });
@@ -394,7 +394,7 @@ test("filesystem content adapter round-trips a detached tree and preserves local
                 },
                 runtimeRefsRemoved: !("contentId" in docs["readme.txt"]) && !("contentEncoding" in docs["readme.txt"]),
                 legacyContent: legacy.root.files["legacy.txt"].content,
-                contentIds: saved.contentIds
+                savedReferenceCount: Object.keys(saved.references).length
             };
         } finally {
             await new Promise((resolve, reject) => {
@@ -407,7 +407,7 @@ test("filesystem content adapter round-trips a detached tree and preserves local
     });
 
     expect(result.originalStillInline).toBe(true);
-    expect(result.formatVersion).toBe(1);
+    expect(result.formatVersion).toBe(2);
     expect(result.persistedFileHasNoInlineContent).toBe(true);
     expect(result.deduplicatedCopies).toBe(true);
     expect(result.idsShared).toBe(true);
@@ -420,6 +420,7 @@ test("filesystem content adapter round-trips a detached tree and preserves local
         permissions: { "20": { read: true } }
     });
     expect(result.runtimeRefsRemoved).toBe(true);
+    expect(result.savedReferenceCount).toBe(3);
     expect(result.legacyContent).toBe("legacy");
 });
 
@@ -435,6 +436,8 @@ test("content save coordinator captures snapshots immediately and preserves per-
             request.onupgradeneeded = () => {
                 request.result.createObjectStore("contents");
                 request.result.createObjectStore("filesystems");
+                request.result.createObjectStore("contentPacks");
+                request.result.createObjectStore("contentIndex");
             };
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
