@@ -84,7 +84,10 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
             }
             return fs;
         });
-        await FileSystem.saveMany(filesystems);
+        let timing = null;
+        await FileSystem.saveMany(filesystems, {
+            onTiming: metrics => { timing = metrics; }
+        });
         const gc = await H2KContentGarbageCollector.collect({
             openDatabase: () => FileSystem.openDatabase()
         });
@@ -115,6 +118,7 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
         ));
         const shared = filesystems.map(fs => snapshotsByNode.get(fs.nodeID).root.files["shared.txt"]);
         return {
+            timing,
             loadedCount: loaded.length,
             snapshotCount: records.snapshots.length,
             gcStatus: gc.status,
@@ -135,6 +139,17 @@ test("production batch save atomically persists 50 filesystems and deduplicates 
     });
     await cleanupTemporaryFilesystemDatabase(page, dbName);
 
+    expect(result.timing.filesystemCount).toBe(50);
+    expect(result.timing.transaction).not.toBeNull();
+    expect(result.timing.transaction.preparedEntryCount).toBe(200);
+    expect(result.timing.transaction.payloadGroupCount).toBe(151);
+    expect(result.timing.transaction.contentIndexLookupCount).toBe(151);
+    expect(result.timing.transaction.contentIndexWriteCount).toBe(151);
+    expect(result.timing.transaction.packWriteCount).toBeGreaterThan(1);
+    expect(result.timing.transaction.filesystemPutCount).toBe(50);
+    expect(result.timing.transaction.databaseOpenMs).toBeGreaterThanOrEqual(0);
+    expect(result.timing.transaction.payloadResolutionWallMs).toBeGreaterThan(0);
+    expect(result.timing.transaction.filesystemPutWallMs).toBeGreaterThan(0);
     expect(result.loadedCount).toBe(50);
     expect(result.snapshotCount).toBe(50);
     expect(result.gcStatus).toBe("collected");
