@@ -608,3 +608,28 @@ Medians: 3.619s generation, 15.683s persistence, 1.842s preparation wall time, 1
 The first repetition was slower than the latter two, consistent with run-to-run variation; do not tune to a single repetition. Compared with the post-PR #58 persistence range of roughly 59–72s, these runs are about 66–80% lower. The median is still about 6.3 times the pre-PR #58 persistence baseline (~2.5s), so the regression is improved but not resolved. Full first-frame readiness across the three repetitions was 26.92s, 21.06s, and 19.73s; email population/persistence and other startup phases remain separate from the filesystem phase.
 
 PR #64 remains draft and unmerged. Preserve the current atomic four-store batch commit, per-node queue reservations through commit/abort, reset-drain visibility, COW semantics, and conservative GC invariants. Next: inspect and instrument transaction-internal stages (existing pack/index lookups, validation, writes, and commit completion) before considering any algorithm or batch-size change. GC remains developer-invoked only; its separate two-connection race and large-world performance gaps remain open.
+
+
+## PR #64 — transaction-stage profiling and latest verification (2026-12-30)
+
+**Status: IMPLEMENTED — AUTOMATED-VERIFIED; PERFORMANCE REGRESSION STILL OPEN.** Latest branch head: `ce3d72b0cb3af1de7e12d26186cc0b4f7dfa5173`. Actions [#611](https://github.com/Doomlazer/Hacker2000/actions/runs/52687910576) completed successfully: full browser regression **40/40**, then three headed-Edge fresh-world repetitions, with no page errors. Each repetition created and persisted 9,986 filesystems in 200 batches.
+
+| Run | Generation | Persistence | Transaction | Filesystem phase | First frame |
+|---|---:|---:|---:|---:|---:|
+| 1 | 3.990s | 18.151s | 15.284s | 22.160s | 24.194s |
+| 2 | 4.080s | 18.680s | 15.920s | 22.790s | 25.040s |
+| 3 | 4.129s | 19.569s | 16.856s | 23.717s | 25.394s |
+
+Medians: 4.080s generation, 18.680s persistence, 15.920s transaction, 22.790s filesystem phase, and 25.040s first frame. Preparation wall time was 2.118s, 2.040s, and 2.012s. Compared with the post-PR #58 59–72s persistence range, this is materially faster, but still far above the pre-PR #58 ~2.5s persistence baseline. Do not merge.
+
+The transaction-stage aggregation is now present in the startup completion event. For the three runs, aggregate stage durations were:
+- Payload resolution: 11.445s / 12.130s / 13.159s.
+- Pack writes: 0.624s / 0.620s / 0.639s.
+- Snapshot construction: 0.976s / 0.980s / 0.955s.
+- Filesystem puts: 2.732s / 2.700s / 2.567s.
+- Database open: 0.094s / 0.105s / 0.105s.
+- Transaction wall: 15.265s / 15.900s / 16.837s.
+
+Each run handled 9,986 filesystem snapshots, 199,738 prepared entries, 199,738 content-index lookups and writes, and 1,598 pack writes. These stage durations are aggregated across 200 sequential batch transactions; they are not one single transaction's duration. Payload resolution is the largest measured internal stage. The next investigation should isolate the repeated content-index/legacy lookup and payload validation/reuse work inside that stage before changing algorithms or batch size.
+
+Instrumentation now aggregates numeric nested transaction-stage metrics from each `saveMany()` callback into sampled batch events and `filesystem-generation-complete`. Do not confuse summed per-plan preparation work with elapsed wall time. Preserve atomic four-store writes, per-node queue reservations through commit/abort, reset-drain visibility, immutable content and per-computer COW, and GC liveness/fail-closed behavior. GC remains developer-invoked only; its separate two-connection race and large-world performance gaps remain open.
