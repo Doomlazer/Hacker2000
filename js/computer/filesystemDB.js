@@ -35,7 +35,7 @@ class H2KMaintenanceBarrier {
  */
 class H2KIndexedDB {
     static DB_NAME = "VirtualFileSystemDB";
-    static DB_VERSION = 4;
+    static DB_VERSION = 5;
 
     static openDatabase() {
         return new Promise((resolve, reject) => {
@@ -45,7 +45,14 @@ class H2KIndexedDB {
                 if (!db.objectStoreNames.contains("filesystems")) db.createObjectStore("filesystems");
                 if (!db.objectStoreNames.contains("arrays")) db.createObjectStore("arrays");
                 if (!db.objectStoreNames.contains("contents")) db.createObjectStore("contents");
-                if (!db.objectStoreNames.contains("contentPacks")) db.createObjectStore("contentPacks");
+                if (!db.objectStoreNames.contains("contentPacks")) {
+                    const packs = db.createObjectStore("contentPacks");
+                    packs.createIndex("byContentId", "contentIds", { unique: false, multiEntry: true });
+                } else if (!request.transaction.objectStore("contentPacks").indexNames.contains("byContentId")) {
+                    request.transaction.objectStore("contentPacks").createIndex(
+                        "byContentId", "contentIds", { unique: false, multiEntry: true }
+                    );
+                }
                 if (!db.objectStoreNames.contains("contentIndex")) db.createObjectStore("contentIndex");
             };
             request.onsuccess = () => resolve(request.result);
@@ -826,6 +833,7 @@ class H2KContentRepository {
                 const transactionCallbackStartedAt = timingEnabled ? performance.now() : 0;
                 const resolved = Object.create(null);
                 const newPacks = [];
+                const stagedContentById = new Map();
                 let activePackId = null;
                 let activePackEntries = [];
                 let activePackBytes = 0;
@@ -841,6 +849,9 @@ class H2KContentRepository {
                     newPacks.push({
                         packVersion: 1,
                         packId: activePackId,
+                        contentIds: activePackEntries
+                            .filter(entry => entry !== null && entry !== undefined)
+                            .map(entry => entry.contentId),
                         entries: activePackEntries
                     });
                     activePackId = null;
@@ -1089,98 +1100,129 @@ class H2KContentRepository {
                 const resolvePayloadGroupFast = (group, candidate, collision, onResolved) => {
                     if (failed) return;
                     const prepared = group.prepared;
-                    if (activePackEntries.length > 0 &&
-                        (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
-                         activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
-                        finishActivePack();
-                    }
-                    if (!activePackId) activePackId = createPackId();
-                    const locator = {
-                        kind: "pack",
-                        packId: activePackId,
-                        entryIndex: activePackEntries.length
-                    };
-                    const record = Object.assign({}, prepared.record, { contentId: candidate });
-                    const packEntries = activePackEntries;
-                    const entryIndex = packEntries.length;
-                    packEntries.push(record);
-                    activePackBytes += record.byteLength;
-                    if (timingEnabled) timing.contentIndexLookupCount++;
-                    const addRequest = stores.contentIndex.add({
-                        contentId: candidate,
-                        locator,
-                        encoding: record.encoding,
-                        byteLength: record.byteLength
-                    }, candidate);
-                    addRequest.onerror = event => {
-                        if (addRequest.error?.name !== "ConstraintError") {
-                            failed = true;
-                            fail(addRequest.error || new Error("Content index insertion failed."));
-                            return;
+                    const staged = stagedContentById.get(candidate);
+                    if (staged) {
+                        const existing = staged.record;
+                        if (H2KContentRepository._payloadsEqual(existing, prepared.record)) {
+                            onResolved({ contentId: candidate, encoding: prepared.record.encoding, locator: staged.locator });
+                        } else {
+                            resolvePayloadGroupFast(group, prepared.contentId + "~" + (collision + 1),
+                                collision + 1, onResolved);
                         }
-                        // A duplicate key is the expected signal that content
-                        // already exists. Suppress the request's default abort so
-                        // the existing immutable payload can be verified below.
-                        event.preventDefault();
-                        event.stopPropagation();
-                        // Keep the reserved locator index stable for other requests
-                        // already queued in this transaction, but do not retain the
-                        // duplicate payload in the eventual pack.
-                        packEntries[entryIndex] = null;
-                        if (timingEnabled) timing.contentIndexLookupCount++;
-                        const indexRequest = stores.contentIndex.get(candidate);
-                        indexRequest.onerror = () => {
-                            failed = true;
-                            fail(indexRequest.error || new Error("Content index lookup failed."));
-                        };
-                        indexRequest.onsuccess = () => {
-                            if (failed) return;
-                            let indexed;
+                        return;
+                    }
+
+                    // New-format packs are indexed by their contentIds array.
+                    // IndexedDB maintains these multi-entry entries as part of
+                    // the single pack insertion; no per-payload index write.
+                    if (timingEnabled) timing.contentIndexLookupCount++;
+                    const packRequest = stores.contentPacks.index("byContentId").get(candidate);
+                    packRequest.onerror = () => {
+                        failed = true;
+                        fail(packRequest.error || new Error("Packed content lookup failed."));
+                    };
+                    packRequest.onsuccess = () => {
+                        if (failed) return;
+                        const pack = packRequest.result;
+                        if (pack !== undefined) {
+                            const entryIndex = pack.entries?.findIndex(entry =>
+                                entry && entry.contentId === candidate
+                            ) ?? -1;
+                            if (pack.packVersion !== 1 || entryIndex < 0) {
+                                failed = true;
+                                fail(new Error("Multi-entry content index points to a malformed pack: " + candidate));
+                                return;
+                            }
+                            const existing = pack.entries[entryIndex];
                             try {
-                                if (indexRequest.result === undefined) {
-                                    throw new Error("Content index key conflict could not be read: " + candidate);
+                                const validated = H2KContentRepository.validateRecord(existing, candidate);
+                                if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
+                                    onResolved({
+                                        contentId: candidate,
+                                        encoding: prepared.record.encoding,
+                                        locator: { kind: "pack", packId: pack.packId, entryIndex }
+                                    });
+                                } else {
+                                    resolvePayloadGroupFast(group, prepared.contentId + "~" + (collision + 1),
+                                        collision + 1, onResolved);
                                 }
-                                indexed = H2KContentRepository.validateIndexRecord(indexRequest.result, candidate);
                             } catch (error) {
                                 failed = true;
                                 fail(error);
-                                return;
                             }
-                            readLocatorRecord(indexed.locator, existingRecord => {
-                                if (failed) return;
+                            return;
+                        }
+
+                        // Backward compatibility for v4 packs and legacy content:
+                        // those records already have a direct contentIndex entry.
+                        if (timingEnabled) timing.contentIndexLookupCount++;
+                        const oldIndexRequest = stores.contentIndex.get(candidate);
+                        oldIndexRequest.onerror = () => {
+                            failed = true;
+                            fail(oldIndexRequest.error || new Error("Content index lookup failed."));
+                        };
+                        oldIndexRequest.onsuccess = () => {
+                            if (failed) return;
+                            if (oldIndexRequest.result !== undefined) {
+                                let indexed;
                                 try {
-                                    if (!existingRecord) {
-                                        throw new Error("Indexed content locator points to a missing payload: " + candidate);
-                                    }
-                                    const validated = H2KContentRepository.validateRecord(existingRecord, candidate);
-                                    if (validated.encoding !== indexed.encoding ||
-                                        validated.byteLength !== indexed.byteLength) {
-                                        throw new Error("Content index metadata does not match its payload: " + candidate);
-                                    }
-                                    if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
-                                        onResolved({
-                                            contentId: candidate,
-                                            encoding: prepared.record.encoding,
-                                            locator: indexed.locator
-                                        });
-                                    } else {
-                                        resolvePayloadGroupFast(group, prepared.contentId + "~" + (collision + 1),
-                                            collision + 1, onResolved);
-                                    }
+                                    indexed = H2KContentRepository.validateIndexRecord(
+                                        oldIndexRequest.result, candidate
+                                    );
                                 } catch (error) {
                                     failed = true;
                                     fail(error);
+                                    return;
                                 }
+                                readLocatorRecord(indexed.locator, existingRecord => {
+                                    try {
+                                        if (!existingRecord) throw new Error(
+                                            "Indexed content locator points to a missing payload: " + candidate
+                                        );
+                                        const validated = H2KContentRepository.validateRecord(existingRecord, candidate);
+                                        if (validated.encoding !== indexed.encoding ||
+                                            validated.byteLength !== indexed.byteLength) {
+                                            throw new Error("Content index metadata does not match its payload: " + candidate);
+                                        }
+                                        if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
+                                            onResolved({
+                                                contentId: candidate,
+                                                encoding: prepared.record.encoding,
+                                                locator: indexed.locator
+                                            });
+                                        } else {
+                                            resolvePayloadGroupFast(group, prepared.contentId + "~" + (collision + 1),
+                                                collision + 1, onResolved);
+                                        }
+                                    } catch (error) {
+                                        failed = true;
+                                        fail(error);
+                                    }
+                                });
+                                return;
+                            }
+
+                            if (activePackEntries.length > 0 &&
+                                (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
+                                 activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
+                                finishActivePack();
+                            }
+                            if (!activePackId) activePackId = createPackId();
+                            const locator = {
+                                kind: "pack",
+                                packId: activePackId,
+                                entryIndex: activePackEntries.length
+                            };
+                            const record = Object.assign({}, prepared.record, { contentId: candidate });
+                            activePackEntries.push(record);
+                            activePackBytes += record.byteLength;
+                            stagedContentById.set(candidate, { record, locator });
+                            onResolved({
+                                contentId: candidate,
+                                encoding: record.encoding,
+                                locator
                             });
                         };
-                    };
-                    addRequest.onsuccess = () => {
-                        if (timingEnabled) timing.contentIndexWriteCount++;
-                        onResolved({
-                            contentId: candidate,
-                            encoding: prepared.record.encoding,
-                            locator
-                        });
                     };
                 };
 
