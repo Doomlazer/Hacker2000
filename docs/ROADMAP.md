@@ -149,3 +149,14 @@ Next gate: implement the proposed immutable content-pack layout described in `do
 - Save-time index metadata is now checked for identity, encoding, byte length and valid legacy/pack locator shape before following the locator; payload metadata is cross-checked before reuse.
 - Added browser coverage for multi-pack save/restore and malformed index records preserving the previously committed filesystem snapshot.
 - No schema migration, GC, quota stress, cross-tab ordering or gameplay changes. Next gate: focused persistence tests, then full headed-Edge regression and merge if green.
+
+
+## Packed content persistence hardening — completed
+
+**VERIFIED — MERGED** in PR #59, squash commit `64d38ad642d28681678ade4add0ca9ad346435d8` (tested head `d49c2b6b03e4e92146e3d576aef4b12767bdfbd9`). Full browser regression #539 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52653720178.
+
+- Newly created packs: maximum 128 entries and 1 MiB aggregate payload bytes; an individual payload above 1 MiB is allowed alone.
+- Saves split content across packs while preserving atomic pack/index/filesystem snapshot commits.
+- Save-time content-index identity, encoding, byte length, and locator shape are validated; referenced payload metadata is cross-checked.
+- Malformed index records reject the save and preserve the previously committed snapshot.
+- No schema change, migration, GC, cross-tab ordering guarantee, or gameplay change. Next architectural gate remains a conservative GC design that accounts for legacy inline snapshots, v1 refs, v2 pack locators, active writes, and crash recovery.
