@@ -740,15 +740,19 @@ class H2KContentRepository {
     ) {
         const validationError = H2KContentRepository._validateBatch(nodeID, preparedEntries, buildSnapshot);
         if (validationError) return Promise.reject(validationError);
+
         return H2KIndexedDB.withTransactionStores(
             ["filesystems", "contents", "contentIndex", "contentPacks"], "readwrite",
             (stores, transaction, setResult, fail) => {
                 const resolved = Object.create(null);
-                const inBatch = new Map();
                 const newPacks = [];
                 let activePackId = null;
                 let activePackEntries = [];
                 let activePackBytes = 0;
+                let completedGroups = 0;
+                let payloadGroupsTotal = 0;
+                let failed = false;
+
                 const createPackId = () => "pack:" + (globalThis.crypto?.randomUUID
                     ? globalThis.crypto.randomUUID()
                     : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
@@ -763,7 +767,6 @@ class H2KContentRepository {
                     activePackEntries = [];
                     activePackBytes = 0;
                 };
-                let index = 0;
                 const readLocatorRecord = (locator, callback) => {
                     if (locator.kind === "legacy") {
                         const request = stores.contents.get(locator.contentId);
@@ -773,123 +776,257 @@ class H2KContentRepository {
                         const request = stores.contentPacks.get(locator.packId);
                         request.onerror = () => fail(request.error || new Error("Content pack lookup failed."));
                         request.onsuccess = () => callback(request.result?.entries?.[locator.entryIndex]);
-                    } else fail(new Error("Unknown content index locator."));
-                };
-                const resolveEntry = (entry, candidate, collision) => {
-                    const prepared = entry.prepared;
-                    const batched = inBatch.get(candidate);
-                    if (batched) {
-                        if (H2KContentRepository._payloadsEqual(batched.record, prepared.record)) {
-                            resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator: batched.locator };
-                            insertNext();
-                        } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
-                        return;
+                    } else {
+                        fail(new Error("Unknown content index locator."));
                     }
+                };
+
+                const finish = () => {
+                    if (failed || completedGroups !== payloadGroupsTotal) return;
+                    finishActivePack();
+
+                    const writeFilesystem = () => {
+                        let snapshot;
+                        try {
+                            snapshot = buildSnapshot(Object.assign({}, resolved));
+                            if (snapshot === undefined) {
+                                throw new TypeError("The filesystem snapshot builder returned undefined.");
+                            }
+                        } catch (error) {
+                            failed = true;
+                            fail(error);
+                            return;
+                        }
+                        const request = stores.filesystems.put(snapshot, nodeID);
+                        request.onerror = () => {
+                            failed = true;
+                            fail(request.error || new Error("Filesystem snapshot write failed."));
+                        };
+                        request.onsuccess = () => setResult({
+                            nodeID,
+                            references: Object.assign({}, resolved)
+                        });
+                    };
+
+                    const writePackAt = packIndex => {
+                        if (packIndex >= newPacks.length) {
+                            writeFilesystem();
+                            return;
+                        }
+                        const pack = newPacks[packIndex];
+                        const request = stores.contentPacks.add(pack, pack.packId);
+                        request.onerror = () => {
+                            failed = true;
+                            fail(request.error || new Error("Content pack insertion failed."));
+                        };
+                        request.onsuccess = () => writePackAt(packIndex + 1);
+                    };
+                    writePackAt(0);
+                };
+
+                // Resolve one payload group. Every group's initial index lookup is
+                // enqueued immediately, rather than serializing all file lookups
+                // behind the previous file's index/content/index-write callbacks.
+                // This keeps IndexedDB work concurrent while preserving atomicity.
+                const resolvePayloadGroup = (group, candidate, collision, onResolved) => {
+                    if (failed) return;
+
+                    const prepared = group.prepared;
                     const indexRequest = stores.contentIndex.get(candidate);
-                    indexRequest.onerror = () => fail(indexRequest.error || new Error("Content index lookup failed."));
+                    indexRequest.onerror = () => {
+                        failed = true;
+                        fail(indexRequest.error || new Error("Content index lookup failed."));
+                    };
                     indexRequest.onsuccess = () => {
+                        if (failed) return;
                         const indexed = indexRequest.result;
-                        const compareExisting = indexRecord => readLocatorRecord(indexRecord.locator, record => {
+
+                        const reuseLegacyOrCreate = () => {
+                            const legacyRequest = stores.contents.get(candidate);
+                            legacyRequest.onerror = () => {
+                                failed = true;
+                                fail(legacyRequest.error || new Error("Legacy content lookup failed."));
+                            };
+                            legacyRequest.onsuccess = () => {
+                                if (failed) return;
+                                const legacy = legacyRequest.result;
+                                if (legacy !== undefined) {
+                                    if (H2KContentRepository._payloadsEqual(legacy, prepared.record)) {
+                                        const locator = { kind: "legacy", contentId: candidate };
+                                        const putIndex = stores.contentIndex.put({
+                                            contentId: candidate,
+                                            locator,
+                                            encoding: prepared.record.encoding,
+                                            byteLength: prepared.record.byteLength
+                                        }, candidate);
+                                        putIndex.onerror = () => {
+                                            failed = true;
+                                            fail(putIndex.error || new Error("Content index write failed."));
+                                        };
+                                        putIndex.onsuccess = () => onResolved({
+                                            contentId: candidate,
+                                            encoding: prepared.record.encoding,
+                                            locator
+                                        });
+                                        return;
+                                    }
+                                    resolvePayloadGroup(group, prepared.contentId + "~" + (collision + 1),
+                                        collision + 1, onResolved);
+                                    return;
+                                }
+
+                                if (activePackEntries.length > 0 &&
+                                    (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
+                                     activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
+                                    finishActivePack();
+                                }
+                                if (!activePackId) activePackId = createPackId();
+                                const locator = {
+                                    kind: "pack",
+                                    packId: activePackId,
+                                    entryIndex: activePackEntries.length
+                                };
+                                const record = Object.assign({}, prepared.record, { contentId: candidate });
+                                activePackEntries.push(record);
+                                activePackBytes += record.byteLength;
+                                const putIndex = stores.contentIndex.put({
+                                    contentId: candidate,
+                                    locator,
+                                    encoding: record.encoding,
+                                    byteLength: record.byteLength
+                                }, candidate);
+                                putIndex.onerror = () => {
+                                    failed = true;
+                                    fail(putIndex.error || new Error("Content index write failed."));
+                                };
+                                putIndex.onsuccess = () => onResolved({
+                                    contentId: candidate,
+                                    encoding: record.encoding,
+                                    locator
+                                });
+                            };
+                        };
+
+                        if (indexed === undefined) {
+                            reuseLegacyOrCreate();
+                            return;
+                        }
+
+                        let validatedIndex;
+                        try {
+                            validatedIndex = H2KContentRepository.validateIndexRecord(indexed, candidate);
+                        } catch (error) {
+                            failed = true;
+                            fail(error);
+                            return;
+                        }
+                        readLocatorRecord(validatedIndex.locator, record => {
+                            if (failed) return;
                             try {
-                                if (!record) throw new Error("Indexed content locator points to a missing payload: " + candidate);
+                                if (!record) {
+                                    throw new Error("Indexed content locator points to a missing payload: " + candidate);
+                                }
                                 const validated = H2KContentRepository.validateRecord(record, candidate);
-                                if (validated.encoding !== indexRecord.encoding ||
-                                    validated.byteLength !== indexRecord.byteLength) {
+                                if (validated.encoding !== validatedIndex.encoding ||
+                                    validated.byteLength !== validatedIndex.byteLength) {
                                     throw new Error("Content index metadata does not match its payload: " + candidate);
                                 }
                                 if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
-                                    resolved[entry.referenceKey] = {
+                                    onResolved({
                                         contentId: candidate,
                                         encoding: prepared.record.encoding,
-                                        locator: indexRecord.locator
-                                    };
-                                    insertNext();
-                                } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
-                            } catch (error) { fail(error); }
+                                        locator: validatedIndex.locator
+                                    });
+                                } else {
+                                    resolvePayloadGroup(group, prepared.contentId + "~" + (collision + 1),
+                                        collision + 1, onResolved);
+                                }
+                            } catch (error) {
+                                failed = true;
+                                fail(error);
+                            }
                         });
-                        if (indexed !== undefined) {
-                            let validatedIndex;
-                            try {
-                                validatedIndex = H2KContentRepository.validateIndexRecord(indexed, candidate);
-                            } catch (error) { fail(error); return; }
-                            compareExisting(validatedIndex);
-                            return;
-                        }
-                        const legacyRequest = stores.contents.get(candidate);
-                        legacyRequest.onerror = () => fail(legacyRequest.error || new Error("Legacy content lookup failed."));
-                        legacyRequest.onsuccess = () => {
-                            const legacy = legacyRequest.result;
-                            if (legacy !== undefined) {
-                                if (H2KContentRepository._payloadsEqual(legacy, prepared.record)) {
-                                    const locator = { kind: "legacy", contentId: candidate };
-                                    const putIndex = stores.contentIndex.put({
-                                        contentId: candidate, locator, encoding: prepared.record.encoding,
-                                        byteLength: prepared.record.byteLength
-                                    }, candidate);
-                                    putIndex.onerror = () => fail(putIndex.error || new Error("Content index write failed."));
-                                    putIndex.onsuccess = () => {
-                                        resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator };
-                                        insertNext();
-                                    };
-                                } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
-                                return;
-                            }
-                            if (activePackEntries.length > 0 &&
-                                (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
-                                 activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
-                                finishActivePack();
-                            }
-                            if (!activePackId) activePackId = createPackId();
-                            const locator = {
-                                kind: "pack",
-                                packId: activePackId,
-                                entryIndex: activePackEntries.length
-                            };
-                            const record = Object.assign({}, prepared.record, { contentId: candidate });
-                            activePackEntries.push(record);
-                            activePackBytes += record.byteLength;
-                            inBatch.set(candidate, { record, locator });
-                            const putIndex = stores.contentIndex.put({
-                                contentId: candidate, locator, encoding: record.encoding, byteLength: record.byteLength
-                            }, candidate);
-                            putIndex.onerror = () => fail(putIndex.error || new Error("Content index write failed."));
-                            putIndex.onsuccess = () => {
-                                resolved[entry.referenceKey] = { contentId: candidate, encoding: record.encoding, locator };
-                                insertNext();
-                            };
-                        };
                     };
                 };
-                const insertNext = () => {
-                    if (index >= preparedEntries.length) {
-                        finishActivePack();
-                        const writeFilesystem = () => {
-                            let snapshot;
-                            try { snapshot = buildSnapshot(Object.assign({}, resolved)); }
-                            catch (error) { fail(error); return; }
-                            const request = stores.filesystems.put(snapshot, nodeID);
-                            request.onerror = () => fail(request.error || new Error("Filesystem snapshot write failed."));
-                            request.onsuccess = () => setResult({ nodeID, references: Object.assign({}, resolved) });
-                        };
-                        const writePackAt = packIndex => {
-                            if (packIndex >= newPacks.length) { writeFilesystem(); return; }
-                            const pack = newPacks[packIndex];
-                            const request = stores.contentPacks.add(pack, pack.packId);
-                            request.onerror = () => fail(request.error || new Error("Content pack insertion failed."));
-                            request.onsuccess = () => writePackAt(packIndex + 1);
-                        };
-                        writePackAt(0);
-                        return;
+
+                // Group equal content IDs before issuing requests. This avoids
+                // duplicate concurrent writes for repeated payloads within one
+                // filesystem while retaining collision-slot handling.
+                const groupsByContentId = new Map();
+                for (const entry of preparedEntries) {
+                    let entries = groupsByContentId.get(entry.prepared.contentId);
+                    if (!entries) {
+                        entries = [];
+                        groupsByContentId.set(entry.prepared.contentId, entries);
                     }
-                    const entry = preparedEntries[index++];
-                    resolveEntry(entry, entry.prepared.contentId, 0);
+                    entries.push(entry);
+                }
+
+                const payloadGroups = [];
+                for (const entries of groupsByContentId.values()) {
+                    const distinctPayloads = [];
+                    for (const entry of entries) {
+                        let group = distinctPayloads.find(candidate =>
+                            H2KContentRepository._payloadsEqual(candidate.prepared.record, entry.prepared.record)
+                        );
+                        if (!group) {
+                            group = { prepared: entry.prepared, entries: [] };
+                            distinctPayloads.push(group);
+                        }
+                        group.entries.push(entry);
+                    }
+                    // A true hash collision is exceptionally rare. Keep its
+                    // distinct payloads sequential so they receive deterministic
+                    // collision suffixes; ordinary unique hashes run in parallel.
+                    payloadGroups.push({ contentId: entries[0].prepared.contentId, groups: distinctPayloads });
+                }
+
+                const resolveDistinctPayloads = (hashGroup, groupIndex = 0) => {
+                    if (failed) return;
+                    if (groupIndex >= hashGroup.groups.length) return;
+                    const group = hashGroup.groups[groupIndex];
+                    resolvePayloadGroup(group, hashGroup.contentId, 0, reference => {
+                        for (const entry of group.entries) {
+                            resolved[entry.referenceKey] = reference;
+                        }
+                        resolveDistinctPayloads(hashGroup, groupIndex + 1);
+                    });
                 };
-                insertNext();
+
+                // Count payload groups rather than hash groups because a
+                // collision group may contain multiple distinct payloads.
+                for (const hashGroup of payloadGroups) {
+                    for (const group of hashGroup.groups) completedGroups += 0;
+                }
+                completedGroups = 0;
+                const totalPayloadGroups = payloadGroups.reduce((count, group) => count + group.groups.length, 0);
+                const finishPayloadGroup = () => {
+                    completedGroups++;
+                    finish();
+                };
+
+                const resolveHashGroup = (hashGroup, groupIndex = 0) => {
+                    if (failed) return;
+                    if (groupIndex >= hashGroup.groups.length) return;
+                    const group = hashGroup.groups[groupIndex];
+                    resolvePayloadGroup(group, hashGroup.contentId, 0, reference => {
+                        for (const entry of group.entries) {
+                            resolved[entry.referenceKey] = reference;
+                        }
+                        finishPayloadGroup();
+                        resolveHashGroup(hashGroup, groupIndex + 1);
+                    });
+                };
+
+                // Replace the finish target with the exact number of distinct
+                // payload groups and launch each hash group concurrently.
+                payloadGroupsTotal = totalPayloadGroups;
+                for (const hashGroup of payloadGroups) resolveHashGroup(hashGroup);
+                if (payloadGroupsTotal === 0) finish();
             },
             openDatabase
         );
     }
-
 }
 
 
