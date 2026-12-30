@@ -142,3 +142,10 @@ Next gate: implement the proposed immutable content-pack layout described in `do
 - 10,000-filesystem restore: 1,714 ms first reload; 1,679 ms second reload. Both meet the unchanged <3,000-ms target.
 - Production save/load, schema upgrade preservation, copy-on-write, mixed-format sparse loadMany, same-node ordering, and DELETEALL drain passed.
 - Deferred: bulk migration/recovery metadata, mark-and-sweep GC, quota stress, cross-tab logical ordering, and multi-node atomicity. PR #58 can be merged after GitHub confirms the tested head is mergeable.
+
+### Packed content persistence hardening
+
+- **IMPLEMENTED — VERIFICATION PENDING:** maintenance branch adds 128-entry / 1-MiB aggregate payload limits for newly created packs. A single payload larger than the byte target is stored alone, never rejected solely for size.
+- Save-time index metadata is now checked for identity, encoding, byte length and valid legacy/pack locator shape before following the locator; payload metadata is cross-checked before reuse.
+- Added browser coverage for multi-pack save/restore and malformed index records preserving the previously committed filesystem snapshot.
+- No schema migration, GC, quota stress, cross-tab ordering or gameplay changes. Next gate: focused persistence tests, then full headed-Edge regression and merge if green.
