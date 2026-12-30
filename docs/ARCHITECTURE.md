@@ -506,3 +506,12 @@ The earlier 207,294 distinct-payload count describes the pre-pack corpus; packs 
 **Status: VERIFIED — MERGED.** PR #59 was merged by squash as `64d38ad642d28681678ade4add0ca9ad346435d8` from tested head `d49c2b6b03e4e92146e3d576aef4b12767bdfbd9`. Full browser regression workflow #539 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52653720178.
 
 New immutable packs are bounded to 128 entries and 1 MiB aggregate payload bytes; a single payload larger than 1 MiB is permitted alone. Saves split across packs while retaining atomic pack/index/filesystem commits and direct locators. Save-time content-index records and referenced payload metadata are validated; malformed index state fails the save without replacing the prior snapshot. Schema v4 and existing pack format remain unchanged. See PR #59 for implementation and test details.
+
+
+## Conservative immutable content GC — design checkpoint
+
+**Status: PROPOSED — NOT IMPLEMENTED.** See [CONTENT_GC_DESIGN.md](CONTENT_GC_DESIGN.md) for the detailed contract. GC roots are exclusively persisted filesystem snapshots: legacy inline snapshots contribute no external references; v1 snapshots point to `contents`; v2 snapshots carry direct legacy or pack locators. `contentIndex` is a write-time lookup cache, never a liveness root.
+
+The proposed first implementation uses one readwrite IndexedDB transaction scoped to `filesystems`, `contents`, `contentIndex`, and `contentPacks`. It scans and validates every snapshot/reference before sweeping; malformed/unknown/missing/conflicting references abort the transaction. It removes dead legacy records and stale index rows, and deletes a pack only when none of its entries are live. Partially live packs remain immutable and are not compacted. Missing index entries for validated live references may be rebuilt; conflicting existing mappings abort.
+
+The overlapping transaction scope serializes GC against production content saves and filesystem deletes across database connections. Save payload preparation outside IndexedDB is safe because no reference is published until the later atomic save transaction. Crash/abort safety comes from one atomic transaction; no persisted GC phase marker is needed. This is not yet implemented or performance-verified. Before implementation, complete the production-writer audit, coordinate GC with DELETEALL/reset admission, and benchmark transaction duration/memory. No automatic or startup GC, schema change, migration, refcounts, or pack compaction is authorized by this design.
