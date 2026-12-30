@@ -189,6 +189,14 @@ async function saveAllArrays() {
     gUsers[3] = JSON.stringify(cast[0].displayLines);
     gUsers[4] = player.t2sVoice;
 
+    // Brute jobs have their own checkpoint record and must not be duplicated
+    // inside the slower whole-world/player snapshot. Otherwise a missing or
+    // interrupted bruteJobs write can silently resurrect an older password
+    // index from gUsers after reload.
+    const savedUsers = [...gUsers];
+    savedUsers[0] = { ...player };
+    delete savedUsers[0].bruteWindow;
+
     await ArrayStorage.saveMany([
         ["map", map],
         ["locations", locations],
@@ -198,7 +206,7 @@ async function saveAllArrays() {
         ["emailProviders", emailProviders],
         ["DNSServers", DNSServers],
         ["DNSKeys", DNSKeys],
-        ["gUsers", gUsers],
+        ["gUsers", savedUsers],
         ["nukes", nukes]
     ]);
 }
@@ -253,9 +261,17 @@ async function loadAllArrays() {
     //console.log("gUsers loaded", gUsers)
     drawFSProgress(++done, total);
     player = gUsers[0];
+    const legacyBruteJobs = player.bruteWindow;
     const savedBruteJobs = await ArrayStorage.load("bruteJobs");
     if (Array.isArray(savedBruteJobs)) {
         player.bruteWindow = savedBruteJobs;
+    } else if (Array.isArray(legacyBruteJobs)) {
+        // One-time compatibility path for worlds saved before brute jobs were
+        // separated from gUsers. The next whole-world save omits this field.
+        player.bruteWindow = legacyBruteJobs;
+        if (legacyBruteJobs.length) await persistBruteJobs(true);
+    } else {
+        player.bruteWindow = [];
     }
     h2kStartupMark("resume-array-load-complete", {
         elapsedMs: Math.round(performance.now() - resumeStartedAt),
