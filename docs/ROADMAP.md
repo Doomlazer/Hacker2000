@@ -221,3 +221,6 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 - Developer-invoked atomic GC scans persisted filesystem roots, validates live payload/index records, repairs missing live index mappings, and sweeps stale index entries, unreferenced legacy records, and wholly dead packs. Mixed packs remain intact.
 - No schema change, migration, compaction, automatic schedule, or player-facing invocation.
 - Remaining validation: dedicated deterministic two-connection save/GC and delete/GC race tests; representative large-world GC duration, memory, and UI-responsiveness measurements. Do not enable automatic or player-facing GC without this evidence and a separate review. PR #62 remains draft.
+
+
+**Merge status update (2026-12-30):** PR #62 merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a`. Remaining validation is still open: deterministic two-connection save/GC and delete/GC race tests, plus representative large-world GC performance measurements. No automatic/player-facing GC until separately validated and reviewed.
