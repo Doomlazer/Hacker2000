@@ -470,3 +470,10 @@ E2E coverage added for same-node order, mutation-after-invocation snapshot isola
 **New E2E coverage:** production reference-format save/load, legacy read compatibility, copy-on-write isolation across two computers and duplicate entries on one computer, mixed legacy/reference loadMany() ordering, same-node ordering across delayed preparation, and DELETEALL drain during preparation.
 
 **Boundaries:** this does not bulk-migrate all saved filesystems, add migration metadata, garbage-collect orphan content, guarantee cross-tab invocation ordering, or make multi-node SSH/logging workflows one atomic transaction. Quota exhaustion and production-scale content-repository memory/performance remain follow-up verification targets. The browser regression result and merge SHA will be recorded after CI.
+
+
+## Packed immutable content storage — proposed correction to PR #58
+
+**Status: PROPOSED — NOT IMPLEMENTED.** PR #58's one-record-per-payload layout is not acceptable at production scale. The 10,000-filesystem corpus contains about 209,500 file entries, 207,400 distinct payload records and 15.5 MB of payload data. Run #525 measured 7,446 ms restore; the under-3,000-ms limit remains unchanged. The latest branch uses one IndexedDB get per distinct content ID; the earlier bulk-read implementation was faster but still over target. The durable proposal is documented in `docs/PACKED_CONTENT_STORAGE_DESIGN.md`: immutable save-batch content packs, a write-time contentId-to-locator index not loaded during restore, version-2 file references carrying direct pack locators, schema v4 additive stores, and continued support for inline and v1 records. Preserve per-entry metadata and copy-on-write. No command canonicalization or payload changes. Do not merge or run another full regression until this design is implemented and focused verification demonstrates the restore target.
+
+**Audit correction:** commit `56702a1` set a test profiling flag but removed the hydration profiling code; run #525 did not produce stage timings. Do not cite it as profiled.
