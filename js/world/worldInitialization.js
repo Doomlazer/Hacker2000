@@ -145,6 +145,9 @@ async function createAllFS() {
     let batchIndex = 0;
     let totalGenerationMs = 0;
     let totalPersistenceMs = 0;
+    let totalPreparationWorkMs = 0;
+    let totalPreparationWallMs = 0;
+    let totalTransactionMs = 0;
     h2kStartupMark("filesystem-generation-start", { computerCount: locations.length, batchSize: concurrency });
 
     for (let i = 0; i < locations.length; i += concurrency) {
@@ -172,10 +175,18 @@ async function createAllFS() {
             .filter(fs => fs && !fs.existsOnDisk);
         const batchSaveStartedAt = performance.now();
 
+        let batchSaveMetrics = null;
         if (filesystemsToSave.length > 0) {
-            await FileSystem.saveMany(filesystemsToSave);
+            await FileSystem.saveMany(filesystemsToSave, metrics => {
+                batchSaveMetrics = metrics;
+            });
         }
         const batchSaveMs = performance.now() - batchSaveStartedAt;
+        if (batchSaveMetrics) {
+            totalPreparationWorkMs += batchSaveMetrics.preparationTotalMs;
+            totalPreparationWallMs += batchSaveMetrics.preparationWallMs;
+            totalTransactionMs += batchSaveMetrics.transactionMs;
+        }
         totalGenerationMs += batchGenerationMs;
         totalPersistenceMs += batchSaveMs;
         batchIndex++;
@@ -185,6 +196,9 @@ async function createAllFS() {
                 total: locations.length,
                 generationMs: Math.round(batchGenerationMs),
                 persistenceMs: Math.round(batchSaveMs),
+                preparationWorkMs: Math.round(batchSaveMetrics?.preparationTotalMs || 0),
+                preparationWallMs: Math.round(batchSaveMetrics?.preparationWallMs || 0),
+                transactionMs: Math.round(batchSaveMetrics?.transactionMs || 0),
                 newlySavedFilesystems: filesystemsToSave.length
             });
         }
@@ -197,6 +211,9 @@ async function createAllFS() {
         batchCount: batchIndex,
         generationMs: Math.round(totalGenerationMs),
         persistenceMs: Math.round(totalPersistenceMs),
+        preparationWorkMs: Math.round(totalPreparationWorkMs),
+        preparationWallMs: Math.round(totalPreparationWallMs),
+        transactionMs: Math.round(totalTransactionMs),
         elapsedMs: Math.round(performance.now() - filesystemGenerationStartedAt)
     });
     console.log("ALL FILESYSTEMS CREATED");
