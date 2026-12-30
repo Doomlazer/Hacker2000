@@ -1164,6 +1164,14 @@ class H2KContentRepository {
                         return;
                     }
 
+                    // An empty content database cannot contain a reusable payload.
+                    // The transaction-local staged map handles duplicates and collisions,
+                    // so avoid issuing one multi-entry index read per fresh-world payload.
+                    if (!hasExistingPacks && !hasLegacyRecords && !hasLegacyIndexRecords) {
+                        createPackEntry();
+                        return;
+                    }
+
                     // New-format packs are indexed by their contentIds array.
                     // IndexedDB maintains these multi-entry entries as part of
                     // the single pack insertion; no per-payload index write.
@@ -1319,6 +1327,7 @@ class H2KContentRepository {
 
                 let hasLegacyRecords = true;
                 let hasLegacyIndexRecords = true;
+                let hasExistingPacks = true;
                 const resolveHashGroup = (hashGroup, groupIndex = 0) => {
                     if (failed) return;
                     if (groupIndex >= hashGroup.groups.length) return;
@@ -1342,11 +1351,13 @@ class H2KContentRepository {
                 }
                 const legacyCountRequest = stores.contents.count();
                 const legacyIndexCountRequest = stores.contentIndex.count();
-                let pendingStoreCounts = 2;
+                const packCountRequest = stores.contentPacks.count();
+                let pendingStoreCounts = 3;
                 const finishStoreCounts = () => {
                     if (--pendingStoreCounts !== 0 || failed) return;
                     hasLegacyRecords = legacyCountRequest.result > 0;
                     hasLegacyIndexRecords = legacyIndexCountRequest.result > 0;
+                    hasExistingPacks = packCountRequest.result > 0;
                     for (const hashGroup of payloadGroups) resolveHashGroup(hashGroup);
                     if (payloadGroupsTotal === 0) finish();
                 };
@@ -1358,8 +1369,13 @@ class H2KContentRepository {
                     failed = true;
                     fail(legacyIndexCountRequest.error || new Error("Legacy content index count failed."));
                 };
+                packCountRequest.onerror = () => {
+                    failed = true;
+                    fail(packCountRequest.error || new Error("Content pack count failed."));
+                };
                 legacyCountRequest.onsuccess = finishStoreCounts;
                 legacyIndexCountRequest.onsuccess = finishStoreCounts;
+                packCountRequest.onsuccess = finishStoreCounts;
             },
             timedOpenDatabase
         ).then(result => {
