@@ -135,7 +135,6 @@ function spawnBruteWin(win, command, ip, user, node) {
     bw.cracked = false;
     player.bruteWindow.push(bw);
     cast.push(bw);
-    persistBruteJobs(true);
 }
 
 function doBrute() {
