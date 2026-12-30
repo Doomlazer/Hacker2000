@@ -178,3 +178,14 @@ Next: inspect and run the focused browser tests, then full regression. Do not in
 ## IndexedDB version 3 — contents-store capability
 
 **Status: AUTOMATED-VERIFIED — PR #57 merged.** Schema v3 and the empty `contents` store are verified by the full Playwright browser regression in [Actions run #513](https://github.com/Doomlazer/Hacker2000/actions/runs/52640577437), on tested PR head `73ccb163fe5d53a264aa628a7a8ab672fbd7ba67`; squash merge commit `686b1701a9f6a761d8975a09e8065391f0a5ebf3`. The database schema version is now 3. The upgrade creates an empty `contents` object store if absent and leaves existing `filesystems` and `arrays` stores and records untouched. Version-2 inline filesystem snapshots remain valid and continue to load through the existing legacy path. This is only the storage capability prerequisite: it does not migrate existing snapshots, write content records, change FileSystem save/load, or alter DELETEALL. Production content persistence must not be enabled until the content-aware load/save integration is implemented and tested together.
+
+
+## Current active work — production content-aware filesystem persistence (PR #58)
+
+- Branch: feature/production-content-filesystem-persistence, based on main 76d3e6fb745b2912561a93ece7f782a7ab882704.
+- **IMPLEMENTED — AWAITING FULL BROWSER REGRESSION.** Production FileSystem.save() now snapshots synchronously and enters the existing per-node persistence queue before asynchronous preparation. It commits immutable content records and the referencing filesystem snapshot in one multi-store transaction.
+- FileSystem.load() and loadMany() hydrate content-reference snapshots. Legacy inline snapshots remain readable; a legacy filesystem converts lazily on its next successful save. No bulk migration is performed.
+- DELETEALL closes persistence admission, drains the filesystem per-node queues, awaits the brute-force checkpoint, then requests database deletion.
+- Added tests/e2e/production-content-filesystem-persistence.spec.js: save/load format, legacy reads, cross-computer and same-computer copy-on-write isolation, sparse mixed-format loadMany(), async same-node save ordering, and DELETEALL drain during preparation.
+- Important boundaries: no GC, bulk migration, migration metadata/recovery flow, quota-exhaustion test, cross-tab logical ordering, or multi-node transaction semantics. The isolated H2KContentSaveCoordinator remains unused by production; the existing FileSystem._enqueueNodePersistence is the production ordering authority.
+- Next: run the full headed-Edge Playwright regression on PR #58. Fix failures before merge; on success merge, then update this handoff and the architecture/roadmap/development log with exact run and merge evidence.

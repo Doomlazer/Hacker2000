@@ -373,3 +373,16 @@ PR #56 merged as `cfc0e438c1fbb67e4680956be3d261a6741017cd`. Browser regression 
 ## IndexedDB version 3 — contents-store capability
 
 **Status: AUTOMATED-VERIFIED — PR #57 merged.** Schema v3 and the empty `contents` store are verified by the full Playwright browser regression in [Actions run #513](https://github.com/Doomlazer/Hacker2000/actions/runs/52640577437), on tested PR head `73ccb163fe5d53a264aa628a7a8ab672fbd7ba67`; squash merge commit `686b1701a9f6a761d8975a09e8065391f0a5ebf3`. The database schema version is now 3. The upgrade creates an empty `contents` object store if absent and leaves existing `filesystems` and `arrays` stores and records untouched. Version-2 inline filesystem snapshots remain valid and continue to load through the existing legacy path. This is only the storage capability prerequisite: it does not migrate existing snapshots, write content records, change FileSystem save/load, or alter DELETEALL. Production content persistence must not be enabled until the content-aware load/save integration is implemented and tested together.
+
+
+## Production content-aware filesystem persistence — PR #58
+
+**Status: IMPLEMENTED — AWAITING FULL BROWSER REGRESSION.**
+
+- Wired FileSystem.save() to prepare immutable payloads inside the existing same-realm per-node queue and atomically commit contents records plus the filesystem reference snapshot.
+- Wired FileSystem.load() and loadMany() to hydrate reference snapshots while retaining legacy inline snapshot reads. loadMany() resolves unique content IDs in one readonly contents transaction.
+- Legacy snapshots are converted lazily, one filesystem at a time, on its next successful save; no bulk migration or destructive rewrite is performed.
+- DELETEALL now drains admitted filesystem save/delete queue tails after synchronously closing persistence admission, before waiting for the brute-force checkpoint and requesting database deletion.
+- Added E2E coverage for production save/load, legacy compatibility, per-entry copy-on-write isolation, mixed-format sparse loadMany(), same-node ordering across delayed preparation, and reset during preparation.
+- Failure semantics remain fail-closed: preparation or transaction errors reject; the previous filesystem snapshot is not replaced by an inline fallback. Deletes do not eagerly remove shared content.
+- Deferred: bulk migration/recovery metadata, GC, quota-exhaustion testing, cross-tab logical ordering, and multi-node operation atomicity. Full Playwright regression and merge evidence pending.

@@ -454,3 +454,19 @@ E2E coverage added for same-node order, mutation-after-invocation snapshot isola
 ## IndexedDB version 3 — contents-store capability
 
 **Status: AUTOMATED-VERIFIED — PR #57 merged.** Schema v3 and the empty `contents` store are verified by the full Playwright browser regression in [Actions run #513](https://github.com/Doomlazer/Hacker2000/actions/runs/52640577437), on tested PR head `73ccb163fe5d53a264aa628a7a8ab672fbd7ba67`; squash merge commit `686b1701a9f6a761d8975a09e8065391f0a5ebf3`. The database schema version is now 3. The upgrade creates an empty `contents` object store if absent and leaves existing `filesystems` and `arrays` stores and records untouched. Version-2 inline filesystem snapshots remain valid and continue to load through the existing legacy path. This is only the storage capability prerequisite: it does not migrate existing snapshots, write content records, change FileSystem save/load, or alter DELETEALL. Production content persistence must not be enabled until the content-aware load/save integration is implemented and tested together.
+
+
+## Production content-aware filesystem persistence — PR #58 checkpoint
+
+**Status: IMPLEMENTED — AWAITING FULL BROWSER REGRESSION.** This change wires the existing immutable-content primitives into production FileSystem persistence without a bulk migration.
+
+- FileSystem.save() still captures a detached root synchronously and immediately enters the existing shared per-node _nodePersistenceQueues lane. Async payload preparation happens inside that lane; the content records and version-1 filesystem reference snapshot are committed together in one filesystems + contents readwrite transaction.
+- FileSystem.load() hydrates both legacy inline snapshots and version-1 content-reference snapshots. FileSystem.loadMany() retains its single filesystem-record scan and hydrates all selected referenced snapshots using one readonly contents transaction with one lookup per distinct content ID, preserving requested sparse-node order.
+- Legacy saves are retained as-is until that computer's next successful save. That save atomically replaces only that node's inline snapshot with a content-reference snapshot. This is lazy per-filesystem conversion, not a bulk migration; a failed content commit leaves the previous snapshot readable.
+- FileSystem.delete() continues to remove only the node's filesystem record; it never eagerly deletes shared content. Unreferenced content reclamation remains deferred to a separately designed mark-and-sweep GC.
+- DELETEALL closes the existing persistence gate synchronously, drains the shared filesystem save/delete queues, awaits the brute-force checkpoint, then requests database deletion. Preparation is inside the queued operation, so a save still preparing when reset starts is drained and cannot begin its commit after the gate closes.
+- The isolated H2KContentSaveCoordinator remains a test primitive; production uses the existing FileSystem._enqueueNodePersistence queue as the sole per-node ordering authority.
+
+**New E2E coverage:** production reference-format save/load, legacy read compatibility, copy-on-write isolation across two computers and duplicate entries on one computer, mixed legacy/reference loadMany() ordering, same-node ordering across delayed preparation, and DELETEALL drain during preparation.
+
+**Boundaries:** this does not bulk-migrate all saved filesystems, add migration metadata, garbage-collect orphan content, guarantee cross-tab invocation ordering, or make multi-node SSH/logging workflows one atomic transaction. Quota exhaustion and production-scale content-repository memory/performance remain follow-up verification targets. The browser regression result and merge SHA will be recorded after CI.
