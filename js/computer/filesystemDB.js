@@ -162,6 +162,9 @@ class H2KIndexedDB {
  */
 class H2KContentRepository {
     static RECORD_VERSION = 1;
+    // Keep individual immutable packs small enough to bound read/write amplification.
+    static MAX_PACK_ENTRIES = 128;
+    static MAX_PACK_BYTES = 1024 * 1024;
 
     static async preparePayload(payload, encoding = "utf8", digest = null) {
         if (encoding !== "utf8" && encoding !== "bytes") {
@@ -292,6 +295,44 @@ class H2KContentRepository {
             byteLength: actualByteLength,
             hashAlgorithm: hasAlgorithm ? record.hashAlgorithm : null,
             hash: hasHash ? record.hash : null
+        };
+    }
+
+    /**
+     * Validate write-time index metadata before following its storage locator.
+     * The index is an optimization, so malformed entries fail the save rather
+     * than being trusted or silently replaced.
+     */
+    static validateIndexRecord(indexed, expectedContentId) {
+        if (!indexed || typeof indexed !== "object" ||
+            indexed.contentId !== expectedContentId ||
+            (indexed.encoding !== "utf8" && indexed.encoding !== "bytes") ||
+            !Number.isSafeInteger(indexed.byteLength) || indexed.byteLength < 0) {
+            throw new Error("Content index record is malformed: " + expectedContentId);
+        }
+        const locator = indexed.locator;
+        if (!locator || typeof locator !== "object") {
+            throw new Error("Content index locator is malformed: " + expectedContentId);
+        }
+        if (locator.kind === "legacy") {
+            if (locator.contentId !== expectedContentId) {
+                throw new Error("Legacy content index identity mismatch: " + expectedContentId);
+            }
+        } else if (locator.kind === "pack") {
+            if (typeof locator.packId !== "string" || locator.packId.length === 0 ||
+                !Number.isSafeInteger(locator.entryIndex) || locator.entryIndex < 0) {
+                throw new Error("Packed content index locator is malformed: " + expectedContentId);
+            }
+        } else {
+            throw new Error("Content index locator kind is unsupported: " + expectedContentId);
+        }
+        return {
+            contentId: indexed.contentId,
+            encoding: indexed.encoding,
+            byteLength: indexed.byteLength,
+            locator: locator.kind === "legacy"
+                ? { kind: "legacy", contentId: locator.contentId }
+                : { kind: "pack", packId: locator.packId, entryIndex: locator.entryIndex }
         };
     }
 
@@ -675,10 +716,24 @@ class H2KContentRepository {
             (stores, transaction, setResult, fail) => {
                 const resolved = Object.create(null);
                 const inBatch = new Map();
-                const newPackEntries = [];
-                const packId = "pack:" + (globalThis.crypto?.randomUUID
+                const newPacks = [];
+                let activePackId = null;
+                let activePackEntries = [];
+                let activePackBytes = 0;
+                const createPackId = () => "pack:" + (globalThis.crypto?.randomUUID
                     ? globalThis.crypto.randomUUID()
                     : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+                const finishActivePack = () => {
+                    if (activePackEntries.length === 0) return;
+                    newPacks.push({
+                        packVersion: 1,
+                        packId: activePackId,
+                        entries: activePackEntries
+                    });
+                    activePackId = null;
+                    activePackEntries = [];
+                    activePackBytes = 0;
+                };
                 let index = 0;
                 const readLocatorRecord = (locator, callback) => {
                     if (locator.kind === "legacy") {
@@ -705,17 +760,32 @@ class H2KContentRepository {
                     indexRequest.onerror = () => fail(indexRequest.error || new Error("Content index lookup failed."));
                     indexRequest.onsuccess = () => {
                         const indexed = indexRequest.result;
-                        const compareExisting = locator => readLocatorRecord(locator, record => {
+                        const compareExisting = indexRecord => readLocatorRecord(indexRecord.locator, record => {
                             try {
                                 if (!record) throw new Error("Indexed content locator points to a missing payload: " + candidate);
                                 const validated = H2KContentRepository.validateRecord(record, candidate);
+                                if (validated.encoding !== indexRecord.encoding ||
+                                    validated.byteLength !== indexRecord.byteLength) {
+                                    throw new Error("Content index metadata does not match its payload: " + candidate);
+                                }
                                 if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
-                                    resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator };
+                                    resolved[entry.referenceKey] = {
+                                        contentId: candidate,
+                                        encoding: prepared.record.encoding,
+                                        locator: indexRecord.locator
+                                    };
                                     insertNext();
                                 } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
                             } catch (error) { fail(error); }
                         });
-                        if (indexed) { compareExisting(indexed.locator); return; }
+                        if (indexed !== undefined) {
+                            let validatedIndex;
+                            try {
+                                validatedIndex = H2KContentRepository.validateIndexRecord(indexed, candidate);
+                            } catch (error) { fail(error); return; }
+                            compareExisting(validatedIndex);
+                            return;
+                        }
                         const legacyRequest = stores.contents.get(candidate);
                         legacyRequest.onerror = () => fail(legacyRequest.error || new Error("Legacy content lookup failed."));
                         legacyRequest.onsuccess = () => {
@@ -735,9 +805,20 @@ class H2KContentRepository {
                                 } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
                                 return;
                             }
-                            const locator = { kind: "pack", packId, entryIndex: newPackEntries.length };
+                            if (activePackEntries.length > 0 &&
+                                (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
+                                 activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
+                                finishActivePack();
+                            }
+                            if (!activePackId) activePackId = createPackId();
+                            const locator = {
+                                kind: "pack",
+                                packId: activePackId,
+                                entryIndex: activePackEntries.length
+                            };
                             const record = Object.assign({}, prepared.record, { contentId: candidate });
-                            newPackEntries.push(record);
+                            activePackEntries.push(record);
+                            activePackBytes += record.byteLength;
                             inBatch.set(candidate, { record, locator });
                             const putIndex = stores.contentIndex.put({
                                 contentId: candidate, locator, encoding: record.encoding, byteLength: record.byteLength
@@ -752,6 +833,7 @@ class H2KContentRepository {
                 };
                 const insertNext = () => {
                     if (index >= preparedEntries.length) {
+                        finishActivePack();
                         const writeFilesystem = () => {
                             let snapshot;
                             try { snapshot = buildSnapshot(Object.assign({}, resolved)); }
@@ -760,12 +842,14 @@ class H2KContentRepository {
                             request.onerror = () => fail(request.error || new Error("Filesystem snapshot write failed."));
                             request.onsuccess = () => setResult({ nodeID, references: Object.assign({}, resolved) });
                         };
-                        if (newPackEntries.length === 0) { writeFilesystem(); return; }
-                        const request = stores.contentPacks.add({
-                            packVersion: 1, packId, entries: newPackEntries
-                        }, packId);
-                        request.onerror = () => fail(request.error || new Error("Content pack insertion failed."));
-                        request.onsuccess = writeFilesystem;
+                        const writePackAt = packIndex => {
+                            if (packIndex >= newPacks.length) { writeFilesystem(); return; }
+                            const pack = newPacks[packIndex];
+                            const request = stores.contentPacks.add(pack, pack.packId);
+                            request.onerror = () => fail(request.error || new Error("Content pack insertion failed."));
+                            request.onsuccess = () => writePackAt(packIndex + 1);
+                        };
+                        writePackAt(0);
                         return;
                     }
                     const entry = preparedEntries[index++];
