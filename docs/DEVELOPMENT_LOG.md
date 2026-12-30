@@ -488,3 +488,17 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 
 
 - PR #62 was squash-merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a` after 35/35 full browser tests passed. Explicitly retained follow-up gaps: deterministic two-connection save/GC and delete/GC ordering tests, and representative large-world GC duration/memory/UI-responsiveness measurements. GC remains developer-invoked only.
+
+## 2026-12-30 — fresh-world filesystem save batching (PR #64)
+
+**Status: IMPLEMENTED — AUTOMATED VERIFICATION AND PERFORMANCE MEASUREMENT PENDING.** The owner confirmed the slow fresh-world generation is on deployed `main` after `DELETEALL`, reproduced repeatedly in Safari and Chromium, with no meaningful saved-world corpus to implicate legacy state. The regression is in persistence, not filesystem generation: pre-PR #58 generation/persistence was about 3.0/2.5 seconds; after content-aware persistence, generation remained about 3.4–4.5 seconds while persistence rose to about 59–72 seconds. PR #64's earlier lookup-parallelization pass reduced persistence to 20.86 seconds (3.82 seconds generation; 24.69 seconds combined), but remained materially slower than baseline.
+
+Implemented on the PR #64 branch:
+- Added a multi-filesystem repository commit that flattens prepared entries across plans, namespaces reference keys, deduplicates identical payloads across nodes, resolves true collisions deterministically, reuses legacy records, applies existing pack limits, and writes every filesystem snapshot in the same four-store transaction as its content/index/pack records.
+- Added production `FileSystem.saveMany()`. It captures all snapshots synchronously, reserves the existing per-node persistence lanes before asynchronous preparation, and holds every lane until the shared transaction commits or aborts. Earlier and later saves therefore retain their ordering, and `FileSystem.drainPersistence()` sees the full admitted batch.
+- Updated `createAllFS()` to persist each existing 50-filesystem group through `saveMany()`; no generated data, schema, restore path, GC scheduling, or gameplay behavior was intentionally changed.
+- Added E2E tests for 50-node save/load, cross-node deduplication, multi-pack limits, GC retention, legacy reuse, true hash collisions, transaction-wide rollback on a snapshot-builder failure, per-node ordering around a batch, and DELETEALL drain/admission.
+
+**Not yet verified:** no successful full Playwright run has completed for this batch implementation, and no post-change fresh-world timing is available. Earlier runs for intermediate commits were cancelled by subsequent pushes; do not count them as test evidence. The next gate is a successful full browser regression on the final branch head, followed by repeated fresh-world startup measurements. Keep PR #64 draft/unmerged until correctness and a material performance improvement are demonstrated.
+
+Preservation requirements remain unchanged: immutable common content with per-computer copy-on-write; atomic IndexedDB commits; reset-barrier ordering; GC visibility of every live reference; conservative GC abort/repair behavior; and developer-invoked-only GC. Dedicated deterministic two-connection save/GC and delete/GC races and large-world GC performance remain unverified.
