@@ -336,3 +336,15 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 ## PR #62 merge completion (2026-12-30)
 
 PR #62 was squash-merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a` after full Playwright run #565 passed 35/35 on tested head `fbbd51768cf512c8a9ad69f1b56388d2fcf85d25`. The known gaps remain: deterministic two-connection save/GC and delete/GC race tests, and large-world GC duration/peak-memory/UI-responsiveness measurements. Do not describe these as verified. GC remains developer-invoked only.
+
+
+## Current active work — PR #64 fresh-world persistence batching (2026-12-30)
+
+- PR: [#64](https://github.com/Doomlazer/Hacker2000/pull/64), branch `maintenance/restore-world-generation-save-performance`, open/draft/unmerged.
+- Latest head: `33950a6923ff86216aee579e7bffac535f40a5b5`; base main `ebf848755b5af82f697777420756c4dc152428f3`.
+- Actions [#603](https://github.com/Doomlazer/Hacker2000/actions/runs/52686141872) completed successfully: full browser regression step passed and three additional headed-Edge fresh-world repetitions passed with no page errors.
+- Callback correction in `createAllFS()` now passes `{ onTiming }` to `FileSystem.saveMany()`. #595's zero-valued phase metrics were invalid; use #603 only for phase analysis.
+- Three runs, each with 9,986 filesystems / 200 batches: (generation, persistence, prep work, prep wall, transaction, filesystem total) = (4.161s, 20.265s, 63.340s, 2.201s, 17.276s, 24.447s), (3.619s, 15.683s, 53.429s, 1.842s, 13.169s, 19.313s), (3.557s, 14.646s, 51.881s, 1.778s, 12.233s, 18.215s). Medians: 3.619s, 15.683s, 53.429s summed preparation work, 1.842s preparation wall, 13.169s transaction, 19.313s filesystem total.
+- Transaction duration is the largest measured part of persistence. Summed preparation work is not elapsed wall time. The 3-run median is substantially improved over post-PR #58 (59–72s) but still ~6.3x the pre-PR #58 ~2.5s baseline. Do not merge yet.
+- Next step: profile transaction-internal lookup, validation, pack staging/write and commit-completion stages; choose any further change only from evidence. Do not increase batch size speculatively.
+- Preserve atomic four-store batch writes, existing per-node queue lanes through commit/abort, reset-drain visibility, immutable content and per-computer COW, GC liveness/fail-closed behavior, and developer-invoked-only GC. Known GC gaps remain deterministic two-connection save/GC and delete/GC races and large-world GC performance.
