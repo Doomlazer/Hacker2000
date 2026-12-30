@@ -14,8 +14,9 @@ function closeBruteForceWindows() {
     if (player && Array.isArray(player.bruteWindow)) {
         for (const window of player.bruteWindow) windows.add(window);
     }
-    if (Array.isArray(cast)) {
-        for (const window of cast) {
+    const liveCast = typeof cast !== "undefined" && Array.isArray(cast) ? cast : null;
+    if (liveCast) {
+        for (const window of liveCast) {
             if (window?.type === "brute") windows.add(window);
         }
     }
@@ -23,8 +24,10 @@ function closeBruteForceWindows() {
     for (const window of windows) {
         window.delete = true;
         window.toOpen = false;
-        const castIndex = cast.indexOf(window);
-        if (castIndex !== -1) cast.splice(castIndex, 1);
+        if (liveCast) {
+            const castIndex = liveCast.indexOf(window);
+            if (castIndex !== -1) liveCast.splice(castIndex, 1);
+        }
     }
     if (player) player.bruteWindow = [];
     return Array.from(windows);
