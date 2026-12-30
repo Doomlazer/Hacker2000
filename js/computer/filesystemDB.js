@@ -479,51 +479,51 @@ class H2KContentRepository {
         return H2KIndexedDB.withTransactionStores(
             ["contents"], "readonly",
             (stores, transaction, setResult, fail) => {
-                // Scan keys without materializing every payload. Cursor.value is
-                // accessed only for IDs referenced by the selected filesystems,
-                // avoiding structured-cloning the entire shared-content store.
-                const wantedIds = new Set(contentIds);
+                // Fetch only referenced keys. IndexedDB key lookups avoid a
+                // full cursor scan of the shared-content store during world restore.
                 const records = new Map();
-                const request = stores.contents.openCursor();
-                request.onerror = () => fail(request.error || new Error("Content store cursor failed."));
-                request.onsuccess = () => {
-                    const cursor = request.result;
-                    if (!cursor) {
-                        try {
-                            for (const file of files) {
-                                const record = records.get(file.contentId);
-                                if (!record || record.encoding !== file.contentEncoding) {
-                                    throw new Error("Content reference encoding mismatch: " + file.contentId);
-                                }
-                                file.content = record.encoding === "bytes"
-                                    ? new Uint8Array(record.payload)
-                                    : record.payload;
-                                delete file.contentId;
-                                delete file.contentEncoding;
+                let completed = 0;
+                const finishIfReady = () => {
+                    if (completed !== contentIds.length) return;
+                    try {
+                        for (const file of files) {
+                            const record = records.get(file.contentId);
+                            if (!record || record.encoding !== file.contentEncoding) {
+                                throw new Error("Content reference encoding mismatch: " + file.contentId);
                             }
-                            setResult(hydratedSnapshots);
-                        } catch (error) {
-                            fail(error);
+                            file.content = record.encoding === "bytes"
+                                ? new Uint8Array(record.payload)
+                                : record.payload;
+                            delete file.contentId;
+                            delete file.contentEncoding;
                         }
-                        return;
+                        setResult(hydratedSnapshots);
+                    } catch (error) {
+                        fail(error);
                     }
-
-                    if (wantedIds.has(cursor.primaryKey)) {
-                        try {
-                            records.set(
-                                cursor.primaryKey,
-                                H2KContentRepository.validateRecord(
-                                    cursor.value,
-                                    cursor.primaryKey
-                                )
-                            );
-                        } catch (error) {
-                            fail(error);
-                            return;
-                        }
-                    }
-                    cursor.continue();
                 };
+
+                for (const contentId of contentIds) {
+                    const request = stores.contents.get(contentId);
+                    request.onerror = () => fail(
+                        request.error || new Error("Content lookup failed: " + contentId)
+                    );
+                    request.onsuccess = () => {
+                        try {
+                            if (request.result === undefined) {
+                                throw new Error("Content record not found: " + contentId);
+                            }
+                            records.set(
+                                contentId,
+                                H2KContentRepository.validateRecord(request.result, contentId)
+                            );
+                            completed++;
+                            finishIfReady();
+                        } catch (error) {
+                            fail(error);
+                        }
+                    };
+                }
             },
             openDatabase
         );
