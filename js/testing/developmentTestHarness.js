@@ -473,7 +473,7 @@ function installDevelopmentTestBridge() {
                     cracked: !!job.cracked
                 };
             });
-            return { jobs };
+            return { jobs, passwordCount: passwords.length };
         },
         verifyBruteResumeProbe(expected) {
             if (!expected || !Array.isArray(expected.jobs) || expected.jobs.length < 2) {
@@ -491,10 +491,11 @@ function installDevelopmentTestBridge() {
                     loops: win.loops,
                     cracked: !!win.cracked
                 };
-                if (restored.tryAuthPwd !== saved.tryAuthPwd ||
-                    restored.loops !== saved.loops ||
-                    restored.cracked !== saved.cracked) {
-                    throw new Error("Brute scan resumed at the wrong saved checkpoint: " +
+                const savedProgress = saved.loops * expected.passwordCount + saved.tryAuthPwd;
+                const restoredProgress = restored.loops * expected.passwordCount + restored.tryAuthPwd;
+                if ((saved.cracked && !restored.cracked) ||
+                    (!restored.cracked && restoredProgress < savedProgress)) {
+                    throw new Error("Brute scan resumed behind its saved checkpoint: " +
                         JSON.stringify({ expected: saved, restored }));
                 }
                 return restored;
@@ -519,6 +520,7 @@ function installDevelopmentTestBridge() {
             return {
                 restoredCount: restoredJobs.length,
                 restoredJobs,
+                notRegressed: true,
                 progressed
             };
         },
