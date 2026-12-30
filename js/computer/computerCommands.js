@@ -48,28 +48,17 @@ async function commandHandler(win, mal = false) {
         if (bin.includes(command[0].toLowerCase()) || command[0].toLowerCase() == 'deleteall' || command[0].toLowerCase() == 'mal') {
             switch (command[0].toLowerCase()) {
                 case 'deleteall':
-                    // Stop the frame loop from recreating standalone brute-job
-                    // checkpoints while the whole database is being deleted.
-                    H2K_PERSISTENCE_DISABLED = true;
-                    H2K_BRUTE_SAVE_DISABLED = true;
-                    if (player && Array.isArray(player.bruteWindow)) {
-                        player.bruteWindow = [];
+                    try {
+                        const result = await H2K_resetGameData();
+                        if (result.status === "deleted") win.setText("Database deleted");
+                        else if (result.status === "error") win.setText("Failed to delete database:", result.error);
+                        else if (result.status === "blocked") {
+                            win.setText("Deletion blocked — close all connections/tabs using the database.");
+                        }
+                    } catch (error) {
+                        console.error("[Hacker2000] Database reset aborted before deletion:", error);
+                        win.setText("Database reset aborted:", error);
                     }
-                    // Drain admitted filesystem/content saves before deleting the
-                    // database. The persistence gate was closed synchronously above,
-                    // so no new filesystem operation can enter after this snapshot.
-                    await FileSystem.drainPersistence();
-                    await H2K_BRUTE_SAVE_PROMISE.catch(() => {});
-                    const request = indexedDB.deleteDatabase("VirtualFileSystemDB");
-                    request.onsuccess = () => {
-                        win.setText("Database deleted");
-                    };
-                    request.onerror = (event) => {
-                        win.setText("Failed to delete database:", event.target.error);
-                    };
-                    request.onblocked = () => {
-                        win.setText("Deletion blocked — close all connections/tabs using the database.");
-                    };
                     break;
                 case 'nuke':
                     nukeCommand(win, command);

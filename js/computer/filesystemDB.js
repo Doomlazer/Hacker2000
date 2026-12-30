@@ -1,5 +1,34 @@
 var H2K_PERSISTENCE_DISABLED = false;
 
+/** Same-tab admission barrier for maintenance operations that must finish before reset. */
+class H2KMaintenanceBarrier {
+    static accepting = true;
+    static active = 0;
+    static drainWaiters = [];
+    static tryAcquire() {
+        if (!H2KMaintenanceBarrier.accepting) return null;
+        H2KMaintenanceBarrier.active++;
+        let released = false;
+        return function release() {
+            if (released) return;
+            released = true;
+            H2KMaintenanceBarrier.active--;
+            if (H2KMaintenanceBarrier.active === 0) {
+                const waiters = H2KMaintenanceBarrier.drainWaiters.splice(0);
+                for (const resolve of waiters) resolve();
+            }
+        };
+    }
+    static close() {
+        H2KMaintenanceBarrier.accepting = false;
+        return H2KMaintenanceBarrier.drain();
+    }
+    static drain() {
+        if (H2KMaintenanceBarrier.active === 0) return Promise.resolve();
+        return new Promise(resolve => H2KMaintenanceBarrier.drainWaiters.push(resolve));
+    }
+}
+
 /**
  * Shared IndexedDB boundary for the game's persistence stores.
  * Schema v4 retains legacy filesystem/content records and adds immutable content packs plus a write-time index.

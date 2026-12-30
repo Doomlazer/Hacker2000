@@ -58,6 +58,38 @@ function persistBruteJobs(force = false) {
     return handleBackgroundPersistence(H2K_BRUTE_SAVE_PROMISE, "Brute-force progress");
 }
 
+let H2K_RESET_GAME_DATA_PROMISE = null;
+
+/** Drain admitted work before deleting the shared persistence database. */
+function H2K_resetGameData() {
+    if (H2K_RESET_GAME_DATA_PROMISE) return H2K_RESET_GAME_DATA_PROMISE;
+    // Close all same-tab admission synchronously, before the first await.
+    H2K_PERSISTENCE_DISABLED = true;
+    const maintenanceDrain = H2KMaintenanceBarrier.close();
+    H2K_BRUTE_SAVE_DISABLED = true;
+    if (player && Array.isArray(player.bruteWindow)) player.bruteWindow = [];
+    const operation = (async () => {
+        await Promise.all([
+            FileSystem.drainPersistence(),
+            H2K_BRUTE_SAVE_PROMISE,
+            maintenanceDrain
+        ]);
+        return await new Promise((resolve, reject) => {
+            let request;
+            try { request = indexedDB.deleteDatabase(H2KIndexedDB.DB_NAME); }
+            catch (error) { reject(error); return; }
+            request.onsuccess = () => resolve({ status: "deleted" });
+            request.onerror = event => resolve({
+                status: "error",
+                error: event?.target?.error || request.error || new Error("Database deletion failed.")
+            });
+            request.onblocked = () => resolve({ status: "blocked" });
+        });
+    })();
+    H2K_RESET_GAME_DATA_PROMISE = operation;
+    return operation;
+}
+
 const H2K_PERSISTENCE_DIAGNOSTICS = [];
 
 function handleBackgroundPersistence(savePromise, context) {

@@ -338,8 +338,9 @@ function drawMap() {
         }
         if (count >= crash) {
             alert("The planet is now uninhabitable. Game data deleted.")
-            indexedDB.deleteDatabase("VirtualFileSystemDB");
-            location.reload();
+            H2K_resetGameData()
+                .then(() => location.reload())
+                .catch(error => console.error("[Hacker2000] Game-over reset aborted before deletion:", error));
         }
     }
 }
@@ -1864,8 +1865,9 @@ function drawArch(
             // kill player if direct nuke hit
             if (cities.indexOf(city1) == 0) {
                 alert(`You have been killing in a nuclear attack on ${city1.name}. Game data deleted`);
-                indexedDB.deleteDatabase("VirtualFileSystemDB");
-                location.reload();
+                H2K_resetGameData()
+                .then(() => location.reload())
+                .catch(error => console.error("[Hacker2000] Game-over reset aborted before deletion:", error));
             }
 
             // --------------------------------------------------
@@ -1892,8 +1894,9 @@ function drawArch(
                         // ayer if node 0 in blast radius
                         if (nodes.indexOf(n) == 0) {
                             alert(`You were too close to the blast radius of the attack on ${n.city} and have been knocked off-line. Game data deleted.`);
-                            indexedDB.deleteDatabase("VirtualFileSystemDB");
-                            location.reload();
+                            H2K_resetGameData()
+                .then(() => location.reload())
+                .catch(error => console.error("[Hacker2000] Game-over reset aborted before deletion:", error));
                         }
                     }
                 }
@@ -1920,8 +1923,9 @@ function drawArch(
                         // kill player if city 0 in blast radius
                         if (nodes.indexOf(city) == 0) {
                             alert(`You were too close to the blast radius in ${city.name} and have died. Game data deleted.`);
-                            indexedDB.deleteDatabase("VirtualFileSystemDB");
-                            location.reload();
+                            H2K_resetGameData()
+                .then(() => location.reload())
+                .catch(error => console.error("[Hacker2000] Game-over reset aborted before deletion:", error));
                         }
                     }
                 }
