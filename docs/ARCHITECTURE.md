@@ -499,3 +499,10 @@ The earlier 207,294 distinct-payload count describes the pre-pack corpus; packs 
 - E2E coverage added for entry-count and aggregate-byte pack boundaries, hydration across multiple packs, and malformed index variants. Existing copy-on-write, snapshot atomicity, and restore paths are unchanged.
 - This change does not alter schema v4, existing pack records, file payload identity, generated command placeholders, runtime file APIs, or restore-time index usage. Existing packs remain readable because the pack record format is unchanged.
 - Verification and merge status must be updated with exact Actions evidence after the PR workflow completes.
+
+
+## Packed content persistence hardening — PR #59
+
+**Status: VERIFIED — MERGED.** PR #59 was merged by squash as `64d38ad642d28681678ade4add0ca9ad346435d8` from tested head `d49c2b6b03e4e92146e3d576aef4b12767bdfbd9`. Full browser regression workflow #539 passed: https://github.com/Doomlazer/Hacker2000/actions/runs/52653720178.
+
+New immutable packs are bounded to 128 entries and 1 MiB aggregate payload bytes; a single payload larger than 1 MiB is permitted alone. Saves split across packs while retaining atomic pack/index/filesystem commits and direct locators. Save-time content-index records and referenced payload metadata are validated; malformed index state fails the save without replacing the prior snapshot. Schema v4 and existing pack format remain unchanged. See PR #59 for implementation and test details.
