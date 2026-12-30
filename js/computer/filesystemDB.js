@@ -1468,7 +1468,10 @@ class FileSystem {
 
     // Capture and queue every filesystem before preparing any payload. Each node
     // lane remains occupied until the shared atomic IndexedDB transaction settles.
-    static saveMany(filesystems) {
+    static saveMany(filesystems, { onTiming = null } = {}) {
+        if (onTiming !== null && typeof onTiming !== "function") {
+            return Promise.reject(new TypeError("FileSystem.saveMany onTiming must be a function."));
+        }
         if (H2K_PERSISTENCE_DISABLED) {
             return Promise.reject(new Error("Persistence is disabled because DELETEALL is in progress."));
         }
@@ -1497,6 +1500,10 @@ class FileSystem {
             return Promise.reject(error);
         }
 
+        const batchStartedAt = performance.now();
+        let preparationTotalMs = 0;
+        let firstPreparationStartedAt = null;
+        let lastPreparationCompletedAt = null;
         let resolveCompletion;
         let rejectCompletion;
         const completion = new Promise((resolve, reject) => {
@@ -1518,7 +1525,18 @@ class FileSystem {
                     if (H2K_PERSISTENCE_DISABLED) {
                         throw new Error("Persistence is disabled because DELETEALL is in progress.");
                     }
+                    const prepareStartedAt = performance.now();
+                    if (firstPreparationStartedAt === null ||
+                        prepareStartedAt < firstPreparationStartedAt) {
+                        firstPreparationStartedAt = prepareStartedAt;
+                    }
                     const prepared = await H2KContentRepository.prepareFilesystemSnapshot(entry.snapshot.root);
+                    const prepareCompletedAt = performance.now();
+                    preparationTotalMs += prepareCompletedAt - prepareStartedAt;
+                    if (lastPreparationCompletedAt === null ||
+                        prepareCompletedAt > lastPreparationCompletedAt) {
+                        lastPreparationCompletedAt = prepareCompletedAt;
+                    }
                     if (H2K_PERSISTENCE_DISABLED) {
                         throw new Error("Persistence is disabled because DELETEALL is in progress.");
                     }
@@ -1542,11 +1560,25 @@ class FileSystem {
             if (H2K_PERSISTENCE_DISABLED) {
                 throw new Error("Persistence is disabled because DELETEALL is in progress.");
             }
+            const transactionStartedAt = performance.now();
             return H2KContentRepository.commitPreparedFilesystemBatchUnqueued(
                 plans,
                 () => FileSystem.openDatabase()
-            );
-        }).then(resolveCompletion, rejectCompletion);
+            ).then(results => {
+                if (onTiming) {
+                    onTiming({
+                        filesystemCount: entries.length,
+                        preparationTotalMs,
+                        preparationWallMs: firstPreparationStartedAt === null ||
+                            lastPreparationCompletedAt === null
+                            ? 0 : lastPreparationCompletedAt - firstPreparationStartedAt,
+                        transactionMs: performance.now() - transactionStartedAt,
+                        totalMs: performance.now() - batchStartedAt
+                    });
+                }
+                resolveCompletion(results);
+            });
+        }).catch(rejectCompletion);
 
         return Promise.allSettled(operations).then(results => {
             const failure = results.find(result => result.status === "rejected");
