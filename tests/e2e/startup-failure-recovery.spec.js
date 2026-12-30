@@ -106,6 +106,7 @@ test("brute-force restore keeps every saved window with a valid target", async (
             { accounts: [{}, {}] }
         ];
         window.cast = [];
+        window.h2kStartupMark = function () {};
         restoreBruteForceWindows();
         return {
             savedCount: player.bruteWindow.length,
