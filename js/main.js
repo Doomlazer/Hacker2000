@@ -185,6 +185,7 @@ async function init() {
         locpnum = getRandInt(999) + 1;
         shuffle(emailProviders);
 
+        h2kSetStartupPhase("Loading world locations");
         return h2kFetchJson('data/locations.json', 'locations')
             .then(data => data)
             .then(data => locations = data)
