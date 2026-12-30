@@ -14,7 +14,8 @@ async function installTemporaryFilesystemDatabase(page, dbName) {
             request.onupgradeneeded = () => {
                 request.result.createObjectStore("filesystems");
                 request.result.createObjectStore("contents");
-                request.result.createObjectStore("contentPacks");
+                const packs = request.result.createObjectStore("contentPacks");
+                packs.createIndex("byContentId", "contentIds", { unique: false, multiEntry: true });
                 request.result.createObjectStore("contentIndex");
             };
             request.onsuccess = () => {
@@ -63,6 +64,485 @@ async function cleanupTemporaryFilesystemDatabase(page, dbName) {
         }
     }, dbName);
 }
+
+test("fresh-world content saves avoid per-payload index and legacy reads", async ({ page }) => {
+    const dbName = "__h2k_fresh_world_index_fast_path__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalGet = IDBObjectStore.prototype.get;
+        const originalGetKey = IDBIndex.prototype.getKey;
+        const reads = { contentIndex: 0, contents: 0, packIndex: 0 };
+        IDBObjectStore.prototype.get = function (...args) {
+            if (this.name === "contentIndex") reads.contentIndex++;
+            if (this.name === "contents") reads.contents++;
+            return originalGet.apply(this, args);
+        };
+        IDBIndex.prototype.getKey = function (...args) {
+            if (this.name === "byContentId") reads.packIndex++;
+            return originalGetKey.apply(this, args);
+        };
+        const make = (nodeID, content) => {
+            const fs = new FileSystem(nodeID);
+            fs.root.files["value.txt"] = {
+                type: "file", name: "value.txt", owner: 0, extension: "txt",
+                size: content.length, attributes: {}, permissions: {}, content
+            };
+            return fs;
+        };
+        try {
+            await FileSystem.saveMany([make("fast-path-a", "same immutable payload")]);
+            const firstSaveReads = { ...reads };
+            await FileSystem.saveMany([make("fast-path-b", "same immutable payload")]);
+            const secondSaveReads = { ...reads };
+            const loaded = await FileSystem.loadMany(["fast-path-a", "fast-path-b"]);
+            const packs = await H2KIndexedDB.withTransactionStores(
+                ["contentPacks"], "readonly",
+                (stores, transaction, setResult, fail) => {
+                    const request = stores.contentPacks.getAll();
+                    request.onsuccess = () => setResult(request.result);
+                    request.onerror = () => fail(request.error);
+                },
+                () => FileSystem.openDatabase()
+            );
+            return {
+                firstSaveReads,
+                secondSaveReads: {
+                    contentIndex: secondSaveReads.contentIndex - firstSaveReads.contentIndex,
+                    contents: secondSaveReads.contents - firstSaveReads.contents,
+                    packIndex: secondSaveReads.packIndex - firstSaveReads.packIndex
+                },
+                contents: loaded.map(fs => fs.root.files["value.txt"].content),
+                contentIds: loaded.map(fs => fs.root.files["value.txt"].contentId),
+                packCount: packs.length,
+                storedPayloadCount: packs.reduce((count, pack) =>
+                    count + pack.entries.filter(entry => entry !== null && entry !== undefined).length, 0)
+            };
+        } finally {
+            IDBObjectStore.prototype.get = originalGet;
+            IDBIndex.prototype.getKey = originalGetKey;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.firstSaveReads).toEqual({ contentIndex: 0, contents: 0, packIndex: 0 });
+    expect(result.secondSaveReads).toEqual({ contentIndex: 0, contents: 0, packIndex: 1 });
+    expect(result.contents).toEqual(["same immutable payload", "same immutable payload"]);
+    expect(result.contentIds[0]).toBe(result.contentIds[1]);
+    expect(result.packCount).toBe(1);
+    expect(result.storedPayloadCount).toBe(1);
+});
+
+test("fresh-world pack-index resolution retains full-payload collision handling", async ({ page }) => {
+    const dbName = "__h2k_fresh_world_index_collision__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.preparePayload;
+        const collisionId = "sha256:forced-fresh-world-collision";
+        H2KContentRepository.preparePayload = async (payload, encoding, digest) => {
+            const prepared = await originalPrepare.call(H2KContentRepository, payload, encoding, digest);
+            if (payload === "collision-first" || payload === "collision-second") {
+                prepared.contentId = collisionId;
+            }
+            return prepared;
+        };
+        const make = (nodeID, content) => {
+            const fs = new FileSystem(nodeID);
+            fs.root.files["value.txt"] = {
+                type: "file", name: "value.txt", owner: 0, extension: "txt",
+                size: content.length, attributes: {}, permissions: {}, content
+            };
+            return fs;
+        };
+        try {
+            await FileSystem.saveMany([make("fast-collision-a", "collision-first")]);
+            await FileSystem.saveMany([make("fast-collision-b", "collision-second")]);
+            const loaded = await FileSystem.loadMany(["fast-collision-a", "fast-collision-b"]);
+            const snapshots = await H2KIndexedDB.withTransactionStores(
+                ["filesystems"], "readonly",
+                (stores, transaction, setResult, fail) => {
+                    const first = stores.filesystems.get("fast-collision-a");
+                    const second = stores.filesystems.get("fast-collision-b");
+                    first.onerror = () => fail(first.error);
+                    second.onerror = () => fail(second.error);
+                    let pending = 2;
+                    const values = [];
+                    const finish = () => { if (--pending === 0) setResult(values); };
+                    first.onsuccess = () => { values[0] = first.result; finish(); };
+                    second.onsuccess = () => { values[1] = second.result; finish(); };
+                },
+                () => FileSystem.openDatabase()
+            );
+            return loaded.map((fs, index) => ({
+                content: fs.root.files["value.txt"].content,
+                contentId: snapshots[index].root.files["value.txt"].contentId
+            }));
+        } finally {
+            H2KContentRepository.preparePayload = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.map(item => item.content)).toEqual(["collision-first", "collision-second"]);
+    expect(result[0].contentId).toBe("sha256:forced-fresh-world-collision");
+    expect(result[1].contentId).toBe("sha256:forced-fresh-world-collision~1");
+});
+
+test("production batch save atomically persists 50 filesystems and deduplicates content across nodes", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_save__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const filesystems = Array.from({ length: 50 }, (_, index) => {
+            const fs = new FileSystem("batch-node-" + index);
+            fs.root.files["shared.txt"] = {
+                type: "file", name: "shared.txt", owner: 0, extension: "txt",
+                size: 14, attributes: {}, permissions: {}, content: "shared-payload"
+            };
+            for (const suffix of ["a", "b", "c"]) {
+                const name = "local-" + suffix + ".txt";
+                const content = "node-" + index + "-" + suffix;
+                fs.root.files[name] = {
+                    type: "file", name, owner: 0, extension: "txt",
+                    size: content.length, attributes: {}, permissions: {}, content
+                };
+            }
+            return fs;
+        });
+        let timing = null;
+        await FileSystem.saveMany(filesystems, {
+            onTiming: metrics => { timing = metrics; }
+        });
+        const gc = await H2KContentGarbageCollector.collect({
+            openDatabase: () => FileSystem.openDatabase()
+        });
+        const loaded = await FileSystem.loadMany(filesystems.map(fs => fs.nodeID));
+        const records = await H2KIndexedDB.withTransactionStores(
+            ["filesystems", "contentIndex", "contentPacks"], "readonly",
+            (stores, transaction, setResult, fail) => {
+                const snapshots = stores.filesystems.getAll();
+                const keys = stores.filesystems.getAllKeys();
+                const indexes = stores.contentIndex.getAll();
+                const packs = stores.contentPacks.getAll();
+                const value = {};
+                let pending = 4;
+                const finish = () => { if (--pending === 0) setResult(value); };
+                snapshots.onsuccess = () => { value.snapshots = snapshots.result; finish(); };
+                keys.onsuccess = () => { value.keys = keys.result; finish(); };
+                indexes.onsuccess = () => { value.indexes = indexes.result; finish(); };
+                packs.onsuccess = () => { value.packs = packs.result; finish(); };
+                snapshots.onerror = () => fail(snapshots.error);
+                keys.onerror = () => fail(keys.error);
+                indexes.onerror = () => fail(indexes.error);
+                packs.onerror = () => fail(packs.error);
+            },
+            () => FileSystem.openDatabase()
+        );
+        const snapshotsByNode = new Map(records.keys.map((nodeID, index) =>
+            [nodeID, records.snapshots[index]]
+        ));
+        const shared = filesystems.map(fs => snapshotsByNode.get(fs.nodeID).root.files["shared.txt"]);
+        return {
+            timing,
+            loadedCount: loaded.length,
+            snapshotCount: records.snapshots.length,
+            gcStatus: gc.status,
+            sharedContent: loaded.every(fs => fs.root.files["shared.txt"].content === "shared-payload"),
+            sharedContentIds: [...new Set(shared.map(file => file.contentId))].length,
+            sharedLocators: [...new Set(shared.map(file =>
+                file.contentLocator.kind === "legacy"
+                    ? "legacy:" + file.contentLocator.contentId
+                    : file.contentLocator.packId + ":" + file.contentLocator.entryIndex
+            ))].length,
+            packSizes: records.packs.map(pack => pack.entries.length),
+            localContents: loaded.every((fs, index) =>
+                ["a", "b", "c"].every(suffix =>
+                    fs.root.files["local-" + suffix + ".txt"].content === "node-" + index + "-" + suffix
+                )
+            )
+        };
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.timing.filesystemCount).toBe(50);
+    expect(result.timing.transaction).not.toBeNull();
+    expect(result.timing.transaction.preparedEntryCount).toBe(200);
+    expect(result.timing.transaction.payloadGroupCount).toBe(151);
+    expect(result.timing.transaction.contentIndexLookupCount).toBe(0);
+    expect(result.timing.transaction.contentIndexWriteCount).toBe(0);
+    expect(result.timing.transaction.packWriteCount).toBeGreaterThan(1);
+    expect(result.timing.transaction.filesystemPutCount).toBe(50);
+    expect(result.timing.transaction.databaseOpenMs).toBeGreaterThanOrEqual(0);
+    expect(result.timing.transaction.payloadResolutionWallMs).toBeGreaterThan(0);
+    expect(result.timing.transaction.filesystemPutWallMs).toBeGreaterThan(0);
+    expect(result.loadedCount).toBe(50);
+    expect(result.snapshotCount).toBe(50);
+    expect(result.gcStatus).toBe("collected");
+    expect(result.sharedContent).toBe(true);
+    expect(result.sharedContentIds).toBe(1);
+    expect(result.sharedLocators).toBe(1);
+    expect(result.packSizes.length).toBeGreaterThan(1);
+    expect(result.packSizes.every(size => size <= 128)).toBe(true);
+    expect(result.localContents).toBe(true);
+});
+
+test("batch save preserves legacy reuse and resolves true hash collisions across nodes", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_collisions__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.preparePayload;
+        const legacyPrepared = await originalPrepare.call(H2KContentRepository, "legacy-payload", "utf8");
+        const legacyId = "sha256:legacy-reuse";
+        const collisionId = "sha256:forced-batch-collision";
+        await H2KIndexedDB.withTransactionStores(
+            ["contents"], "readwrite",
+            (stores, transaction, setResult, fail) => {
+                const request = stores.contents.put(
+                    Object.assign({}, legacyPrepared.record, { contentId: legacyId }),
+                    legacyId
+                );
+                request.onsuccess = () => setResult(true);
+                request.onerror = () => fail(request.error);
+            },
+            () => FileSystem.openDatabase()
+        );
+        H2KContentRepository.preparePayload = async (payload, encoding, digest) => {
+            const prepared = await originalPrepare.call(H2KContentRepository, payload, encoding, digest);
+            if (payload === "legacy-payload") prepared.contentId = legacyId;
+            if (payload === "collision-a" || payload === "collision-b") prepared.contentId = collisionId;
+            return prepared;
+        };
+        try {
+            const filesystems = [
+                ["legacy-batch-node", "legacy-payload"],
+                ["collision-batch-a", "collision-a"],
+                ["collision-batch-b", "collision-b"],
+                ["collision-batch-c", "collision-b"]
+            ].map(([nodeID, content]) => {
+                const fs = new FileSystem(nodeID);
+                fs.root.files["value.txt"] = {
+                    type: "file", name: "value.txt", owner: 0, extension: "txt",
+                    size: content.length, attributes: {}, permissions: {}, content
+                };
+                return fs;
+            });
+            await FileSystem.saveMany(filesystems);
+            const loaded = await FileSystem.loadMany(filesystems.map(fs => fs.nodeID));
+            const stored = await FileSystem.withTransaction(
+                "readonly",
+                (store, transaction, setResult, fail) => {
+                    const keys = store.getAllKeys();
+                    const values = store.getAll();
+                    let pending = 2;
+                    const result = {};
+                    const finish = () => { if (--pending === 0) setResult(result); };
+                    keys.onsuccess = () => { result.keys = keys.result; finish(); };
+                    values.onsuccess = () => { result.values = values.result; finish(); };
+                    keys.onerror = () => fail(keys.error);
+                    values.onerror = () => fail(values.error);
+                }
+            );
+            const byNode = new Map(stored.keys.map((nodeID, index) => [nodeID, stored.values[index]]));
+            const persistedFiles = filesystems.map(fs => byNode.get(fs.nodeID).root.files["value.txt"]);
+            return {
+                contents: loaded.map(fs => fs.root.files["value.txt"].content),
+                contentIds: persistedFiles.map(file => file.contentId),
+                locatorKinds: persistedFiles.map(file => file.contentLocator.kind)
+            };
+        } finally {
+            H2KContentRepository.preparePayload = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.contents).toEqual(["legacy-payload", "collision-a", "collision-b", "collision-b"]);
+    expect(result.contentIds[0]).toBe("sha256:legacy-reuse");
+    expect(result.locatorKinds[0]).toBe("legacy");
+    expect(result.contentIds[1]).toBe("sha256:forced-batch-collision");
+    expect(result.contentIds[2]).toBe("sha256:forced-batch-collision~1");
+    expect(result.contentIds[3]).toBe(result.contentIds[2]);
+    expect(result.locatorKinds.slice(1)).toEqual(["pack", "pack", "pack"]);
+});
+
+test("production batch save aborts all filesystem and content writes when one snapshot fails", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_atomicity__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.prepareFilesystemSnapshot;
+        H2KContentRepository.prepareFilesystemSnapshot = async root => {
+            const plan = await originalPrepare.call(H2KContentRepository, root);
+            if (root.name === "reject-this-snapshot") {
+                return {
+                    preparedEntries: plan.preparedEntries,
+                    buildSnapshot() { throw new Error("injected batch snapshot failure"); }
+                };
+            }
+            return plan;
+        };
+        try {
+            const filesystems = ["batch-atomic-a", "batch-atomic-b", "batch-atomic-c"].map((nodeID, index) => {
+                const fs = new FileSystem(nodeID);
+                fs.root.name = index === 1 ? "reject-this-snapshot" : "C:";
+                fs.root.files["value.txt"] = {
+                    type: "file", name: "value.txt", owner: 0, extension: "txt",
+                    size: 10, attributes: {}, permissions: {}, content: "payload-" + index
+                };
+                return fs;
+            });
+            const rejected = await FileSystem.saveMany(filesystems).then(
+                () => false,
+                error => error.message === "injected batch snapshot failure"
+            );
+            const counts = await H2KIndexedDB.withTransactionStores(
+                ["filesystems", "contents", "contentIndex", "contentPacks"], "readonly",
+                (stores, transaction, setResult, fail) => {
+                    const requests = [
+                        stores.filesystems.count(), stores.contents.count(),
+                        stores.contentIndex.count(), stores.contentPacks.count()
+                    ];
+                    const values = [];
+                    let pending = requests.length;
+                    requests.forEach((request, index) => {
+                        request.onsuccess = () => {
+                            values[index] = request.result;
+                            if (--pending === 0) setResult(values);
+                        };
+                        request.onerror = () => fail(request.error);
+                    });
+                },
+                () => FileSystem.openDatabase()
+            );
+            return { rejected, counts };
+        } finally {
+            H2KContentRepository.prepareFilesystemSnapshot = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.rejected).toBe(true);
+    expect(result.counts).toEqual([0, 0, 0, 0]);
+});
+
+test("batch saves hold every node queue lane until the shared transaction completes", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_ordering__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.prepareFilesystemSnapshot;
+        let releaseFirst;
+        let releaseBatch;
+        let firstStartedResolve;
+        let batchStartedResolve;
+        let laterStarted = false;
+        const firstStarted = new Promise(resolve => { firstStartedResolve = resolve; });
+        const batchStarted = new Promise(resolve => { batchStartedResolve = resolve; });
+        const firstGate = new Promise(resolve => { releaseFirst = resolve; });
+        const batchGate = new Promise(resolve => { releaseBatch = resolve; });
+        H2KContentRepository.prepareFilesystemSnapshot = async root => {
+            const content = root.files["value.txt"].content;
+            if (content === "older") {
+                firstStartedResolve();
+                await firstGate;
+            } else if (content === "batch") {
+                batchStartedResolve();
+                await batchGate;
+            } else if (content === "later") {
+                laterStarted = true;
+            }
+            return originalPrepare.call(H2KContentRepository, root);
+        };
+        const make = (nodeID, content) => {
+            const fs = new FileSystem(nodeID);
+            fs.root.files["value.txt"] = {
+                type: "file", name: "value.txt", owner: 0, extension: "txt",
+                size: content.length, attributes: {}, permissions: {}, content
+            };
+            return fs;
+        };
+        try {
+            const older = make("ordered-batch-a", "older");
+            const batchA = make("ordered-batch-a", "batch");
+            const batchB = make("ordered-batch-b", "batch");
+            const firstSave = older.save();
+            await firstStarted;
+            const batchSave = FileSystem.saveMany([batchA, batchB]);
+            releaseFirst();
+            await batchStarted;
+            const later = make("ordered-batch-a", "later");
+            const laterSave = later.save();
+            await Promise.resolve();
+            const laterStartedBeforeBatchCommit = laterStarted;
+            releaseBatch();
+            await Promise.all([firstSave, batchSave, laterSave]);
+            const finalA = await FileSystem.load("ordered-batch-a");
+            const finalB = await FileSystem.load("ordered-batch-b");
+            return {
+                laterStartedBeforeBatchCommit,
+                finalA: finalA.root.files["value.txt"].content,
+                finalB: finalB.root.files["value.txt"].content
+            };
+        } finally {
+            releaseFirst();
+            releaseBatch();
+            H2KContentRepository.prepareFilesystemSnapshot = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.laterStartedBeforeBatchCommit).toBe(false);
+    expect(result.finalA).toBe("later");
+    expect(result.finalB).toBe("batch");
+});
+
+test("DELETEALL drain waits for every admitted batch lane and blocks its transaction", async ({ page }) => {
+    const dbName = "__h2k_production_content_batch_deleteall__";
+    await installTemporaryFilesystemDatabase(page, dbName);
+    const result = await page.evaluate(async () => {
+        const originalPrepare = H2KContentRepository.prepareFilesystemSnapshot;
+        let release;
+        let startedResolve;
+        const started = new Promise(resolve => { startedResolve = resolve; });
+        const gate = new Promise(resolve => { release = resolve; });
+        H2KContentRepository.prepareFilesystemSnapshot = async root => {
+            startedResolve();
+            await gate;
+            return originalPrepare.call(H2KContentRepository, root);
+        };
+        try {
+            const filesystems = ["batch-reset-a", "batch-reset-b"].map(nodeID => {
+                const fs = new FileSystem(nodeID);
+                fs.root.files["value.txt"] = {
+                    type: "file", name: "value.txt", owner: 0, extension: "txt",
+                    size: 4, attributes: {}, permissions: {}, content: "data"
+                };
+                return fs;
+            });
+            const save = FileSystem.saveMany(filesystems);
+            await started;
+            H2K_PERSISTENCE_DISABLED = true;
+            let drained = false;
+            const drain = FileSystem.drainPersistence().then(() => { drained = true; });
+            await Promise.resolve();
+            const waitedForPreparation = !drained;
+            release();
+            const rejected = await save.then(() => false, () => true);
+            await drain;
+            const count = await FileSystem.withTransaction("readonly", (store, transaction, setResult, fail) => {
+                const request = store.count();
+                request.onsuccess = () => setResult(request.result);
+                request.onerror = () => fail(request.error);
+            });
+            return { waitedForPreparation, rejected, drained, count };
+        } finally {
+            release();
+            H2K_PERSISTENCE_DISABLED = false;
+            H2KContentRepository.prepareFilesystemSnapshot = originalPrepare;
+        }
+    });
+    await cleanupTemporaryFilesystemDatabase(page, dbName);
+
+    expect(result.waitedForPreparation).toBe(true);
+    expect(result.rejected).toBe(true);
+    expect(result.drained).toBe(true);
+    expect(result.count).toBe(0);
+});
 
 test("production FileSystem save and load use content references while retaining legacy reads", async ({ page }) => {
     const dbName = "__h2k_production_content_save_load__";
@@ -480,22 +960,20 @@ test("new immutable content packs stay within entry and byte limits", async ({ p
     expect(result.largeBBytes).toBe(400 * 1024);
 });
 
-test("malformed content index records reject saves without damaging prior snapshots", async ({ page }) => {
-    const dbName = "__h2k_malformed_content_index__";
+test("malformed packed content records reject saves without damaging prior snapshots", async ({ page }) => {
+    const dbName = "__h2k_malformed_content_pack__";
     await installTemporaryFilesystemDatabase(page, dbName);
     const results = await page.evaluate(async () => {
         const cases = [
-            { name: "null-locator", corrupt: record => Object.assign({}, record, { locator: null }) },
             { name: "wrong-content-id", corrupt: record => Object.assign({}, record, { contentId: "wrong-content-id" }) },
-            { name: "negative-pack-index", corrupt: record => Object.assign({}, record, {
-                locator: { kind: "pack", packId: record.locator.packId, entryIndex: -1 }
-            }) },
             { name: "invalid-encoding", corrupt: record => Object.assign({}, record, { encoding: "binary" }) },
-            { name: "negative-byte-length", corrupt: record => Object.assign({}, record, { byteLength: -1 }) }
+            { name: "negative-byte-length", corrupt: record => Object.assign({}, record, { byteLength: -1 }) },
+            { name: "unsupported-version", corrupt: record => Object.assign({}, record, { recordVersion: 99 }) },
+            { name: "malformed-payload", corrupt: record => Object.assign({}, record, { payload: 42 }) }
         ];
         const outcomes = [];
         for (const item of cases) {
-            const nodeID = "corrupt-index-" + item.name;
+            const nodeID = "corrupt-pack-" + item.name;
             const content = "payload-" + item.name;
             const original = new FileSystem(nodeID);
             original.root.files["value.txt"] = {
@@ -512,14 +990,16 @@ test("malformed content index records reject saves without damaging prior snapsh
                 },
                 () => FileSystem.openDatabase()
             );
-            const contentId = before.root.files["value.txt"].contentId;
+            const locator = before.root.files["value.txt"].contentLocator;
             await H2KIndexedDB.withTransactionStores(
-                ["contentIndex"], "readwrite",
+                ["contentPacks"], "readwrite",
                 (stores, transaction, setResult, fail) => {
-                    const request = stores.contentIndex.get(contentId);
+                    const request = stores.contentPacks.get(locator.packId);
                     request.onsuccess = () => {
-                        if (!request.result) { fail(new Error("Expected content index record.")); return; }
-                        const put = stores.contentIndex.put(item.corrupt(request.result), contentId);
+                        if (!request.result) { fail(new Error("Expected content pack.")); return; }
+                        const pack = request.result;
+                        pack.entries[locator.entryIndex] = item.corrupt(pack.entries[locator.entryIndex]);
+                        const put = stores.contentPacks.put(pack, locator.packId);
                         put.onsuccess = () => setResult(true);
                         put.onerror = () => fail(put.error);
                     };
@@ -542,14 +1022,12 @@ test("malformed content index records reject saves without damaging prior snapsh
                 },
                 () => FileSystem.openDatabase()
             );
-            const loaded = await FileSystem.load(nodeID);
             outcomes.push({
                 name: item.name,
                 rejected,
                 snapshotUnchanged: after.root.files["value.txt"].contentLocator.packId ===
                     before.root.files["value.txt"].contentLocator.packId &&
-                    after.root.files["value.txt"].contentId === before.root.files["value.txt"].contentId,
-                oldPayloadReadable: loaded.root.files["value.txt"].content === content
+                    after.root.files["value.txt"].contentId === before.root.files["value.txt"].contentId
             });
         }
         return outcomes;
@@ -560,6 +1038,5 @@ test("malformed content index records reject saves without damaging prior snapsh
     for (const result of results) {
         expect(result.rejected, result.name).toBe(true);
         expect(result.snapshotUnchanged, result.name).toBe(true);
-        expect(result.oldPayloadReadable, result.name).toBe(true);
     }
 });

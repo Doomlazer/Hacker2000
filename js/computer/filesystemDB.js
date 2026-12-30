@@ -31,11 +31,11 @@ class H2KMaintenanceBarrier {
 
 /**
  * Shared IndexedDB boundary for the game's persistence stores.
- * Schema v4 retains legacy filesystem/content records and adds immutable content packs plus a write-time index.
+ * Schema v5 retains legacy filesystem/content records and indexes immutable pack entries by content ID.
  */
 class H2KIndexedDB {
     static DB_NAME = "VirtualFileSystemDB";
-    static DB_VERSION = 4;
+    static DB_VERSION = 5;
 
     static openDatabase() {
         return new Promise((resolve, reject) => {
@@ -45,7 +45,14 @@ class H2KIndexedDB {
                 if (!db.objectStoreNames.contains("filesystems")) db.createObjectStore("filesystems");
                 if (!db.objectStoreNames.contains("arrays")) db.createObjectStore("arrays");
                 if (!db.objectStoreNames.contains("contents")) db.createObjectStore("contents");
-                if (!db.objectStoreNames.contains("contentPacks")) db.createObjectStore("contentPacks");
+                if (!db.objectStoreNames.contains("contentPacks")) {
+                    const packs = db.createObjectStore("contentPacks");
+                    packs.createIndex("byContentId", "contentIds", { unique: false, multiEntry: true });
+                } else if (!request.transaction.objectStore("contentPacks").indexNames.contains("byContentId")) {
+                    request.transaction.objectStore("contentPacks").createIndex(
+                        "byContentId", "contentIds", { unique: false, multiEntry: true }
+                    );
+                }
                 if (!db.objectStoreNames.contains("contentIndex")) db.createObjectStore("contentIndex");
             };
             request.onsuccess = () => resolve(request.result);
@@ -732,6 +739,7 @@ class H2KContentRepository {
 
     // Transaction body with no queue of its own. The caller must provide
     // ordering and ensure preparation is complete before calling this method.
+    // Preserve the historical single-filesystem result shape for existing callers.
     static commitPreparedBatchUnqueued(
         nodeID,
         preparedEntries,
@@ -740,15 +748,101 @@ class H2KContentRepository {
     ) {
         const validationError = H2KContentRepository._validateBatch(nodeID, preparedEntries, buildSnapshot);
         if (validationError) return Promise.reject(validationError);
+        return H2KContentRepository.commitPreparedFilesystemBatchUnqueued(
+            [{ nodeID, preparedEntries, buildSnapshot }], openDatabase
+        ).then(results => results[0]);
+    }
+
+    // One atomic transaction for multiple filesystems. Reference keys are
+    // namespaced internally so identical per-filesystem keys remain distinct.
+    static commitPreparedFilesystemBatchUnqueued(
+        plans,
+        openDatabase = () => H2KIndexedDB.openDatabase(),
+        { onTiming = null } = {}
+    ) {
+        if (onTiming !== null && typeof onTiming !== "function") {
+            return Promise.reject(new TypeError("Batch transaction onTiming must be a function."));
+        }
+        if (!Array.isArray(plans) || plans.length === 0) {
+            return Promise.reject(new TypeError("A non-empty filesystem batch is required."));
+        }
+        const seenNodeIDs = new Set();
+        const normalizedPlans = [];
+        const preparedEntries = [];
+        for (let planIndex = 0; planIndex < plans.length; planIndex++) {
+            const plan = plans[planIndex];
+            if (!plan || seenNodeIDs.has(plan.nodeID)) {
+                return Promise.reject(new TypeError("Filesystem batch node IDs must be unique."));
+            }
+            seenNodeIDs.add(plan.nodeID);
+            const validationError = H2KContentRepository._validateBatch(
+                plan.nodeID, plan.preparedEntries, plan.buildSnapshot
+            );
+            if (validationError) return Promise.reject(validationError);
+            const normalizedEntries = plan.preparedEntries.map(entry => {
+                const normalized = {
+                    referenceKey: "filesystem-" + planIndex + "-" + entry.referenceKey,
+                    localReferenceKey: entry.referenceKey,
+                    prepared: entry.prepared
+                };
+                preparedEntries.push(normalized);
+                return normalized;
+            });
+            normalizedPlans.push({
+                nodeID: plan.nodeID,
+                buildSnapshot: plan.buildSnapshot,
+                preparedEntries: normalizedEntries
+            });
+        }
+
+        const timingEnabled = typeof onTiming === "function";
+        const timing = timingEnabled ? {
+            filesystemCount: normalizedPlans.length,
+            preparedEntryCount: preparedEntries.length,
+            hashGroupCount: 0,
+            payloadGroupCount: 0,
+            contentIndexLookupCount: 0,
+            legacyLookupCount: 0,
+            locatorLookupCount: 0,
+            contentIndexWriteCount: 0,
+            packWriteCount: 0,
+            filesystemPutCount: 0,
+            groupingMs: 0,
+            payloadResolutionWallMs: 0,
+            packWriteWallMs: 0,
+            snapshotBuildMs: 0,
+            filesystemPutWallMs: 0,
+            databaseOpenMs: 0,
+            transactionWallMs: 0
+        } : null;
+        const transactionStartedAt = timingEnabled ? performance.now() : 0;
+        const timedOpenDatabase = timingEnabled
+            ? async () => {
+                const startedAt = performance.now();
+                try {
+                    return await openDatabase();
+                } finally {
+                    timing.databaseOpenMs += performance.now() - startedAt;
+                }
+            }
+            : openDatabase;
+
         return H2KIndexedDB.withTransactionStores(
             ["filesystems", "contents", "contentIndex", "contentPacks"], "readwrite",
             (stores, transaction, setResult, fail) => {
+                const transactionCallbackStartedAt = timingEnabled ? performance.now() : 0;
                 const resolved = Object.create(null);
-                const inBatch = new Map();
                 const newPacks = [];
+                const stagedContentById = new Map();
+                const packCache = new Map();
+                const pendingPackReads = new Map();
                 let activePackId = null;
                 let activePackEntries = [];
                 let activePackBytes = 0;
+                let completedGroups = 0;
+                let payloadGroupsTotal = 0;
+                let failed = false;
+
                 const createPackId = () => "pack:" + (globalThis.crypto?.randomUUID
                     ? globalThis.crypto.randomUUID()
                     : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
@@ -757,137 +851,544 @@ class H2KContentRepository {
                     newPacks.push({
                         packVersion: 1,
                         packId: activePackId,
+                        contentIds: activePackEntries
+                            .filter(entry => entry !== null && entry !== undefined)
+                            .map(entry => entry.contentId),
                         entries: activePackEntries
                     });
                     activePackId = null;
                     activePackEntries = [];
                     activePackBytes = 0;
                 };
-                let index = 0;
                 const readLocatorRecord = (locator, callback) => {
                     if (locator.kind === "legacy") {
+                        if (timingEnabled) timing.locatorLookupCount++;
                         const request = stores.contents.get(locator.contentId);
                         request.onerror = () => fail(request.error || new Error("Legacy content lookup failed."));
                         request.onsuccess = () => callback(request.result);
                     } else if (locator.kind === "pack") {
+                        if (timingEnabled) timing.locatorLookupCount++;
+                        // New packs are staged in memory until all payload groups
+                        // resolve. A collision lookup may point at an earlier entry
+                        // from this same transaction, so consult staged entries first.
+                        if (activePackId === locator.packId) {
+                            callback(activePackEntries[locator.entryIndex]);
+                            return;
+                        }
+                        const stagedPack = newPacks.find(pack => pack.packId === locator.packId);
+                        if (stagedPack) {
+                            callback(stagedPack.entries[locator.entryIndex]);
+                            return;
+                        }
                         const request = stores.contentPacks.get(locator.packId);
                         request.onerror = () => fail(request.error || new Error("Content pack lookup failed."));
                         request.onsuccess = () => callback(request.result?.entries?.[locator.entryIndex]);
-                    } else fail(new Error("Unknown content index locator."));
-                };
-                const resolveEntry = (entry, candidate, collision) => {
-                    const prepared = entry.prepared;
-                    const batched = inBatch.get(candidate);
-                    if (batched) {
-                        if (H2KContentRepository._payloadsEqual(batched.record, prepared.record)) {
-                            resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator: batched.locator };
-                            insertNext();
-                        } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
-                        return;
+                    } else {
+                        fail(new Error("Unknown content index locator."));
                     }
-                    const indexRequest = stores.contentIndex.get(candidate);
-                    indexRequest.onerror = () => fail(indexRequest.error || new Error("Content index lookup failed."));
-                    indexRequest.onsuccess = () => {
-                        const indexed = indexRequest.result;
-                        const compareExisting = indexRecord => readLocatorRecord(indexRecord.locator, record => {
+                };
+
+                const finish = () => {
+                    if (failed || completedGroups !== payloadGroupsTotal) return;
+                    finishActivePack();
+
+                    const writeFilesystem = () => {
+                        const results = [];
+                        const filesystemPutStartedAt = timingEnabled ? performance.now() : 0;
+                        const writeAt = planIndex => {
+                            if (planIndex >= normalizedPlans.length) {
+                                if (timingEnabled) {
+                                    timing.filesystemPutWallMs = performance.now() - filesystemPutStartedAt;
+                                }
+                                setResult(results);
+                                return;
+                            }
+                            const plan = normalizedPlans[planIndex];
+                            const localReferences = Object.create(null);
+                            for (const entry of plan.preparedEntries) {
+                                localReferences[entry.localReferenceKey] = resolved[entry.referenceKey];
+                            }
+                            let snapshot;
                             try {
-                                if (!record) throw new Error("Indexed content locator points to a missing payload: " + candidate);
+                                const buildStartedAt = timingEnabled ? performance.now() : 0;
+                                snapshot = plan.buildSnapshot(localReferences);
+                                if (timingEnabled) timing.snapshotBuildMs += performance.now() - buildStartedAt;
+                                if (snapshot === undefined) {
+                                    throw new TypeError("The filesystem snapshot builder returned undefined.");
+                                }
+                            } catch (error) {
+                                failed = true;
+                                fail(error);
+                                return;
+                            }
+                            if (timingEnabled) timing.filesystemPutCount++;
+                            const request = stores.filesystems.put(snapshot, plan.nodeID);
+                            request.onerror = () => {
+                                failed = true;
+                                fail(request.error || new Error("Filesystem snapshot write failed."));
+                            };
+                            request.onsuccess = () => {
+                                results.push({
+                                    nodeID: plan.nodeID,
+                                    references: Object.assign({}, localReferences)
+                                });
+                                writeAt(planIndex + 1);
+                            };
+                        };
+                        writeAt(0);
+                    };
+
+                    const writePackAt = packIndex => {
+                        if (packIndex >= newPacks.length) {
+                            if (timingEnabled) {
+                                timing.packWriteWallMs = performance.now() - packWriteStartedAt;
+                            }
+                            writeFilesystem();
+                            return;
+                        }
+                        const pack = newPacks[packIndex];
+                        if (!pack.entries.some(entry => entry !== null && entry !== undefined)) {
+                            writePackAt(packIndex + 1);
+                            return;
+                        }
+                        if (timingEnabled) timing.packWriteCount++;
+                        const request = stores.contentPacks.add(pack, pack.packId);
+                        request.onerror = () => {
+                            failed = true;
+                            fail(request.error || new Error("Content pack insertion failed."));
+                        };
+                        request.onsuccess = () => writePackAt(packIndex + 1);
+                    };
+                    const packWriteStartedAt = timingEnabled ? performance.now() : 0;
+                    writePackAt(0);
+                };
+
+                // Resolve one payload group. Every group's initial index lookup is
+                // enqueued immediately, rather than serializing all file lookups
+                // behind the previous file's index/content/index-write callbacks.
+                // This keeps IndexedDB work concurrent while preserving atomicity.
+                const resolvePayloadGroup = (group, candidate, collision, onResolved) => {
+                    if (failed) return;
+
+                    const prepared = group.prepared;
+                    if (timingEnabled) timing.contentIndexLookupCount++;
+                    const indexRequest = stores.contentIndex.get(candidate);
+                    indexRequest.onerror = () => {
+                        failed = true;
+                        fail(indexRequest.error || new Error("Content index lookup failed."));
+                    };
+                    indexRequest.onsuccess = () => {
+                        if (failed) return;
+                        const indexed = indexRequest.result;
+
+                        const reuseLegacyOrCreate = () => {
+                            if (timingEnabled) timing.legacyLookupCount++;
+                            const legacyRequest = stores.contents.get(candidate);
+                            legacyRequest.onerror = () => {
+                                failed = true;
+                                fail(legacyRequest.error || new Error("Legacy content lookup failed."));
+                            };
+                            legacyRequest.onsuccess = () => {
+                                if (failed) return;
+                                const legacy = legacyRequest.result;
+                                if (legacy !== undefined) {
+                                    if (H2KContentRepository._payloadsEqual(legacy, prepared.record)) {
+                                        const locator = { kind: "legacy", contentId: candidate };
+                                        if (timingEnabled) timing.contentIndexWriteCount++;
+                                        const putIndex = stores.contentIndex.put({
+                                            contentId: candidate,
+                                            locator,
+                                            encoding: prepared.record.encoding,
+                                            byteLength: prepared.record.byteLength
+                                        }, candidate);
+                                        putIndex.onerror = () => {
+                                            failed = true;
+                                            fail(putIndex.error || new Error("Content index write failed."));
+                                        };
+                                        putIndex.onsuccess = () => onResolved({
+                                            contentId: candidate,
+                                            encoding: prepared.record.encoding,
+                                            locator
+                                        });
+                                        return;
+                                    }
+                                    resolvePayloadGroup(group, prepared.contentId + "~" + (collision + 1),
+                                        collision + 1, onResolved);
+                                    return;
+                                }
+
+                                if (activePackEntries.length > 0 &&
+                                    (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
+                                     activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
+                                    finishActivePack();
+                                }
+                                if (!activePackId) activePackId = createPackId();
+                                const locator = {
+                                    kind: "pack",
+                                    packId: activePackId,
+                                    entryIndex: activePackEntries.length
+                                };
+                                const record = Object.assign({}, prepared.record, { contentId: candidate });
+                                activePackEntries.push(record);
+                                activePackBytes += record.byteLength;
+                                if (timingEnabled) timing.contentIndexWriteCount++;
+                                const putIndex = stores.contentIndex.put({
+                                    contentId: candidate,
+                                    locator,
+                                    encoding: record.encoding,
+                                    byteLength: record.byteLength
+                                }, candidate);
+                                putIndex.onerror = () => {
+                                    failed = true;
+                                    fail(putIndex.error || new Error("Content index write failed."));
+                                };
+                                putIndex.onsuccess = () => onResolved({
+                                    contentId: candidate,
+                                    encoding: record.encoding,
+                                    locator
+                                });
+                            };
+                        };
+
+                        if (indexed === undefined) {
+                            reuseLegacyOrCreate();
+                            return;
+                        }
+
+                        let validatedIndex;
+                        try {
+                            validatedIndex = H2KContentRepository.validateIndexRecord(indexed, candidate);
+                        } catch (error) {
+                            failed = true;
+                            fail(error);
+                            return;
+                        }
+                        readLocatorRecord(validatedIndex.locator, record => {
+                            if (failed) return;
+                            try {
+                                if (!record) {
+                                    throw new Error("Indexed content locator points to a missing payload: " + candidate);
+                                }
                                 const validated = H2KContentRepository.validateRecord(record, candidate);
-                                if (validated.encoding !== indexRecord.encoding ||
-                                    validated.byteLength !== indexRecord.byteLength) {
+                                if (validated.encoding !== validatedIndex.encoding ||
+                                    validated.byteLength !== validatedIndex.byteLength) {
                                     throw new Error("Content index metadata does not match its payload: " + candidate);
                                 }
                                 if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
-                                    resolved[entry.referenceKey] = {
+                                    onResolved({
                                         contentId: candidate,
                                         encoding: prepared.record.encoding,
-                                        locator: indexRecord.locator
-                                    };
-                                    insertNext();
-                                } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
-                            } catch (error) { fail(error); }
+                                        locator: validatedIndex.locator
+                                    });
+                                } else {
+                                    resolvePayloadGroup(group, prepared.contentId + "~" + (collision + 1),
+                                        collision + 1, onResolved);
+                                }
+                            } catch (error) {
+                                failed = true;
+                                fail(error);
+                            }
                         });
-                        if (indexed !== undefined) {
-                            let validatedIndex;
-                            try {
-                                validatedIndex = H2KContentRepository.validateIndexRecord(indexed, candidate);
-                            } catch (error) { fail(error); return; }
-                            compareExisting(validatedIndex);
+                    };
+                };
+
+                // Fresh v5 databases resolve through the multi-entry pack index.
+                // Existing v4/legacy index mappings remain a compatibility fallback.
+                const readIndexedPack = (packId, callback) => {
+                    const cached = packCache.get(packId);
+                    if (cached) {
+                        callback(cached);
+                        return;
+                    }
+                    const waiters = pendingPackReads.get(packId);
+                    if (waiters) {
+                        waiters.push(callback);
+                        return;
+                    }
+                    pendingPackReads.set(packId, [callback]);
+                    const request = stores.contentPacks.get(packId);
+                    request.onerror = () => {
+                        pendingPackReads.delete(packId);
+                        failed = true;
+                        fail(request.error || new Error("Content pack read failed."));
+                    };
+                    request.onsuccess = () => {
+                        const pack = request.result;
+                        if (!pack) {
+                            pendingPackReads.delete(packId);
+                            failed = true;
+                            fail(new Error("Indexed content pack is missing: " + packId));
                             return;
                         }
-                        const legacyRequest = stores.contents.get(candidate);
-                        legacyRequest.onerror = () => fail(legacyRequest.error || new Error("Legacy content lookup failed."));
-                        legacyRequest.onsuccess = () => {
-                            const legacy = legacyRequest.result;
-                            if (legacy !== undefined) {
-                                if (H2KContentRepository._payloadsEqual(legacy, prepared.record)) {
-                                    const locator = { kind: "legacy", contentId: candidate };
-                                    const putIndex = stores.contentIndex.put({
-                                        contentId: candidate, locator, encoding: prepared.record.encoding,
-                                        byteLength: prepared.record.byteLength
-                                    }, candidate);
-                                    putIndex.onerror = () => fail(putIndex.error || new Error("Content index write failed."));
-                                    putIndex.onsuccess = () => {
-                                        resolved[entry.referenceKey] = { contentId: candidate, encoding: prepared.record.encoding, locator };
-                                        insertNext();
-                                    };
-                                } else resolveEntry(entry, prepared.contentId + "~" + (collision + 1), collision + 1);
+                        packCache.set(packId, pack);
+                        const callbacks = pendingPackReads.get(packId) || [];
+                        pendingPackReads.delete(packId);
+                        for (const resolve of callbacks) resolve(pack);
+                    };
+                };
+
+                const resolvePayloadGroupFast = (group, candidate, collision, onResolved) => {
+                    if (failed) return;
+                    const prepared = group.prepared;
+                    const createPackEntry = () => {
+                        if (activePackEntries.length > 0 &&
+                            (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
+                             activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
+                            finishActivePack();
+                        }
+                        if (!activePackId) activePackId = createPackId();
+                        const locator = {
+                            kind: "pack",
+                            packId: activePackId,
+                            entryIndex: activePackEntries.length
+                        };
+                        const record = Object.assign({}, prepared.record, { contentId: candidate });
+                        activePackEntries.push(record);
+                        activePackBytes += record.byteLength;
+                        stagedContentById.set(candidate, { record, locator });
+                        onResolved({
+                            contentId: candidate,
+                            encoding: record.encoding,
+                            locator
+                        });
+                    };
+                    const staged = stagedContentById.get(candidate);
+                    if (staged) {
+                        const existing = staged.record;
+                        if (H2KContentRepository._payloadsEqual(existing, prepared.record)) {
+                            onResolved({ contentId: candidate, encoding: prepared.record.encoding, locator: staged.locator });
+                        } else {
+                            resolvePayloadGroupFast(group, prepared.contentId + "~" + (collision + 1),
+                                collision + 1, onResolved);
+                        }
+                        return;
+                    }
+
+                    // An empty content database cannot contain a reusable payload.
+                    // The transaction-local staged map handles duplicates and collisions,
+                    // so avoid issuing one multi-entry index read per fresh-world payload.
+                    if (!hasExistingPacks && !hasLegacyRecords && !hasLegacyIndexRecords) {
+                        createPackEntry();
+                        return;
+                    }
+
+                    // New-format packs are indexed by their contentIds array.
+                    // IndexedDB maintains these multi-entry entries as part of
+                    // the single pack insertion; no per-payload index write.
+                    if (timingEnabled) timing.contentIndexLookupCount++;
+                    const packRequest = stores.contentPacks.index("byContentId").getKey(candidate);
+                    packRequest.onerror = () => {
+                        failed = true;
+                        fail(packRequest.error || new Error("Packed content lookup failed."));
+                    };
+                    packRequest.onsuccess = () => {
+                        if (failed) return;
+                        const packId = packRequest.result;
+                        if (packId !== undefined) {
+                            readIndexedPack(packId, pack => {
+                                if (failed) return;
+                            const entryIndex = pack.entries?.findIndex(entry =>
+                                entry && entry.contentId === candidate
+                            ) ?? -1;
+                            if (pack.packVersion !== 1 || entryIndex < 0) {
+                                failed = true;
+                                fail(new Error("Multi-entry content index points to a malformed pack: " + candidate));
                                 return;
                             }
-                            if (activePackEntries.length > 0 &&
-                                (activePackEntries.length >= H2KContentRepository.MAX_PACK_ENTRIES ||
-                                 activePackBytes + prepared.record.byteLength > H2KContentRepository.MAX_PACK_BYTES)) {
-                                finishActivePack();
+                            const existing = pack.entries[entryIndex];
+                            try {
+                                const validated = H2KContentRepository.validateRecord(existing, candidate);
+                                if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
+                                    onResolved({
+                                        contentId: candidate,
+                                        encoding: prepared.record.encoding,
+                                        locator: { kind: "pack", packId: pack.packId, entryIndex }
+                                    });
+                                } else {
+                                    resolvePayloadGroupFast(group, prepared.contentId + "~" + (collision + 1),
+                                        collision + 1, onResolved);
+                                }
+                            } catch (error) {
+                                failed = true;
+                                fail(error);
                             }
-                            if (!activePackId) activePackId = createPackId();
-                            const locator = {
-                                kind: "pack",
-                                packId: activePackId,
-                                entryIndex: activePackEntries.length
-                            };
-                            const record = Object.assign({}, prepared.record, { contentId: candidate });
-                            activePackEntries.push(record);
-                            activePackBytes += record.byteLength;
-                            inBatch.set(candidate, { record, locator });
-                            const putIndex = stores.contentIndex.put({
-                                contentId: candidate, locator, encoding: record.encoding, byteLength: record.byteLength
-                            }, candidate);
-                            putIndex.onerror = () => fail(putIndex.error || new Error("Content index write failed."));
-                            putIndex.onsuccess = () => {
-                                resolved[entry.referenceKey] = { contentId: candidate, encoding: record.encoding, locator };
-                                insertNext();
-                            };
+                                return;
+                            });
+                            return;
+                        }
+
+                        // Only query the compatibility index when this database
+                        // already contains v4/legacy mappings. Fresh v5 worlds do
+                        // one multi-entry lookup and no per-payload object-store read.
+                        if (!hasLegacyIndexRecords) {
+                            createPackEntry();
+                            return;
+                        }
+                        if (timingEnabled) timing.contentIndexLookupCount++;
+                        const oldIndexRequest = stores.contentIndex.get(candidate);
+                        oldIndexRequest.onerror = () => {
+                            failed = true;
+                            fail(oldIndexRequest.error || new Error("Content index lookup failed."));
+                        };
+                        oldIndexRequest.onsuccess = () => {
+                            if (failed) return;
+                            if (oldIndexRequest.result !== undefined) {
+                                let indexed;
+                                try {
+                                    indexed = H2KContentRepository.validateIndexRecord(
+                                        oldIndexRequest.result, candidate
+                                    );
+                                } catch (error) {
+                                    failed = true;
+                                    fail(error);
+                                    return;
+                                }
+                                readLocatorRecord(indexed.locator, existingRecord => {
+                                    try {
+                                        if (!existingRecord) throw new Error(
+                                            "Indexed content locator points to a missing payload: " + candidate
+                                        );
+                                        const validated = H2KContentRepository.validateRecord(existingRecord, candidate);
+                                        if (validated.encoding !== indexed.encoding ||
+                                            validated.byteLength !== indexed.byteLength) {
+                                            throw new Error("Content index metadata does not match its payload: " + candidate);
+                                        }
+                                        if (H2KContentRepository._payloadsEqual(validated, prepared.record)) {
+                                            onResolved({
+                                                contentId: candidate,
+                                                encoding: prepared.record.encoding,
+                                                locator: indexed.locator
+                                            });
+                                        } else {
+                                            resolvePayloadGroupFast(group, prepared.contentId + "~" + (collision + 1),
+                                                collision + 1, onResolved);
+                                        }
+                                    } catch (error) {
+                                        failed = true;
+                                        fail(error);
+                                    }
+                                });
+                                return;
+                            }
+
+                            createPackEntry();
                         };
                     };
                 };
-                const insertNext = () => {
-                    if (index >= preparedEntries.length) {
-                        finishActivePack();
-                        const writeFilesystem = () => {
-                            let snapshot;
-                            try { snapshot = buildSnapshot(Object.assign({}, resolved)); }
-                            catch (error) { fail(error); return; }
-                            const request = stores.filesystems.put(snapshot, nodeID);
-                            request.onerror = () => fail(request.error || new Error("Filesystem snapshot write failed."));
-                            request.onsuccess = () => setResult({ nodeID, references: Object.assign({}, resolved) });
-                        };
-                        const writePackAt = packIndex => {
-                            if (packIndex >= newPacks.length) { writeFilesystem(); return; }
-                            const pack = newPacks[packIndex];
-                            const request = stores.contentPacks.add(pack, pack.packId);
-                            request.onerror = () => fail(request.error || new Error("Content pack insertion failed."));
-                            request.onsuccess = () => writePackAt(packIndex + 1);
-                        };
-                        writePackAt(0);
-                        return;
+
+                // Group equal content IDs before issuing requests. This avoids
+                // duplicate concurrent writes for repeated payloads within one
+                // filesystem while retaining collision-slot handling.
+                const groupingStartedAt = timingEnabled ? performance.now() : 0;
+                const groupsByContentId = new Map();
+                for (const entry of preparedEntries) {
+                    let entries = groupsByContentId.get(entry.prepared.contentId);
+                    if (!entries) {
+                        entries = [];
+                        groupsByContentId.set(entry.prepared.contentId, entries);
                     }
-                    const entry = preparedEntries[index++];
-                    resolveEntry(entry, entry.prepared.contentId, 0);
+                    entries.push(entry);
+                }
+
+                const payloadGroups = [];
+                for (const entries of groupsByContentId.values()) {
+                    const distinctPayloads = [];
+                    for (const entry of entries) {
+                        let group = distinctPayloads.find(candidate =>
+                            H2KContentRepository._payloadsEqual(candidate.prepared.record, entry.prepared.record)
+                        );
+                        if (!group) {
+                            group = { prepared: entry.prepared, entries: [] };
+                            distinctPayloads.push(group);
+                        }
+                        group.entries.push(entry);
+                    }
+                    // A true hash collision is exceptionally rare. Keep its
+                    // distinct payloads sequential so they receive deterministic
+                    // collision suffixes; ordinary unique hashes run in parallel.
+                    payloadGroups.push({ contentId: entries[0].prepared.contentId, groups: distinctPayloads });
+                }
+
+                // Count payload groups rather than hash groups because a
+                // collision group may contain multiple distinct payloads.
+                const totalPayloadGroups = payloadGroups.reduce((count, group) => count + group.groups.length, 0);
+                if (timingEnabled) {
+                    timing.hashGroupCount = payloadGroups.length;
+                    timing.payloadGroupCount = totalPayloadGroups;
+                    timing.groupingMs = performance.now() - groupingStartedAt;
+                }
+                const finishPayloadGroup = () => {
+                    completedGroups++;
+                    if (timingEnabled && completedGroups === payloadGroupsTotal) {
+                        timing.payloadResolutionWallMs = performance.now() - payloadResolutionStartedAt;
+                    }
+                    finish();
                 };
-                insertNext();
+
+                let hasLegacyRecords = true;
+                let hasLegacyIndexRecords = true;
+                let hasExistingPacks = true;
+                const resolveHashGroup = (hashGroup, groupIndex = 0) => {
+                    if (failed) return;
+                    if (groupIndex >= hashGroup.groups.length) return;
+                    const group = hashGroup.groups[groupIndex];
+                    const resolve = hasLegacyRecords ? resolvePayloadGroup : resolvePayloadGroupFast;
+                    resolve(group, hashGroup.contentId, 0, reference => {
+                        for (const entry of group.entries) {
+                            resolved[entry.referenceKey] = reference;
+                        }
+                        finishPayloadGroup();
+                        resolveHashGroup(hashGroup, groupIndex + 1);
+                    });
+                };
+
+                // One count per store selects the legacy compatibility path once
+                // per transaction; fresh v5 saves avoid per-payload object-store reads.
+                payloadGroupsTotal = totalPayloadGroups;
+                const payloadResolutionStartedAt = timingEnabled ? performance.now() : 0;
+                if (timingEnabled) {
+                    timing.transactionCallbackSetupMs = payloadResolutionStartedAt - transactionCallbackStartedAt;
+                }
+                const legacyCountRequest = stores.contents.count();
+                const legacyIndexCountRequest = stores.contentIndex.count();
+                const packCountRequest = stores.contentPacks.count();
+                let pendingStoreCounts = 3;
+                const finishStoreCounts = () => {
+                    if (--pendingStoreCounts !== 0 || failed) return;
+                    hasLegacyRecords = legacyCountRequest.result > 0;
+                    hasLegacyIndexRecords = legacyIndexCountRequest.result > 0;
+                    hasExistingPacks = packCountRequest.result > 0;
+                    for (const hashGroup of payloadGroups) resolveHashGroup(hashGroup);
+                    if (payloadGroupsTotal === 0) finish();
+                };
+                legacyCountRequest.onerror = () => {
+                    failed = true;
+                    fail(legacyCountRequest.error || new Error("Legacy content count failed."));
+                };
+                legacyIndexCountRequest.onerror = () => {
+                    failed = true;
+                    fail(legacyIndexCountRequest.error || new Error("Legacy content index count failed."));
+                };
+                packCountRequest.onerror = () => {
+                    failed = true;
+                    fail(packCountRequest.error || new Error("Content pack count failed."));
+                };
+                legacyCountRequest.onsuccess = finishStoreCounts;
+                legacyIndexCountRequest.onsuccess = finishStoreCounts;
+                packCountRequest.onsuccess = finishStoreCounts;
             },
-            openDatabase
-        );
+            timedOpenDatabase
+        ).then(result => {
+            if (timingEnabled) {
+                timing.transactionWallMs = performance.now() - transactionStartedAt;
+                try {
+                    onTiming(Object.assign({}, timing));
+                } catch (error) {
+                    console.warn("Filesystem batch transaction timing callback failed:", error);
+                }
+            }
+            return result;
+        });
     }
 
 }
@@ -1271,6 +1772,134 @@ class FileSystem {
 
         this._savePromise = operation;
         return operation;
+    }
+
+    // Capture and queue every filesystem before preparing any payload. Each node
+    // lane remains occupied until the shared atomic IndexedDB transaction settles.
+    static saveMany(filesystems, { onTiming = null } = {}) {
+        if (onTiming !== null && typeof onTiming !== "function") {
+            return Promise.reject(new TypeError("FileSystem.saveMany onTiming must be a function."));
+        }
+        if (H2K_PERSISTENCE_DISABLED) {
+            return Promise.reject(new Error("Persistence is disabled because DELETEALL is in progress."));
+        }
+        if (!Array.isArray(filesystems) || filesystems.length === 0) {
+            return Promise.reject(new TypeError("FileSystem.saveMany requires at least one filesystem."));
+        }
+
+        let entries;
+        try {
+            const seenNodeIDs = new Set();
+            entries = filesystems.map(fs => {
+                if (!(fs instanceof FileSystem)) {
+                    throw new TypeError("FileSystem.saveMany entries must be FileSystem instances.");
+                }
+                if (seenNodeIDs.has(fs.nodeID)) {
+                    throw new TypeError("FileSystem.saveMany node IDs must be unique.");
+                }
+                seenNodeIDs.add(fs.nodeID);
+                return {
+                    fs,
+                    nodeID: fs.nodeID,
+                    snapshot: structuredClone({ root: fs.root })
+                };
+            });
+        } catch (error) {
+            return Promise.reject(error);
+        }
+
+        const batchStartedAt = performance.now();
+        let preparationTotalMs = 0;
+        let firstPreparationStartedAt = null;
+        let lastPreparationCompletedAt = null;
+        let resolveCompletion;
+        let rejectCompletion;
+        const completion = new Promise((resolve, reject) => {
+            resolveCompletion = resolve;
+            rejectCompletion = reject;
+        });
+        const readyPromises = [];
+        const operations = entries.map(entry => {
+            let resolveReady;
+            let rejectReady;
+            const ready = new Promise((resolve, reject) => {
+                resolveReady = resolve;
+                rejectReady = reject;
+            });
+            readyPromises.push(ready);
+
+            const operation = FileSystem._enqueueNodePersistence(entry.nodeID, async () => {
+                try {
+                    if (H2K_PERSISTENCE_DISABLED) {
+                        throw new Error("Persistence is disabled because DELETEALL is in progress.");
+                    }
+                    const prepareStartedAt = performance.now();
+                    if (firstPreparationStartedAt === null ||
+                        prepareStartedAt < firstPreparationStartedAt) {
+                        firstPreparationStartedAt = prepareStartedAt;
+                    }
+                    const prepared = await H2KContentRepository.prepareFilesystemSnapshot(entry.snapshot.root);
+                    const prepareCompletedAt = performance.now();
+                    preparationTotalMs += prepareCompletedAt - prepareStartedAt;
+                    if (lastPreparationCompletedAt === null ||
+                        prepareCompletedAt > lastPreparationCompletedAt) {
+                        lastPreparationCompletedAt = prepareCompletedAt;
+                    }
+                    if (H2K_PERSISTENCE_DISABLED) {
+                        throw new Error("Persistence is disabled because DELETEALL is in progress.");
+                    }
+                    const plan = {
+                        nodeID: entry.nodeID,
+                        preparedEntries: prepared.preparedEntries,
+                        buildSnapshot: prepared.buildSnapshot
+                    };
+                    resolveReady(plan);
+                    await completion;
+                } catch (error) {
+                    rejectReady(error);
+                    throw error;
+                }
+            });
+            entry.fs._savePromise = operation;
+            return operation;
+        });
+
+        Promise.all(readyPromises).then(plans => {
+            if (H2K_PERSISTENCE_DISABLED) {
+                throw new Error("Persistence is disabled because DELETEALL is in progress.");
+            }
+            const transactionStartedAt = performance.now();
+            let transactionStages = null;
+            return H2KContentRepository.commitPreparedFilesystemBatchUnqueued(
+                plans,
+                () => FileSystem.openDatabase(),
+                onTiming ? { onTiming: metrics => { transactionStages = metrics; } } : undefined
+            ).then(results => {
+                if (onTiming) {
+                    try {
+                        onTiming({
+                            filesystemCount: entries.length,
+                            preparationTotalMs,
+                            preparationWallMs: firstPreparationStartedAt === null ||
+                                lastPreparationCompletedAt === null
+                                ? 0 : lastPreparationCompletedAt - firstPreparationStartedAt,
+                            transactionMs: performance.now() - transactionStartedAt,
+                            totalMs: performance.now() - batchStartedAt,
+                            transaction: transactionStages
+                        });
+                    } catch (error) {
+                        console.warn("Filesystem batch timing callback failed:", error);
+                    }
+                }
+                resolveCompletion(results);
+            });
+        }).catch(rejectCompletion);
+
+        return Promise.allSettled(operations).then(results => {
+            const failure = results.find(result => result.status === "rejected");
+            if (failure) throw failure.reason;
+            return results.map(result => result.value);
+        });
     }
 
     // Close the persistence gate before calling this method. Since save/delete

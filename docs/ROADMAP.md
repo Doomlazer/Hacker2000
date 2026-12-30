@@ -4,6 +4,16 @@ This file tracks open work only. Completed changes and their evidence belong in 
 
 ## Open work
 
+### Fresh-world filesystem persistence regression — PR #64
+
+- **Status:** batch implementation verified on draft PR #64; profiling instrumentation added, updated measurements pending before further optimization/merge.
+- Actions #595 passed the full Playwright regression (40/40) and three additional headed-Edge fresh-world runs. The repeated runs generated 9,986 filesystems in 3.96–4.75s and persisted them in 19.89–27.19s (median 22.63s). The full-suite startup test measured 23.68s persistence.
+- This is a substantial reduction from the 59–72s post-PR #58 persistence regression, but still roughly 8–11x the pre-PR #58 baseline (~2.5s). Each fresh world still commits 200 batches of 50 filesystems; profile preparation and transaction phases before choosing another optimization.
+- The atomic batch transaction spans `filesystems`, `contents`, `contentIndex`, and `contentPacks`; production `saveMany()` reserves existing per-node queue lanes through commit/abort, preserving ordering and reset draining.
+- Focused coverage includes cross-node deduplication, pack limits, GC liveness, legacy reuse, collision suffixes, all-or-nothing failure, save ordering, and DELETEALL drain. Full regression passed; deterministic two-connection save/GC and delete/GC races and large-world GC performance remain separate validation gaps.
+- **Acceptance gate:** profile remaining persistence cost; run repeated measurements after any evidence-based optimization; retain COW, transaction atomicity, reset ordering, and GC safety. Do not merge/deploy until performance is judged acceptable and these invariants remain verified. Keep GC manual/developer-invoked.
+
+
 ### Shared file-content repository and format-aware files — accepted architecture direction
 
 - **Status:** DESIGN PROPOSED — source audit and detailed persistence/mutation contract documented; isolated preparation, insertion, read/hydration, atomic batch, and filesystem compatibility adapter primitives are implemented. PR #53 read/hydration tests passed; PR #54 atomic-batch tests passed in Actions run #498. The new filesystem adapter is awaiting browser regression. No production schema or filesystem integration.
@@ -224,3 +234,12 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 
 
 **Merge status update (2026-12-30):** PR #62 merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a`. Remaining validation is still open: deterministic two-connection save/GC and delete/GC race tests, plus representative large-world GC performance measurements. No automatic/player-facing GC until separately validated and reviewed.
+
+
+## Fresh-world filesystem persistence regression — PR #64 (2026-12-30)
+
+- **Implemented and automated-verified; draft/unmerged.** PR [#64](https://github.com/Doomlazer/Hacker2000/pull/64), corrected head `33950a6923ff86216aee579e7bffac535f40a5b5`; successful full browser regression and three headed-Edge fresh-world repetitions in [Actions run #603](https://github.com/Doomlazer/Hacker2000/actions/runs/52686141872).
+- Corrected `createAllFS()` timing callback wiring to pass `{ onTiming }` to `FileSystem.saveMany()`. The prior #595 run passed correctness but its new phase metrics were not populated; do not use its zero values.
+- Latest 3 repetitions (9,986 filesystems, 200 batches of 50): generation 4.161/3.619/3.557s; persistence 20.265/15.683/14.646s; preparation wall 2.201/1.842/1.778s; transaction 17.276/13.169/12.233s; filesystem total 24.447/19.313/18.215s. Median persistence 15.683s and transaction 13.169s.
+- Compared with the post-PR #58 59–72s persistence range, this is about 66–80% lower. It remains about 6.3x the pre-PR #58 ~2.5s baseline; performance is improved but not resolved.
+- **Next:** profile transaction-internal lookup, validation, pack staging/writes and commit completion. Do not increase batch size or change transaction structure without evidence and checks for memory, abort behavior, per-node ordering, reset drain, COW and GC liveness. PR remains draft/unmerged.

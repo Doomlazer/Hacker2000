@@ -43,7 +43,8 @@ async function verifyWorldInitializationFailurePropagation() {
         drawFSProgress, formatBytes, getRetaliationOptions,
         installDevelopmentTestBridge, aniRect, attachNode,
         showDevelopmentTestCredentials, getWidth, getHeight,
-        h2kStartupMark, saveAllArrays
+        h2kStartupMark, saveAllArrays,
+        saveMany: FileSystem.saveMany
     };
     const captureFailure = async operation => {
         try {
@@ -93,13 +94,14 @@ async function verifyWorldInitializationFailurePropagation() {
 
         locations = [{}];
         nodes = [{}];
-        createFS = async () => ({
-            existsOnDisk: false,
-            async save() { throw new Error("QA filesystem persistence failure"); }
-        });
+        createFS = async () => new FileSystem("qa-persistence-node");
+        FileSystem.saveMany = async () => {
+            throw new Error("QA filesystem persistence failure");
+        };
         results.filesystemPersistence = await captureFailure(
             () => createAllFS(),
         );
+        FileSystem.saveMany = originals.saveMany;
 
         prepareMapScenario();
         nodes[1].fileSystem.save = async () => { throw new Error("QA DNS filesystem save failure"); };
@@ -147,6 +149,7 @@ async function verifyWorldInitializationFailurePropagation() {
         getHeight = originals.getHeight;
         h2kStartupMark = originals.h2kStartupMark;
         saveAllArrays = originals.saveAllArrays;
+        FileSystem.saveMany = originals.saveMany;
     }
 }
 

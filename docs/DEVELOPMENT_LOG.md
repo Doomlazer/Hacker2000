@@ -488,3 +488,40 @@ No runtime code, gameplay, schema, migration, or GC deletion behavior is impleme
 
 
 - PR #62 was squash-merged as `a628b62915fccbc84a99122a9b18aa85fd21b76a` after 35/35 full browser tests passed. Explicitly retained follow-up gaps: deterministic two-connection save/GC and delete/GC ordering tests, and representative large-world GC duration/memory/UI-responsiveness measurements. GC remains developer-invoked only.
+
+## 2026-12-30 — fresh-world filesystem save batching (PR #64)
+
+**Status: IMPLEMENTED — AUTOMATED VERIFICATION AND PERFORMANCE MEASUREMENT PENDING.** The owner confirmed the slow fresh-world generation is on deployed `main` after `DELETEALL`, reproduced repeatedly in Safari and Chromium, with no meaningful saved-world corpus to implicate legacy state. The regression is in persistence, not filesystem generation: pre-PR #58 generation/persistence was about 3.0/2.5 seconds; after content-aware persistence, generation remained about 3.4–4.5 seconds while persistence rose to about 59–72 seconds. PR #64's earlier lookup-parallelization pass reduced persistence to 20.86 seconds (3.82 seconds generation; 24.69 seconds combined), but remained materially slower than baseline.
+
+Implemented on the PR #64 branch:
+- Added a multi-filesystem repository commit that flattens prepared entries across plans, namespaces reference keys, deduplicates identical payloads across nodes, resolves true collisions deterministically, reuses legacy records, applies existing pack limits, and writes every filesystem snapshot in the same four-store transaction as its content/index/pack records.
+- Added production `FileSystem.saveMany()`. It captures all snapshots synchronously, reserves the existing per-node persistence lanes before asynchronous preparation, and holds every lane until the shared transaction commits or aborts. Earlier and later saves therefore retain their ordering, and `FileSystem.drainPersistence()` sees the full admitted batch.
+- Updated `createAllFS()` to persist each existing 50-filesystem group through `saveMany()`; no generated data, schema, restore path, GC scheduling, or gameplay behavior was intentionally changed.
+- Added E2E tests for 50-node save/load, cross-node deduplication, multi-pack limits, GC retention, legacy reuse, true hash collisions, transaction-wide rollback on a snapshot-builder failure, per-node ordering around a batch, and DELETEALL drain/admission.
+
+**Verified by Actions #595:** the full Playwright browser regression passed 40/40, followed by three headed-Edge fresh-world startup repetitions. Each generated and persisted 9,986 filesystems in 200 batches of 50. The three repeated runs measured generation at 4.46s, 3.96s, and 4.75s, and persistence at 22.63s, 19.89s, and 27.19s respectively. The full suite's own startup test additionally measured 4.94s generation and 23.68s persistence. No page errors were reported in the three repeated diagnostics.
+
+This reduces persistence from the post-PR #58 mainline range of about 59–72s to a repeated-run median of 22.63s (roughly 62–69% lower), but remains around 9x the pre-PR #58 baseline of about 2.5s. It is not yet a satisfactory restoration of startup performance. The remaining path performs 200 separate shared readwrite transactions per fresh world (one for each 50-filesystem batch); the next step is evidence-driven profiling of per-batch preparation versus transaction work. Do not simply enlarge batches without measuring memory pressure, transaction duration/abort risk, and queue/reset behavior.
+
+Actions #592's 38/40 result was useful: it exposed a stale startup-failure QA mock after switching to `saveMany()`, and a collision lookup that did not consult packs staged in the active transaction. Both runtime/test issues were corrected, including the test readback adapter typo. Actions #595 is the successful verification after those corrections. PR #64 remains draft and unmerged pending further performance investigation.
+
+A follow-up profiling pass adds optional, non-fatal timing instrumentation to `FileSystem.saveMany()`: summed per-filesystem preparation work, preparation wall time across the batch, shared IndexedDB transaction duration, and total batch duration. `createAllFS()` includes these fields in sampled batch diagnostics and the final filesystem-generation event. The callback is diagnostic-only and callback errors cannot turn a successful database commit into a reported save failure. These measurements are **not yet collected**; the next run must execute the updated instrumentation before any further optimization. Keep PR #64 draft/unmerged until correctness and a material performance improvement are demonstrated.
+
+Preservation requirements remain unchanged: immutable common content with per-computer copy-on-write; atomic IndexedDB commits; reset-barrier ordering; GC visibility of every live reference; conservative GC abort/repair behavior; and developer-invoked-only GC. Dedicated deterministic two-connection save/GC and delete/GC races and large-world GC performance remain unverified.
+
+
+## 2026-12-30 — PR #64 corrected phase timings (Actions #603)
+
+The timing callback was wired using the actual options-object API in commit `33950a6923ff86216aee579e7bffac535f40a5b5`. This fixes the earlier run's zero-valued phase fields; Actions #595 did not provide valid phase measurements and must not be used to infer preparation or transaction cost.
+
+Actions [#603](https://github.com/Doomlazer/Hacker2000/actions/runs/52686141872) completed successfully. The full browser regression step passed, followed by three headed-Edge fresh-world repetitions. Each created/persisted 9,986 filesystems across 200 batches; all three reported no page errors.
+
+| Run | Generation | Persistence | Preparation work | Preparation wall | Transaction | Filesystem total | First frame |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 4.161s | 20.265s | 63.340s | 2.201s | 17.276s | 24.447s | 26.727s |
+| 2 | 3.619s | 15.683s | 53.429s | 1.842s | 13.169s | 19.313s | 20.901s |
+| 3 | 3.557s | 14.646s | 51.881s | 1.778s | 12.233s | 18.215s | 19.604s |
+
+Median filesystem generation is 3.619s; persistence 15.683s; preparation wall 1.842s; transaction 13.169s; filesystem phase 19.313s. Preparation work is summed over individual plans and must not be confused with elapsed time. Transaction time dominates the persistence phase. The run-to-run spread is material, so do not optimize based on the slowest repetition alone.
+
+This is roughly 66–80% lower persistence than the post-PR #58 59–72s range, but the median remains about 6.3x the ~2.5s pre-PR #58 baseline. PR #64 remains draft/unmerged. Next investigation should profile transaction-internal lookup/validation/pack-write stages; no batch-size increase or speculative algorithm change is justified yet. Preserve atomicity, per-node queue ordering, drain visibility, COW, and GC liveness/fail-closed behavior.

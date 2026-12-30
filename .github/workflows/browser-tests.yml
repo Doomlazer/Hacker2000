@@ -17,13 +17,14 @@ on:
   # Same-repository branch updates are also covered by the push trigger.
   # PR path filtering evaluates the complete PR diff when it is opened/reopened.
   pull_request:
-    types: [opened, reopened]
+    types: [opened, reopened, synchronize, edited]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
 
 jobs:
   playwright:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 20
     steps:
