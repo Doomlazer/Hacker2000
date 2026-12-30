@@ -395,3 +395,14 @@ PR #58 remains open and unmerged. Run #525 failed 16/18: first restore of 10,000
 Audit found a second issue: the temporary-database test helper starts the full game, replaces `FileSystem.openDatabase`, and does not first close/drain work already admitted by startup. Queued operations resolve the static opener when they commit, so earlier game saves can be redirected into the temporary database. Cleanup restores the real opener before draining, creating the inverse redirection risk. Replace this with a dedicated persistence-only page and isolated database lifecycle.
 
 The claimed hydration profile in run #525 was not actually emitted: commit `56702a1` removed the profile instrumentation while setting the test flag. Correct the record; stage timings remain unknown. A detailed proposed packed immutable content design and verification gates are in `docs/PACKED_CONTENT_STORAGE_DESIGN.md`. No tests were rerun for this checkpoint; no implementation or merge claim is made.
+
+
+## 2026-12-30 — packed immutable content persistence verified (PR #58)
+
+Implemented the packed content design on PR #58. Schema v4 additively creates `contentPacks` and `contentIndex` while preserving v3 `filesystems`, `arrays`, and `contents`. Production saves create immutable content packs and write-time index mappings; version-2 filesystem snapshots hold direct pack locators. Restore fetches referenced packs without loading the content index. Inline legacy and v1 reference snapshots remain supported. Copy-on-write and per-entry metadata semantics are preserved.
+
+Replaced the full-game temporary-DB test setup with a persistence-only fixture and deterministic queue/connection/database teardown. Corrected the two isolated repository tests to create the complete v4 store set and assert the packed v2 adapter format.
+
+Full browser regression run #535 passed 18/18 on PR head `1e32d19ca5473cc280e8dbb9e2351f0cef1a210e`: https://github.com/Doomlazer/Hacker2000/actions/runs/52652188481. The 10,000-filesystem restore benchmark measured 1,714 ms on first reload and 1,679 ms on second reload, below the unchanged 3,000-ms limit. Earlier run #534 also measured 2,050/1,938 ms, but #535 is the final corrected-head evidence. No runtime changes after the tested head are intended.
+
+Deferred: bulk migration, recovery metadata, garbage collection, quota stress, cross-tab logical ordering, and multi-node transaction semantics. PR #58 remains unmerged at this log entry; merge only the exact verified head after GitHub mergeability checks.
