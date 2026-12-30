@@ -112,7 +112,6 @@ test("GC retains live legacy content and mixed packs, removes dead data, and rep
         ],
         contentIndex: [
             ["legacy-live", index("legacy-live", legacyLocator, liveLegacy.payload)],
-            ["packed-live", index("packed-live", packLocator, livePacked.payload)],
             ["legacy-dead", index("legacy-dead", { kind: "legacy", contentId: "legacy-dead" }, "dead legacy")],
             ["packed-dead", index("packed-dead", { kind: "pack", packId: "mixed-pack", entryIndex: 1 }, "dead packed")]
         ]
@@ -122,6 +121,7 @@ test("GC retains live legacy content and mixed packs, removes dead data, and rep
     expect(output.result.deletedLegacyRecords).toBe(1);
     expect(output.result.deletedPacks).toBe(1);
     expect(output.result.deletedIndexEntries).toBe(2);
+    expect(output.result.repairedIndexEntries).toBe(1);
     expect(output.stores.contents.map(row => row[0])).toEqual(["legacy-live"]);
     expect(output.stores.contentPacks.map(row => row[0])).toEqual(["mixed-pack"]);
     expect(output.stores.contentPacks[0][1].entries).toHaveLength(2);
@@ -243,7 +243,7 @@ test("GC rejects a conflicting live index mapping and preserves all records", as
     expect(result.rows).toHaveLength(2);
 });
 
-test("GC is idempotent and releases its maintenance admission after completion", async ({ page }) => {
+test("GC releases its maintenance admission after completion", async ({ page }) => {
     await loadCollector(page);
     const locator = { kind: "legacy", contentId: "live" };
     const live = record("live", "payload");
