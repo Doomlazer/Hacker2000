@@ -137,6 +137,7 @@ async function saveAllArrays() {
 }
 
 async function loadAllArrays() {
+    h2kSetStartupPhase("Restoring saved game data");
     const resumeStartedAt = performance.now();
     h2kStartupMark("resume-array-load-start");
     nodes = await ArrayStorage.load("nodes");
@@ -193,6 +194,7 @@ async function loadAllArrays() {
         elapsedMs: Math.round(performance.now() - resumeStartedAt),
         nodeCount: nodes.length
     });
+    h2kSetStartupPhase("Restoring saved computer filesystems");
     const filesystemRestoreStartedAt = performance.now();
     h2kStartupMark("resume-filesystem-restore-start", { filesystemCount: nodes.length });
     // Proxy windows are live aniRect instances and cannot be restored from
@@ -231,6 +233,7 @@ async function loadAllArrays() {
         filesystemCount: nodes.length
     });
 
+    h2kSetStartupPhase("Updating saved game compatibility");
     // Add basic file-management utilities to worlds saved before these commands existed.
     for (const node of nodes) {
         const fs = node.fileSystem;
@@ -246,6 +249,7 @@ async function loadAllArrays() {
         if (changed) await fs.save();
     }
 
+    h2kSetStartupPhase("Restoring active game activity");
     // Active brute jobs are both simulation state and visible aniRect windows.
     // Reattach their saved state only after the world filesystems are ready.
     restoreBruteForceWindows();
