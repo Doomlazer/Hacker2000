@@ -1,3 +1,23 @@
+## Current pickup — 2026-12-30 (after PR #59 and GC design)
+
+**This section supersedes all older pickup sections below.** Read `DOCUMENTATION_STRATEGY.md`, then this section, `ARCHITECTURE.md`, `ROADMAP.md`, and `CONTENT_GC_DESIGN.md`.
+
+### Repository state
+- Repository: `Doomlazer/Hacker2000`; default branch `main`.
+- PR #58 merged as `72a3501ac8919cbb50dc10c5d4a2c25a3ff581f0`; full browser regression #535 passed 18/18; 10,000-filesystem restore measured 1,714 ms and 1,679 ms.
+- PR #59 merged as `64d38ad642d28681678ade4add0ca9ad346435d8`; full browser regression #539 passed. It bounds new packs to 128 entries / 1 MiB aggregate bytes (single oversized payload allowed alone) and validates save-time index metadata.
+- Latest GC design documentation commit: `23ec15f95780b5ba8e8e42201b0c545030a85644` (`docs/CONTENT_GC_DESIGN.md`); follow-up architecture/roadmap/log/handoff updates record the same proposal.
+
+### Current state — content garbage collection
+- **PROPOSED — NOT IMPLEMENTED.** See `CONTENT_GC_DESIGN.md` for the full design and test gates.
+- Roots are all persisted filesystem snapshots, with explicit legacy-inline, v1 legacy-reference, and v2 direct-locator handling. `contentIndex` is not a liveness root.
+- Proposed first version: one readwrite transaction across all four relevant stores; validate all references before sweeping; delete only unreferenced legacy records, stale index rows, and packs with no live entries. Keep partially live packs intact.
+- The transaction scope overlaps save and filesystem-delete transactions, providing cross-connection serialization. Do not rely on same-realm queues as cross-tab locks.
+- Before implementation: complete writer audit, add GC/reset coordination with DELETEALL, implement scanner and tests, run two-connection race/abort coverage, and benchmark large-world duration/memory. No automatic/startup GC, schema changes, migrations, refcounts, or pack compaction.
+
+### Next recommended step
+Complete the production-writer and reset-path audit, then implement only the pure reference scanner and its exhaustive format/corruption tests. Do not implement deletion until that scanner is verified.
+
 # LLM Handoff — Hacker2000
 
 **Read first:** [Documentation and Handoff Strategy](DOCUMENTATION_STRATEGY.md). It defines the source-of-truth hierarchy, evidence labels, provenance rules and handoff workflow.
