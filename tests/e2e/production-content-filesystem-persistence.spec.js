@@ -188,7 +188,7 @@ test("batch save preserves legacy reuse and resolves true hash collisions across
             });
             await FileSystem.saveMany(filesystems);
             const loaded = await FileSystem.loadMany(filesystems.map(fs => fs.nodeID));
-            const stored = await H2KIndexedDB.withTransaction(
+            const stored = await FileSystem.withTransaction(
                 "readonly",
                 (store, transaction, setResult, fail) => {
                     const keys = store.getAllKeys();
