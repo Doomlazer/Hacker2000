@@ -70,11 +70,16 @@ test("fresh-world content saves avoid per-payload index and legacy reads", async
     await installTemporaryFilesystemDatabase(page, dbName);
     const result = await page.evaluate(async () => {
         const originalGet = IDBObjectStore.prototype.get;
-        const reads = { contentIndex: 0, contents: 0 };
+        const originalGetKey = IDBIndex.prototype.getKey;
+        const reads = { contentIndex: 0, contents: 0, packIndex: 0 };
         IDBObjectStore.prototype.get = function (...args) {
             if (this.name === "contentIndex") reads.contentIndex++;
             if (this.name === "contents") reads.contents++;
             return originalGet.apply(this, args);
+        };
+        IDBIndex.prototype.getKey = function (...args) {
+            if (this.name === "byContentId") reads.packIndex++;
+            return originalGetKey.apply(this, args);
         };
         const make = (nodeID, content) => {
             const fs = new FileSystem(nodeID);
@@ -103,7 +108,8 @@ test("fresh-world content saves avoid per-payload index and legacy reads", async
                 firstSaveReads,
                 secondSaveReads: {
                     contentIndex: secondSaveReads.contentIndex - firstSaveReads.contentIndex,
-                    contents: secondSaveReads.contents - firstSaveReads.contents
+                    contents: secondSaveReads.contents - firstSaveReads.contents,
+                    packIndex: secondSaveReads.packIndex - firstSaveReads.packIndex
                 },
                 contents: loaded.map(fs => fs.root.files["value.txt"].content),
                 contentIds: loaded.map(fs => fs.root.files["value.txt"].contentId),
@@ -113,12 +119,13 @@ test("fresh-world content saves avoid per-payload index and legacy reads", async
             };
         } finally {
             IDBObjectStore.prototype.get = originalGet;
+            IDBIndex.prototype.getKey = originalGetKey;
         }
     });
     await cleanupTemporaryFilesystemDatabase(page, dbName);
 
-    expect(result.firstSaveReads).toEqual({ contentIndex: 0, contents: 0 });
-    expect(result.secondSaveReads).toEqual({ contentIndex: 0, contents: 0 });
+    expect(result.firstSaveReads).toEqual({ contentIndex: 0, contents: 0, packIndex: 0 });
+    expect(result.secondSaveReads).toEqual({ contentIndex: 0, contents: 0, packIndex: 1 });
     expect(result.contents).toEqual(["same immutable payload", "same immutable payload"]);
     expect(result.contentIds[0]).toBe(result.contentIds[1]);
     expect(result.packCount).toBe(1);
