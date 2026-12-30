@@ -2,6 +2,7 @@
 // Loaded as a classic script to preserve the existing shared-global runtime.
 
 function loadPasswords() {
+    h2kSetStartupPhase("Loading password data");
     return h2kFetchJson('data/passwords.json', 'passwords')
         .then(data => data)
         .then(data => passwords = data)
@@ -12,6 +13,7 @@ function loadPasswords() {
 }
 
 function loadCities() {
+    h2kSetStartupPhase("Loading city data");
     return h2kFetchJson('data/cities.json', 'cities')
         .then(data => data)
         .then(data => cities = data)
@@ -24,6 +26,7 @@ function loadCities() {
 }
 
 function loadNodes() {
+    h2kSetStartupPhase("Loading computer records");
     return h2kFetchJson('data/nodes.json', 'nodes')
         .then(data => data)
         .then(data => nodes = data)
@@ -48,6 +51,7 @@ function loadNodes() {
 
             // need to update node info for the time being. 
             // To Do: Update the json instead
+            h2kSetStartupPhase("Preparing world records");
             const worldPreparationStartedAt = performance.now();
             h2kStartupMark("world-record-preparation-start", {
                 nodeCount: nodes.length,
@@ -89,12 +93,14 @@ function loadNodes() {
 }
 
 async function loadMap() {
+    h2kSetStartupPhase("Loading map data");
     const mapSetupStartedAt = performance.now();
     h2kStartupMark("map-setup-start");
     return h2kFetchJson('data/map.json', 'map')
         .then(data => data)
         .then(data => map = data)
         .then(async result => {
+            h2kSetStartupPhase("Preparing network services");
             // sluff unused map stuff
             map = map.features;
 
@@ -115,6 +121,7 @@ async function loadMap() {
                 elapsedMs: Math.round(performance.now() - mapSetupStartedAt)
             });
 
+            h2kSetStartupPhase("Preparing email services");
             if (!nodes[256].fileSystem.getFolder(`C:\\Email`)) {
                 console.log("creating all emails")
                 h2kStartupMark("email-population-start");
@@ -140,6 +147,7 @@ async function loadMap() {
 }
 
 async function createAllFS() {
+    h2kSetStartupPhase("Generating computer filesystems");
     const concurrency = 50;
     const filesystemGenerationStartedAt = performance.now();
     let batchIndex = 0;
@@ -210,6 +218,7 @@ async function createAllFS() {
 }
 
 async function createAllEmails() {
+    h2kSetStartupPhase("Generating email services");
     // email population
     const emailPopulationStartedAt = performance.now();
     const concurrency = 50;
