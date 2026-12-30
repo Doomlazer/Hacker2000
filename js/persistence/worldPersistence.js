@@ -66,7 +66,7 @@ function restoreBruteForceWindows() {
         }
 
         savedWindow.displayLines = Array.isArray(savedWindow.displayLines)
-            ? savedWindow.displayLines.filter(line => typeof line === "string")
+            ? savedWindow.displayLines.filter(line => typeof line === "string" && line !== "undefined")
             : [];
         Object.setPrototypeOf(savedWindow, aniRect.prototype);
         restoredWindows.push(savedWindow);
@@ -103,7 +103,7 @@ function persistBruteJobs(force = false) {
     }
 
     const now = Date.now();
-    if (!force && now - H2K_BRUTE_SAVE_LAST_AT < 1000) {
+    if (!force && now - H2K_BRUTE_SAVE_LAST_AT < 250) {
         return H2K_BRUTE_SAVE_PROMISE;
     }
     H2K_BRUTE_SAVE_LAST_AT = now;
@@ -115,6 +115,56 @@ function persistBruteJobs(force = false) {
 
     return handleBackgroundPersistence(H2K_BRUTE_SAVE_PROMISE, "Brute-force progress");
 }
+
+let H2K_TERMINAL_SAVE_TIMER = null;
+let H2K_TERMINAL_SAVE_PROMISE = Promise.resolve();
+
+function getTerminalStateSnapshot(terminal) {
+    return {
+        displayLines: Array.isArray(terminal?.displayLines) ? terminal.displayLines.slice() : [],
+        inputStr: typeof terminal?.inputStr === "string" ? terminal.inputStr : ""
+    };
+}
+
+function persistTerminalState(terminal = cast?.[0]) {
+    if (!terminal || terminal.type !== "none" || H2K_PERSISTENCE_DISABLED) {
+        return Promise.resolve();
+    }
+
+    const snapshot = getTerminalStateSnapshot(terminal);
+    H2K_TERMINAL_SAVE_PROMISE = H2K_TERMINAL_SAVE_PROMISE
+        .catch(() => {})
+        .then(() => ArrayStorage.save("terminalState", snapshot));
+
+    const terminalSave = handleBackgroundPersistence(
+        H2K_TERMINAL_SAVE_PROMISE,
+        "Terminal input/transcript"
+    );
+    const bruteSave = player?.bruteWindow?.length
+        ? persistBruteJobs(true)
+        : Promise.resolve();
+
+    return Promise.all([terminalSave, bruteSave]);
+}
+
+function scheduleTerminalStateSave(terminal) {
+    if (!terminal || terminal !== cast?.[0] || terminal.type !== "none") return;
+    if (H2K_TERMINAL_SAVE_TIMER !== null) clearTimeout(H2K_TERMINAL_SAVE_TIMER);
+    H2K_TERMINAL_SAVE_TIMER = setTimeout(() => {
+        H2K_TERMINAL_SAVE_TIMER = null;
+        persistTerminalState(terminal);
+    }, 300);
+}
+
+window.addEventListener("pagehide", () => {
+    if (H2K_TERMINAL_SAVE_TIMER !== null) {
+        clearTimeout(H2K_TERMINAL_SAVE_TIMER);
+        H2K_TERMINAL_SAVE_TIMER = null;
+        persistTerminalState();
+    } else if (player?.bruteWindow?.length) {
+        persistBruteJobs(true);
+    }
+});
 
 let H2K_RESET_GAME_DATA_PROMISE = null;
 
@@ -207,7 +257,8 @@ async function saveAllArrays() {
         ["DNSServers", DNSServers],
         ["DNSKeys", DNSKeys],
         ["gUsers", savedUsers],
-        ["nukes", nukes]
+        ["nukes", nukes],
+        ["terminalState", getTerminalStateSnapshot(cast?.[0])]
     ]);
 }
 
@@ -294,7 +345,13 @@ async function loadAllArrays() {
     // Restore terminal output from the last completed command save.
     // Keep the existing string-encoded displayLines format for old saves.
     const savedTerminalLines = JSON.parse(gUsers[3] || "[]");
-    cast[0].displayLines = Array.isArray(savedTerminalLines) ? savedTerminalLines : [];
+    const savedTerminalState = await ArrayStorage.load("terminalState");
+    cast[0].displayLines = Array.isArray(savedTerminalState?.displayLines)
+        ? savedTerminalState.displayLines
+        : (Array.isArray(savedTerminalLines) ? savedTerminalLines : []);
+    cast[0].inputStr = typeof savedTerminalState?.inputStr === "string"
+        ? savedTerminalState.inputStr
+        : "";
 
     player.t2sVoice = gUsers[4];
     player.mailWindow = 0;

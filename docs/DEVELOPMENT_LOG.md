@@ -565,3 +565,12 @@ The first full-browser run exercised the real scan and reload path successfully:
 - The corrected integration test executes a real multi-target `BRUTE SCAN` through the terminal, waits for the ordinary one-second autosave without forcing a checkpoint, verifies all targets and advancing password progress in IndexedDB, reloads, and checks every restored window is at or beyond its saved checkpoint.
 - The first test run exposed a timing assumption in the assertion itself: active scans continued progressing between the captured checkpoint and reload. The final test compares monotonic progress and passed; all three targets were restored.
 - `saveAllArrays()` now excludes `player.bruteWindow` from the `gUsers` whole-world snapshot. The dedicated `bruteJobs` record is the active source of truth, preventing stale duplicated player state from silently restoring an older password index. Legacy saves with embedded brute windows are migrated once into the dedicated record.
+
+
+## Terminal and brute-force persistence follow-up — source correction
+
+- The main animation loop's general autosave is disabled. Terminal keystrokes therefore had no durable checkpoint until a command completed; the terminal snapshot also omitted the active `inputStr`. Added a debounced dedicated terminal-state record containing both transcript lines and the unfinished input, restored alongside legacy transcript saves.
+- A terminal edit also forces a checkpoint of active brute jobs. Completing any non-`DELETEALL` command now forces and awaits the current brute checkpoint before the world/terminal snapshot, preventing a command save from returning while brute progress remains at an older throttled checkpoint.
+- Reduced the background brute checkpoint interval from 1000 ms to 250 ms.
+- The brute redraw path calls `setText()` after clearing display lines. Display-only brute windows have no terminal prompt character, so the generic prompt insertion now checks that the prompt is a string; restore also strips the literal legacy `"undefined"` artifact.
+- These are source-level corrections. No browser test or CI result is claimed in this entry.

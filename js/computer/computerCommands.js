@@ -172,10 +172,6 @@ async function commandHandler(win, mal = false) {
                     break;
                 case 'brute':
                     brutecCommand(win, command);
-                    // A SCAN can create many windows synchronously. Commit one
-                    // complete snapshot and await it before the command finishes,
-                    // rather than fire-and-forget one IndexedDB write per window.
-                    await persistBruteJobs(true);
                     break;
                 case 'dnslookup':
                     lookupDNSCommand(win, command);
@@ -202,6 +198,7 @@ async function commandHandler(win, mal = false) {
     // handler completes. This closes the refresh race left by fire-and-forget
     // command saves. DELETEALL intentionally removes the database instead.
     if (command[0].toLowerCase() !== "deleteall") {
+        if (player?.bruteWindow?.length) await persistBruteJobs(true);
         await handleBackgroundPersistence(saveAllArrays(), "World state command save");
     }
 }
