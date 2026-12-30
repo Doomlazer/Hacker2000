@@ -816,6 +816,18 @@ class H2KContentRepository {
                         request.onerror = () => fail(request.error || new Error("Legacy content lookup failed."));
                         request.onsuccess = () => callback(request.result);
                     } else if (locator.kind === "pack") {
+                        // New packs are staged in memory until all payload groups
+                        // resolve. A collision lookup may point at an earlier entry
+                        // from this same transaction, so consult staged entries first.
+                        if (activePackId === locator.packId) {
+                            callback(activePackEntries[locator.entryIndex]);
+                            return;
+                        }
+                        const stagedPack = newPacks.find(pack => pack.packId === locator.packId);
+                        if (stagedPack) {
+                            callback(stagedPack.entries[locator.entryIndex]);
+                            return;
+                        }
                         const request = stores.contentPacks.get(locator.packId);
                         request.onerror = () => fail(request.error || new Error("Content pack lookup failed."));
                         request.onsuccess = () => callback(request.result?.entries?.[locator.entryIndex]);
