@@ -1536,7 +1536,11 @@ class FileSystem {
             );
         }).then(resolveCompletion, rejectCompletion);
 
-        return Promise.all(operations);
+        return Promise.allSettled(operations).then(results => {
+            const failure = results.find(result => result.status === "rejected");
+            if (failure) throw failure.reason;
+            return results.map(result => result.value);
+        });
     }
 
     // Close the persistence gate before calling this method. Since save/delete
