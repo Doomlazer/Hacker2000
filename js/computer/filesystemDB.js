@@ -1566,15 +1566,19 @@ class FileSystem {
                 () => FileSystem.openDatabase()
             ).then(results => {
                 if (onTiming) {
-                    onTiming({
-                        filesystemCount: entries.length,
-                        preparationTotalMs,
-                        preparationWallMs: firstPreparationStartedAt === null ||
-                            lastPreparationCompletedAt === null
-                            ? 0 : lastPreparationCompletedAt - firstPreparationStartedAt,
-                        transactionMs: performance.now() - transactionStartedAt,
-                        totalMs: performance.now() - batchStartedAt
-                    });
+                    try {
+                        onTiming({
+                            filesystemCount: entries.length,
+                            preparationTotalMs,
+                            preparationWallMs: firstPreparationStartedAt === null ||
+                                lastPreparationCompletedAt === null
+                                ? 0 : lastPreparationCompletedAt - firstPreparationStartedAt,
+                            transactionMs: performance.now() - transactionStartedAt,
+                            totalMs: performance.now() - batchStartedAt
+                        });
+                    } catch (error) {
+                        console.warn("Filesystem batch timing callback failed:", error);
+                    }
                 }
                 resolveCompletion(results);
             });
